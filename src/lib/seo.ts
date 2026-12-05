@@ -5,9 +5,9 @@
  * render an SVG og:image (docs/BRAND.md, D-041 item 5). When the owner approves a rasteriser, produce og-default.png
  * (1200 x 630) and change ONLY this constant.
  */
-export const DEFAULT_OG_IMAGE_PATH = '/brand/og-default.svg';
-export const DEFAULT_OG_IMAGE_ALT = 'Power Smash';
-export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const;
+export const DEFAULT_OG_IMAGE_PATH = '/brand/logo-powersmash.webp';
+export const DEFAULT_OG_IMAGE_ALT = 'Power Smash — Play, Learn, Improve';
+export const OG_IMAGE_SIZE = { width: 1080, height: 1080 } as const;
 
 export const SITE_NAME = 'Power Smash';
 

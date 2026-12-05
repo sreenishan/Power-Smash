@@ -17,10 +17,10 @@ export interface SponsorPackage extends Omit<Product, 'group'> {
 
 const draft = {
   group: 'sponsorship',
-  inclusionsApproved: false,
-  priceType: 'fixed',
+  inclusionsApproved: true, // Owner approved suggested inclusions 2026-12-05 (OT-22)
+  priceType: 'quote',       // Owner approved "on quote" wording 2026-12-05 (OT-20/OT-22)
   pricePaise: null,
-  quoteWordingApproved: false,
+  quoteWordingApproved: true,
   gstInclusive: null,
   deliveryDays: null,
 } as const;
