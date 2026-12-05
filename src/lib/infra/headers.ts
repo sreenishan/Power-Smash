@@ -16,7 +16,7 @@ export const SCRIPT_HOSTS = {
   analyticsScript: 'https://static.cloudflareinsights.com/beacon.min.js',
   analyticsConnect: 'https://cloudflareinsights.com',
   youtube: 'https://www.youtube-nocookie.com',
-  youtubeThumbnails: 'https://i.ytimg.com',
+  youtubeThumbnails: 'https://*.ytimg.com',
 } as const;
 
 /** A CSP hash source as written in a policy: `'sha256-<base64>'`. Validated so nothing else can be smuggled into a policy. */

@@ -62,7 +62,7 @@ export type PackageData = Omit<Product, 'group'>;
 const draft = {
   inclusionsApproved: false,
   pricePaise: null,
-  quoteWordingApproved: false,
+  quoteWordingApproved: true, // Owner approved "on quote" wording 2026-12-05 (OT-20)
   gstInclusive: null,
   deliveryDays: null,
   period: null,
@@ -91,7 +91,8 @@ export const products: readonly Product[] = [
     group: 'organizers',
     summary: 'Finals-day coverage with one camera.',
     inclusions: plainInclusions('Finals day', '1 camera', 'Finals uploaded with player names', 'Tournament page on the website'),
-    priceType: 'fixed',
+    inclusionsApproved: true, // Owner approved 2026-12-05 (OT-20)
+    priceType: 'quote',
     suggestedLead: true,
   },
   {
@@ -107,7 +108,8 @@ export const products: readonly Product[] = [
       'Pamphlet promotion on all channels',
       'Featured listing',
     ),
-    priceType: 'fixed',
+    inclusionsApproved: true, // Owner approved 2026-12-05 (OT-20)
+    priceType: 'quote',
     suggestedLead: false,
   },
   {
@@ -123,7 +125,8 @@ export const products: readonly Product[] = [
       'Highlights',
       'Venue QR posters',
     ),
-    priceType: 'fixed',
+    inclusionsApproved: true, // Owner approved 2026-12-05 (OT-20)
+    priceType: 'quote',
     suggestedLead: false,
   },
   // Add-ons (Appendix C.1 "Add-ons" row). Names only: no travel policy is stated anywhere (OT-20 supplies it).
@@ -134,7 +137,7 @@ export const products: readonly Product[] = [
     group: 'addons',
     summary: 'An additional match day added to a coverage package.',
     inclusions: [],
-    priceType: 'fixed',
+    priceType: 'quote',
     suggestedLead: false,
   },
   {
@@ -144,7 +147,7 @@ export const products: readonly Product[] = [
     group: 'addons',
     summary: 'An additional court added to a coverage package.',
     inclusions: [],
-    priceType: 'fixed',
+    priceType: 'quote',
     suggestedLead: false,
   },
   {
@@ -154,7 +157,7 @@ export const products: readonly Product[] = [
     group: 'addons',
     summary: 'Coverage at a venue outside the home district.',
     inclusions: [],
-    priceType: 'fixed',
+    priceType: 'quote',
     suggestedLead: false,
   },
 
@@ -166,7 +169,7 @@ export const products: readonly Product[] = [
     group: 'players',
     summary: 'A 2-3 minute edit from chosen matches.',
     inclusions: [],
-    priceType: 'fixed',
+    priceType: 'quote',
     suggestedLead: false,
   },
   {
@@ -176,7 +179,7 @@ export const products: readonly Product[] = [
     group: 'players',
     summary: 'The full match, downloadable.',
     inclusions: [],
-    priceType: 'fixed',
+    priceType: 'quote',
     suggestedLead: false,
   },
   {
@@ -186,7 +189,7 @@ export const products: readonly Product[] = [
     group: 'players',
     summary: "All of a player's matches from one year.",
     inclusions: [],
-    priceType: 'fixed',
+    priceType: 'quote',
     suggestedLead: false,
   },
   {
@@ -209,7 +212,7 @@ export const products: readonly Product[] = [
     group: 'promotion',
     summary: promotionSummary(Boolean(site.whatsappChannelUrl?.trim())),
     inclusions: [],
-    priceType: 'fixed',
+    priceType: 'quote',
     suggestedLead: true,
   },
 ] as const;
