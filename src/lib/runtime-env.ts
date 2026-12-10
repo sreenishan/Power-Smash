@@ -44,6 +44,8 @@ export interface RuntimeEnv {
   LIVE_SCORES_ENABLED?: string;
   /** Exactly `true` opens the email updates sign-up and confirm endpoints (D-114, wave 5). Unsubscribe never reads it. */
   NOTIFY_SUBSCRIBE_ENABLED?: string;
+  /** GROQ API key for the AI archive search endpoint (/api/ai-search). Absent = endpoint degrades to source links only. */
+  GROQ_API_KEY?: string;
   /** Optional rate-limiter binding. Not available on Vercel (always undefined); kept so tests and handlers share one contract. */
   LEAD_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   EVENT_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
@@ -73,6 +75,7 @@ const NAMES = [
   'REGISTRATION_ENABLED',
   'LIVE_SCORES_ENABLED',
   'NOTIFY_SUBSCRIBE_ENABLED',
+  'GROQ_API_KEY',
 ] as const;
 
 const BINDINGS = ['LEAD_RATE_LIMITER', 'EVENT_RATE_LIMITER'] as const;

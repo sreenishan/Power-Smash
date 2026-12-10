@@ -1,0 +1,180 @@
+---
+// /search/: AI-powered archive search. Posts to /api/ai-search, renders the AI answer and matching source links.
+// Falls back to source links only when GROQ_API_KEY is absent (degraded: true from the endpoint).
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/ui/PageHero.astro';
+import Section from '../components/ui/Section.astro';
+import { titleWithBrand } from '../lib/seo';
+
+export const prerender = true;
+---
+
+<BaseLayout
+  title={titleWithBrand('Search')}
+  description="Search the Power Smash archive — ask anything about matches, players and tournaments."
+>
+  <PageHero
+    title="Search the archive"
+    lead="Ask a question or type a name — players, matches and tournaments."
+    crumbs={[{ name: 'Search' }]}
+  />
+
+  <Section labelledBy="search-section-heading" tone="surface">
+    <h2 id="search-section-heading" class="sr-only">Search</h2>
+
+    <form id="search-form" class="flex gap-3 max-w-2xl" novalidate>
+      <label for="search-q" class="sr-only">Search query</label>
+      <input
+        id="search-q"
+        name="q"
+        type="search"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="300"
+        placeholder="e.g. Who won the Chennai Open 2026?"
+        class="flex-1 min-w-0 rounded-xl border border-[var(--ps-line)] bg-[var(--ps-surface)] px-4 py-3 text-body shadow-sm placeholder:text-[var(--ps-fg-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--ps-court)] transition-shadow"
+      />
+      <button type="submit" id="search-btn" class="ps-btn ps-btn-primary shrink-0">
+        Search
+      </button>
+    </form>
+
+    <p id="search-loading" class="mt-6 text-body text-[var(--ps-fg-muted)] hidden" aria-live="polite" aria-atomic="true">
+      Searching…
+    </p>
+
+    <p id="search-error" class="mt-6 text-body hidden" role="alert" style="color:var(--ps-error,#b91c1c)"></p>
+
+    <div id="search-results" class="mt-8 space-y-8 hidden">
+      <!-- AI answer card -->
+      <div id="ai-answer-block" class="hidden">
+        <div class="rounded-2xl border border-[var(--ps-line)] bg-[var(--ps-court-tint)] p-6 max-w-2xl shadow-sm">
+          <p class="text-small font-semibold uppercase tracking-widest text-[var(--ps-court-text)] mb-3">
+            Power Smash AI
+          </p>
+          <p id="ai-answer-text" class="text-body leading-relaxed text-[var(--ps-fg)]"></p>
+        </div>
+      </div>
+
+      <!-- Source links -->
+      <div id="sources-block" class="hidden">
+        <h2 class="text-h3 mb-4">In the archive</h2>
+        <ul id="sources-list" class="space-y-3"></ul>
+      </div>
+
+      <!-- Empty state -->
+      <p id="no-results" class="text-body text-[var(--ps-fg-muted)] hidden">
+        No matching players or tournaments found in the archive. Try a different search.
+      </p>
+    </div>
+  </Section>
+</BaseLayout>
+
+<script>
+  const form = document.getElementById('search-form') as HTMLFormElement;
+  const input = document.getElementById('search-q') as HTMLInputElement;
+  const btn = document.getElementById('search-btn') as HTMLButtonElement;
+  const loading = document.getElementById('search-loading')!;
+  const errorEl = document.getElementById('search-error')!;
+  const results = document.getElementById('search-results')!;
+  const aiBlock = document.getElementById('ai-answer-block')!;
+  const aiText = document.getElementById('ai-answer-text')!;
+  const sourcesBlock = document.getElementById('sources-block')!;
+  const sourcesList = document.getElementById('sources-list')!;
+  const noResults = document.getElementById('no-results')!;
+
+  function hide(...els: Element[]) {
+    for (const el of els) el.classList.add('hidden');
+  }
+  function show(...els: Element[]) {
+    for (const el of els) el.classList.remove('hidden');
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q) return;
+
+    hide(errorEl, results, aiBlock, sourcesBlock, noResults);
+    btn.disabled = true;
+    show(loading);
+
+    try {
+      const res = await fetch('/api/ai-search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ q }),
+      });
+
+      const data = (await res.json()) as {
+        ok: boolean;
+        answer: string | null;
+        sources: Array<{ kind: string; name: string; href: string | null; detail: string | null }>;
+        degraded: boolean;
+        code?: string;
+        message?: string;
+      };
+
+      hide(loading);
+      show(results);
+
+      if (!data.ok) {
+        errorEl.textContent = data.message ?? 'Search failed. Please try again.';
+        show(errorEl);
+        hide(results);
+        return;
+      }
+
+      // AI answer (may be null when degraded)
+      if (data.answer) {
+        aiText.textContent = data.answer;
+        show(aiBlock);
+      }
+
+      // Source links
+      const sources = data.sources ?? [];
+      if (sources.length > 0) {
+        sourcesList.innerHTML = '';
+        for (const s of sources) {
+          const li = document.createElement('li');
+          li.className = 'flex items-baseline gap-2';
+
+          if (s.href) {
+            const a = document.createElement('a');
+            a.href = s.href;
+            a.textContent = s.name;
+            a.className = 'text-body text-[var(--ps-court-text)] underline underline-offset-2 hover:no-underline';
+            li.appendChild(a);
+          } else {
+            const span = document.createElement('span');
+            span.textContent = s.name;
+            span.className = 'text-body text-[var(--ps-fg-muted)]';
+            li.appendChild(span);
+          }
+
+          const badge = document.createElement('span');
+          const label =
+            s.kind === 'player'
+              ? 'Player'
+              : s.detail
+                ? s.detail
+                : 'Tournament';
+          badge.textContent = label;
+          badge.className = 'text-small text-[var(--ps-fg-muted)]';
+          li.appendChild(badge);
+
+          sourcesList.appendChild(li);
+        }
+        show(sourcesBlock);
+      } else if (!data.answer) {
+        show(noResults);
+      }
+    } catch {
+      hide(loading);
+      errorEl.textContent = 'Could not reach the search service. Please try again.';
+      show(errorEl);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
