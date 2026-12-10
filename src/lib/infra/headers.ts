@@ -1,4 +1,4 @@
-// Security headers and CSP for Power Smash (D-029, D-010, D-023). PURE: no imports, no I/O, so the Worker middleware, the
+﻿// Security headers and CSP for Power Smash (D-029, D-010, D-023). PURE: no imports, no I/O, so the Worker middleware, the
 // post-build script (scripts/finalize-headers.ts) and the Vitest tests all use the same code.
 //
 // Two delivery paths, one policy (Vercel port):
@@ -16,7 +16,7 @@ export const SCRIPT_HOSTS = {
   analyticsScript: 'https://static.cloudflareinsights.com/beacon.min.js',
   analyticsConnect: 'https://cloudflareinsights.com',
   youtube: 'https://www.youtube-nocookie.com',
-  youtubeThumbnails: 'https://*.ytimg.com',
+  youtubeThumbnails: 'https://i.ytimg.com',
 } as const;
 
 /** A CSP hash source as written in a policy: `'sha256-<base64>'`. Validated so nothing else can be smuggled into a policy. */

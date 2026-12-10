@@ -1,6 +1,6 @@
-// YouTube channel RSS feed proxy. Fetches the public Atom feed (no API key; no quota), parses video entries
+﻿// YouTube channel RSS feed proxy. Fetches the public Atom feed (no API key; no quota), parses video entries
 // and returns JSON. The RSS feed is public and contains no personal data. Cached 30 min at the CDN edge.
-// D-016: raw titles are shown unmodified; no view counts (not in the feed); thumbnails served from i.ytimg.com
+// D-016: raw titles are shown unmodified; no view counts (not in the feed); thumbnails from media:thumbnail
 // (already in img-src CSP, see src/lib/infra/headers.ts).
 import type { APIRoute } from 'astro';
 
@@ -62,9 +62,7 @@ export const GET: APIRoute = async () => {
       const id = extractTag(entry, 'yt:videoId');
       const title = extractTag(entry, 'title');
       const published = extractTag(entry, 'published');
-      const thumbnail =
-        extractAttr(entry, 'media:thumbnail', 'url') ||
-        `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+      const thumbnail = extractAttr(entry, 'media:thumbnail', 'url');
 
       if (id && title) {
         videos.push({ id, title, published, url: `https://www.youtube.com/watch?v=${id}`, thumbnail });

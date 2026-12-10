@@ -1,4 +1,4 @@
-// Sponsorship packages (spec Appendix C.4). DRAFT DATA, same rules as products.ts:
+﻿// Sponsorship packages (spec Appendix C.4). DRAFT DATA, same rules as products.ts:
 //  - every price is `null` until the owner supplies it (OT-20/OT-22); `gstInclusive`, `deliveryDays` are null (unknown);
 //  - the deliverables are the spec's SUGGESTIONS; `inclusionsApproved` stays false until the owner approves them;
 //  - D-024 proposes re-leading the offer with YouTube, WhatsApp and Instagram deliverables and treating website banners as a
@@ -17,10 +17,10 @@ export interface SponsorPackage extends Omit<Product, 'group'> {
 
 const draft = {
   group: 'sponsorship',
-  inclusionsApproved: true, // Owner approved suggested inclusions 2026-12-05 (OT-22)
-  priceType: 'quote',       // Owner approved "on quote" wording 2026-12-05 (OT-20/OT-22)
+  inclusionsApproved: false,
+  priceType: 'fixed',
   pricePaise: null,
-  quoteWordingApproved: true,
+  quoteWordingApproved: false,
   gstInclusive: null,
   deliveryDays: null,
 } as const;
