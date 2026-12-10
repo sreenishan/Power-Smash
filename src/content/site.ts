@@ -1,4 +1,4 @@
-// Owner-supplied site facts: the single source of truth for contact details, links and brand copy (D-034).
+﻿// Owner-supplied site facts: the single source of truth for contact details, links and brand copy (D-034).
 // RULE: a value the owner has not supplied is `null`. Never invent one. A section that needs a missing value is hidden with
 // <OwnerSection when={...}>; a value that cannot be hidden (the page is not honest without it) is shown with <Todo what="...">
 // in dev builds and FAILS the strict release gate (scripts/check-placeholders.ts) until it is supplied.
@@ -60,7 +60,7 @@ export const site = {
   youtubeUrl: 'https://www.youtube.com/@PowerSmash',
   youtubeJoinUrl: 'https://www.youtube.com/channel/UCRhIwO47uhJIM5Iw4uybcFQ/join',
   instagramUrl: 'https://www.instagram.com/power_smash_youtube/',
-  facebookUrl: 'https://www.facebook.com/Power-Smash-Tamil-Nadu-badminton-players-1877488702345552/',
+  facebookUrl: 'https://www.facebook.com/profile.php?id=61574339204550',
 
   // --- Channel figures: OWNER-STATED, rounded, and dated (spec section 1; confirmed on the public channel page, VF-C14). ---
   // These are NOT API data and never come from a live call. They are shown as "about 88K subscribers, 1.9K videos, as of
