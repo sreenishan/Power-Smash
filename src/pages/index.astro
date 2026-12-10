@@ -17,8 +17,9 @@ import WhatsAppButton from '../components/site/WhatsAppButton.astro';
 import SponsorStrip from '../components/site/SponsorStrip.astro';
 import TournamentCard from '../components/site/TournamentCard.astro';
 import OwnerSection from '../components/site/OwnerSection.astro';
+import YouTubeVideos from '../components/site/YouTubeVideos.astro';
 import { whatsappTextForPath } from '../components/site/whatsappText';
-import { site } from '../content/site';
+import { site, OWNER_CONTACT } from '../content/site';
 import { products, enquiryTarget } from '../content/products';
 import { sponsorPackages } from '../content/sponsor-packages';
 import { tournaments, assertValidTournaments, splitTournaments } from '../content/tournaments';
@@ -81,7 +82,16 @@ const routes = [
       </div>
 
       <div class="ps-hero-stats mt-12 sm:mt-16 lg:mt-0">
-        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+        <img
+          src="/brand/logo-powersmash.webp"
+          alt="Power Smash — Play, Learn, Improve"
+          width="480"
+          height="480"
+          class="mx-auto w-full max-w-xs sm:max-w-sm rounded-xl"
+          loading="eager"
+          decoding="async"
+        />
+        <div class="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
           <StatCounter value={site.channel.subscribers} label="Subscribers" />
           <StatCounter value={site.channel.videos} label="Videos" />
         </div>
@@ -150,6 +160,8 @@ const routes = [
     )}
   </Section>
 
+  <YouTubeVideos />
+
   <SponsorStrip name="home-partners-strip" />
 
   <Section tone="court" pattern labelledBy="community-title">
@@ -163,5 +175,17 @@ const routes = [
         <li><Button href={site.whatsappChannelUrl ?? '#'} variant="quiet" external>WhatsApp Channel</Button></li>
       </OwnerSection>
     </ul>
+    <div class="mt-8 flex flex-wrap gap-6 text-sm text-fg-muted">
+      {OWNER_CONTACT.phone && (
+        <a href={`tel:${OWNER_CONTACT.phone.replace(/\s/g, '')}`} class="inline-flex items-center gap-2 font-medium text-fg hover:text-link transition-colors">
+          <span aria-hidden="true">📞</span>{OWNER_CONTACT.phone}
+        </a>
+      )}
+      {OWNER_CONTACT.publicEmail && (
+        <a href={`mailto:${OWNER_CONTACT.publicEmail}`} class="inline-flex items-center gap-2 font-medium text-fg hover:text-link transition-colors">
+          <span aria-hidden="true">✉️</span>{OWNER_CONTACT.publicEmail}
+        </a>
+      )}
+    </div>
   </Section>
 </BaseLayout>

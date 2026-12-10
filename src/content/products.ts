@@ -1,4 +1,4 @@
-// Coverage, player-product and promotion products (spec Appendix C.1 to C.3). DRAFT DATA.
+﻿// Coverage, player-product and promotion products (spec Appendix C.1 to C.3). DRAFT DATA.
 //
 // RULES (hard rule 7, D-034, CLAUDE.md "Never fabricate"):
 //  - The names and inclusions below are the spec's SUGGESTIONS (Appendix C: "Inclusions are suggestions. The owner sets the

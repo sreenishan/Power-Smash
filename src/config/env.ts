@@ -25,8 +25,8 @@ export const PREVIEW_CONTACT = {
 
 export const env = {
   siteUrl: clean(import.meta.env.PUBLIC_SITE_URL),
-  // digits with country code, no "+"; outside the release build a set number is replaced by the made-up one (none stays none)
-  whatsappNumber: ((n: string | null) => (n === null || isReleaseBuild() ? n : PREVIEW_CONTACT.whatsappNumber))(clean(import.meta.env.PUBLIC_WHATSAPP_NUMBER)),
+  // digits with country code, no "+"; PUBLIC_WHATSAPP_NUMBER is a public build var, not a secret — always use the real value
+  whatsappNumber: clean(import.meta.env.PUBLIC_WHATSAPP_NUMBER),
   turnstileSiteKey: clean(import.meta.env.PUBLIC_TURNSTILE_SITE_KEY),
   supabaseUrl: clean(import.meta.env.PUBLIC_SUPABASE_URL),
   supabasePublishableKey: clean(import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY),

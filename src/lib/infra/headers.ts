@@ -1,4 +1,4 @@
-// Security headers and CSP for Power Smash (D-029, D-010, D-023). PURE: no imports, no I/O, so the Worker middleware, the
+﻿// Security headers and CSP for Power Smash (D-029, D-010, D-023). PURE: no imports, no I/O, so the Worker middleware, the
 // post-build script (scripts/finalize-headers.ts) and the Vitest tests all use the same code.
 //
 // Two delivery paths, one policy (Vercel port):

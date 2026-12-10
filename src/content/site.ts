@@ -1,4 +1,4 @@
-// Owner-supplied site facts: the single source of truth for contact details, links and brand copy (D-034).
+﻿// Owner-supplied site facts: the single source of truth for contact details, links and brand copy (D-034).
 // RULE: a value the owner has not supplied is `null`. Never invent one. A section that needs a missing value is hidden with
 // <OwnerSection when={...}>; a value that cannot be hidden (the page is not honest without it) is shown with <Todo what="...">
 // in dev builds and FAILS the strict release gate (scripts/check-placeholders.ts) until it is supplied.
@@ -11,7 +11,7 @@ import { env, isReleaseBuild, PREVIEW_CONTACT } from '../config/env';
  */
 export const OWNER_CONTACT = {
   phone: '+91 73733 51087' as string | null,
-  publicEmail: 'powersmash1102@gmail.com' as string | null,
+  publicEmail: 'contact@powersmash.in' as string | null,
 };
 const contact = isReleaseBuild() ? OWNER_CONTACT : { ...OWNER_CONTACT, ...PREVIEW_CONTACT };
 
@@ -23,24 +23,23 @@ export interface AudienceShare {
 
 export const site = {
   name: 'Power Smash',
-  /** Owner choice from the three options in spec 5.1 (OT-23). null = not chosen yet: show no tagline. */
-  tagline: null as string | null,
+  /** Owner choice from the three options in spec 5.1 (OT-23). Owner input 2026-12-05. */
+  tagline: 'Every player. Every match. Every smash.' as string | null,
 
   // --- Legal entity and contact (OT-19). Needed on /contact and the legal pages; G1 requires them. ---
   /** Owner input 2026-10-25 (OT-19). May change after the CA decides the entity (OT-05). */
   legalName: 'Power Smash' as string | null,
-  /** Still missing: the owner gave only "Tamil Nadu", which is not a postal address. Stays hidden until a full address is supplied. */
-  postalAddress: null as string | null,
+  /** Owner input 2026-12-05 (OT-19). */
+  postalAddress: 'Doddampalayam, Sathyamangalam Taluk, Erode District, Tamil Nadu 638 401' as string | null,
   /** Owner input 2026-10-25 (OT-19): the business number, public by design (spec 13.2). Made up outside the release build (OWNER_CONTACT). */
   phone: contact.phone as string | null,
-  /**
-   * Owner input 2026-10-25 (OT-19): the business Gmail of the channel (the address the spec publishes, 13.2), as the interim
-   * public address. D-022 replaces it with the domain address (hello@...) once the domain is verified. Never the personal Gmail.
-   */
+  /** Owner input 2026-12-05 (D-022): domain contact address now that powersmash.in is live. */
   publicEmail: contact.publicEmail as string | null,
-  grievanceOfficerName: null as string | null,
+  /** Owner input 2026-12-05 (OT-19): role title chosen by owner. */
+  grievanceOfficerName: 'Owner, Power Smash' as string | null,
   grievanceOfficerPhone: null as string | null, // OT-19; legal pages fall back to `phone` when null
-  grievanceEmail: null as string | null,
+  /** Owner input 2026-12-05 (OT-19): same as the public email (owner's choice). */
+  grievanceEmail: 'sreenivasan@powersmash.in' as string | null,
   /** Opening/reply hours shown on /contact, e.g. as the owner words them. null = the line is hidden. */
   contactHours: null as string | null,
   /**
@@ -61,7 +60,7 @@ export const site = {
   youtubeUrl: 'https://www.youtube.com/@PowerSmash',
   youtubeJoinUrl: 'https://www.youtube.com/channel/UCRhIwO47uhJIM5Iw4uybcFQ/join',
   instagramUrl: 'https://www.instagram.com/power_smash_youtube/',
-  facebookUrl: 'https://www.facebook.com/Power-Smash-Tamil-Nadu-badminton-players-1877488702345552/',
+  facebookUrl: 'https://www.facebook.com/profile.php?id=61574339204550',
 
   // --- Channel figures: OWNER-STATED, rounded, and dated (spec section 1; confirmed on the public channel page, VF-C14). ---
   // These are NOT API data and never come from a live call. They are shown as "about 88K subscribers, 1.9K videos, as of

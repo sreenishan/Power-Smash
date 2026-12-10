@@ -1,4 +1,4 @@
-// Shared test helpers for the lead backend: fake config (fake secrets only), a deterministic random source, and an
+﻿// Shared test helpers for the lead backend: fake config (fake secrets only), a deterministic random source, and an
 // in-memory fake of the four services the endpoint talks to (Supabase REST, Turnstile siteverify, Telegram, Resend).
 // Nothing here makes a network call.
 import { buildLeadConfig, type LeadHandlerConfig } from '../../src/lib/leads/config';
@@ -307,7 +307,7 @@ export function coverageBody(overrides: Record<string, unknown> = {}): Record<st
     name: 'Ravi Kumar',
     phone: '98765 43210',
     eventName: 'Chennai District Open 2026',
-    startDate: '2026-12-05',
+    startDate: '2027-06-15',
     district: 'Chennai',
     idempotencyKey: validUuid(1),
     token: 'XXXX.DUMMY.TOKEN.XXXX',

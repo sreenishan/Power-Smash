@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+﻿import { describe, expect, it, vi } from 'vitest';
 import { answeredFaq, faqItems } from '../../src/content/faq';
 import { partners, showablePartners, type Partner } from '../../src/content/partners';
 import { showableTestimonials, testimonials, type Testimonial } from '../../src/content/testimonials';
@@ -40,12 +40,12 @@ describe('owner-supplied content starts empty (never fabricated)', () => {
     expect(() => assertValidTournaments()).not.toThrow();
   });
 
-  it('carries exactly the contact details the owner supplied in chat on 2026-10-25 (OT-19), nothing more', () => {
+  it('carries the contact details the owner has supplied (OT-19, updated 2026-12-05 for domain email)', () => {
     // These three are public by design (spec 13.2 publishes them). A different value here means someone changed them without
     // the owner: update this test only together with a new owner input.
     expect(site.legalName).toBe('Power Smash');
     expect(OWNER_CONTACT.phone).toBe('+91 73733 51087');
-    expect(OWNER_CONTACT.publicEmail).toBe('powersmash1102@gmail.com');
+    expect(OWNER_CONTACT.publicEmail).toBe('contact@powersmash.in');
   });
 
   it('shows made-up contact details in every build except the strict release build (owner decision 2026-10-31)', async () => {
@@ -70,10 +70,11 @@ describe('owner-supplied content starts empty (never fabricated)', () => {
   });
 
   it('keeps every owner-supplied site value the owner has NOT given yet null or empty (never fabricated)', () => {
-    expect(site.tagline).toBeNull();
-    expect(site.postalAddress).toBeNull(); // "Tamil Nadu" alone is not a postal address: stays hidden until a full one is supplied
-    expect(site.grievanceOfficerName).toBeNull();
-    expect(site.grievanceEmail).toBeNull();
+    // Owner supplied on 2026-12-05: tagline, postalAddress, grievanceOfficerName, grievanceEmail
+    expect(site.tagline).toBe('Every player. Every match. Every smash.');
+    expect(site.postalAddress).toBe('Doddampalayam, Sathyamangalam Taluk, Erode District, Tamil Nadu 638 401');
+    expect(site.grievanceOfficerName).toBe('Owner, Power Smash');
+    expect(site.grievanceEmail).toBe('sreenivasan@powersmash.in');
     expect(site.whatsappChannelUrl).toBeNull();
     expect(site.gstNote).toBeNull();
     expect(site.paymentNote).toBeNull();
@@ -109,10 +110,10 @@ describe('owner-supplied content starts empty (never fabricated)', () => {
   });
 
   it('carries no email address other than the business address (never the owner\'s personal Gmail)', () => {
-    // the page values (made up outside the release build) and the owner's record together hold only these two addresses
+    // the page values (made up outside the release build) and the owner's record hold only business addresses
     const text = JSON.stringify({ site, OWNER_CONTACT });
     const emails = [...new Set(text.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [])];
-    expect(emails.sort()).toEqual(['hello@example.com', 'powersmash1102@gmail.com']);
+    expect(emails.sort()).toEqual(['contact@powersmash.in', 'hello@example.com', 'sreenivasan@powersmash.in']);
   });
 });
 

@@ -25,16 +25,16 @@
   --ps-court-deep: #064532; /* hover states, dark sections */
   --ps-ink: #0b1416; /* body text; broadcast dark backgrounds */
   --ps-volt: #c6f432; /* accent on DARK backgrounds only; CTA fill with ink text. Never text on light. */
-  --ps-feather: #f7f8f5; /* page background */
+  --ps-feather: #ecfdf5; /* page background — soft mint for claymorphism */
   --ps-white: #ffffff; /* cards, court-line motifs, text on dark */
   --ps-slate: #5b6b70; /* secondary text (on light surfaces only) */
-  --ps-border: #dde3e1; /* decorative borders and dividers (fails 3:1, never the only edge of a control) */
+  --ps-border: #bbf7d0; /* decorative borders — softer mint for claymorphism */
   --ps-live: #c62a1f; /* LIVE badges, critical alerts */
 
   /* DERIVED (not in spec 5.3). */
   --ps-mist: #a7b6ba; /* secondary text on ink / court-deep / ink-soft (slate fails AA on ink) */
   --ps-ink-soft: #142428; /* card surface inside an ink section */
-  --ps-court-tint: #e6f2ec; /* selected chip, soft court background */
+  --ps-court-tint: #d1fae5; /* selected chip, soft court background — brighter mint */
   --ps-live-tint: #fdecea; /* soft alert background (text: live or ink) */
   --ps-border-on-dark: #2a3d41; /* decorative divider on ink sections */
   --ps-volt-hover: #daf87a; /* volt button hover (ink text 16:1) */
@@ -110,18 +110,27 @@
   --ps-header-h: 4rem; /* sticky SiteHeader height; keeps focused items from hiding under it (WCAG 2.4.11) */
   --ps-tap: 2.75rem; /* 44 px minimum touch target */
 
-  /* Radii */
-  --ps-radius-sm: 0.25rem; /* 4 */
-  --ps-radius-md: 0.5rem; /* 8 */
-  --ps-radius-lg: 0.75rem; /* 12 */
-  --ps-radius-xl: 1rem; /* 16 */
+  /* Radii — enlarged for claymorphism (puffy, rounded look) */
+  --ps-radius-sm: 0.75rem;  /* 12 */
+  --ps-radius-md: 1.125rem; /* 18 */
+  --ps-radius-lg: 1.5rem;   /* 24 */
+  --ps-radius-xl: 2rem;     /* 32 */
   --ps-radius-pill: 9999px;
 
-  /* Shadows (ink-tinted, soft; broadcast lower-thirds get depth from colour, not blur) */
-  --ps-shadow-card: 0 1px 2px rgb(11 20 22 / 0.06), 0 2px 8px rgb(11 20 22 / 0.06);
-  --ps-shadow-raised: 0 2px 4px rgb(11 20 22 / 0.08), 0 8px 24px rgb(11 20 22 / 0.1);
+  /* Shadows — claymorphism: multi-layer ambient + inner white top-glow (the "clay" look) */
+  --ps-shadow-card:
+    0 4px 8px rgb(11 20 22 / 0.07),
+    0 12px 24px rgb(11 20 22 / 0.09),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --ps-shadow-raised:
+    0 8px 16px rgb(11 20 22 / 0.1),
+    0 24px 40px rgb(11 20 22 / 0.13),
+    inset 0 1px 0 rgb(255 255 255 / 0.92);
   --ps-shadow-hairline: 0 0 0 1px rgb(11 20 22 / 0.04);
-  --ps-shadow-overlay: 0 8px 16px rgb(11 20 22 / 0.12), 0 24px 48px rgb(11 20 22 / 0.18);
+  --ps-shadow-overlay:
+    0 16px 24px rgb(11 20 22 / 0.14),
+    0 32px 56px rgb(11 20 22 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.8);
 
   /* Motion: 150 to 250 ms (spec 5.5). Zeroed under prefers-reduced-motion (bottom of this file). */
   --ps-dur-fast: 150ms;
@@ -159,9 +168,18 @@
     --ps-surface-hover: var(--ps-ink-raised);
     --ps-lines-on-light: url("/brand/court-lines.svg");
     --ps-lines-on-light-opacity: 0.06;
-    --ps-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 8px rgb(0 0 0 / 0.2);
-    --ps-shadow-raised: 0 2px 4px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
-    --ps-shadow-overlay: 0 8px 16px rgb(0 0 0 / 0.45), 0 24px 48px rgb(0 0 0 / 0.5);
+    --ps-shadow-card:
+      0 4px 8px rgb(0 0 0 / 0.3),
+      0 12px 24px rgb(0 0 0 / 0.25),
+      inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --ps-shadow-raised:
+      0 8px 16px rgb(0 0 0 / 0.4),
+      0 24px 40px rgb(0 0 0 / 0.35),
+      inset 0 1px 0 rgb(255 255 255 / 0.07);
+    --ps-shadow-overlay:
+      0 16px 24px rgb(0 0 0 / 0.5),
+      0 32px 56px rgb(0 0 0 / 0.45),
+      inset 0 1px 0 rgb(255 255 255 / 0.06);
   }
 }
 :root[data-theme="dark"] {
@@ -186,9 +204,18 @@
   --ps-surface-hover: var(--ps-ink-raised);
   --ps-lines-on-light: url("/brand/court-lines.svg");
   --ps-lines-on-light-opacity: 0.06;
-  --ps-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 8px rgb(0 0 0 / 0.2);
-  --ps-shadow-raised: 0 2px 4px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
-  --ps-shadow-overlay: 0 8px 16px rgb(0 0 0 / 0.45), 0 24px 48px rgb(0 0 0 / 0.5);
+  --ps-shadow-card:
+    0 4px 8px rgb(0 0 0 / 0.3),
+    0 12px 24px rgb(0 0 0 / 0.25),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --ps-shadow-raised:
+    0 8px 16px rgb(0 0 0 / 0.4),
+    0 24px 40px rgb(0 0 0 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --ps-shadow-overlay:
+    0 16px 24px rgb(0 0 0 / 0.5),
+    0 32px 56px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
 
 @media (min-width: 48rem) {
@@ -284,6 +311,9 @@
   --shadow-raised: var(--ps-shadow-raised);
   --shadow-overlay: var(--ps-shadow-overlay);
 
+  /* Score font: Rajdhani for scoreboards, stat counters and rankings. */
+  --font-score: var(--ps-font-score);
+
   /* Easing: ease-ps. Tailwind 4 has no duration namespace; use duration-(--ps-dur-base) or the ps-transition utility. */
   --ease-ps: var(--ps-ease);
 }
@@ -313,10 +343,10 @@
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
-/* Scoreboard numerals: Barlow Condensed 800 with its own tabular figures (it ships the tnum feature). */
+/* Scoreboard numerals: Rajdhani 700 — condensed, sports-optimised, wide number apertures. */
 @utility ps-score {
-  font-family: var(--ps-font-display);
-  font-weight: 800;
+  font-family: var(--ps-font-score);
+  font-weight: 700;
   font-size: var(--ps-text-score);
   line-height: var(--ps-lh-score);
   font-variant-numeric: tabular-nums lining-nums;
@@ -338,9 +368,9 @@
   transition-timing-function: var(--ps-ease);
 }
 
-/* Heading style with the display italic (800 italic is the only italic cut loaded, see fonts.css). */
+/* Heading emphasis: Sora has no italic cut; oblique synthesis gives a controlled forward lean. */
 @utility ps-italic {
-  font-style: italic;
+  font-style: oblique 10deg;
   font-weight: 800;
 }
 

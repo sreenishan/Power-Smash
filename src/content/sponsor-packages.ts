@@ -1,4 +1,4 @@
-// Sponsorship packages (spec Appendix C.4). DRAFT DATA, same rules as products.ts:
+﻿// Sponsorship packages (spec Appendix C.4). DRAFT DATA, same rules as products.ts:
 //  - every price is `null` until the owner supplies it (OT-20/OT-22); `gstInclusive`, `deliveryDays` are null (unknown);
 //  - the deliverables are the spec's SUGGESTIONS; `inclusionsApproved` stays false until the owner approves them;
 //  - D-024 proposes re-leading the offer with YouTube, WhatsApp and Instagram deliverables and treating website banners as a

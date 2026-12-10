@@ -1,0 +1,123 @@
+---
+// Latest videos from the Power Smash YouTube channel, fetched client-side from /api/youtube-feed (public RSS,
+// no API key). Thumbnails served from i.ytimg.com (already in img-src CSP). D-016: raw titles, no view counts.
+import Section from '../ui/Section.astro';
+import SectionHeading from '../ui/SectionHeading.astro';
+import Button from '../ui/Button.astro';
+import { site } from '../../content/site';
+
+const subscribeUrl = `${site.youtubeUrl}?sub_confirmation=1`;
+---
+
+<Section tone="surface" labelledBy="yt-videos-title">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <SectionHeading id="yt-videos-title" title="Latest Videos" />
+    <div class="flex gap-3">
+      <Button href={subscribeUrl} variant="volt" external>Subscribe on YouTube</Button>
+      <Button href={site.youtubeUrl} variant="secondary" external>Watch all</Button>
+    </div>
+  </div>
+
+  <div
+    id="yt-videos-grid"
+    class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
+    aria-live="polite"
+    aria-label="Latest videos from Power Smash"
+  >
+    <!-- Loading skeleton: 8 cards matching the final grid -->
+    {Array.from({ length: 8 }).map(() => (
+      <div class="ps-card overflow-hidden" aria-hidden="true">
+        <div class="aspect-video animate-pulse bg-fg/5"></div>
+        <div class="space-y-2 p-3">
+          <div class="h-3 animate-pulse rounded bg-fg/10"></div>
+          <div class="h-3 w-2/3 animate-pulse rounded bg-fg/10"></div>
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <noscript>
+    <p class="mt-4 text-sm text-fg-muted">
+      <a href={site.youtubeUrl} class="text-link" target="_blank" rel="noopener noreferrer">
+        Watch all videos on YouTube →
+      </a>
+    </p>
+  </noscript>
+</Section>
+
+<script>
+  interface YtVideo {
+    id: string;
+    title: string;
+    published: string;
+    url: string;
+    thumbnail: string;
+  }
+
+  function timeAgo(iso: string): string {
+    const diff = Date.now() - new Date(iso).getTime();
+    const days = Math.floor(diff / 86_400_000);
+    if (days < 1) return 'Today';
+    if (days === 1) return 'Yesterday';
+    if (days < 7) return `${days} days ago`;
+    const weeks = Math.floor(days / 7);
+    if (weeks < 5) return `${weeks} week${weeks > 1 ? 's' : ''} ago`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months} month${months > 1 ? 's' : ''} ago`;
+    const years = Math.floor(months / 12);
+    return `${years} year${years > 1 ? 's' : ''} ago`;
+  }
+
+  function escHtml(s: string): string {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  async function loadVideos(): Promise<void> {
+    const grid = document.getElementById('yt-videos-grid');
+    if (!grid) return;
+
+    try {
+      const res = await fetch('/api/youtube-feed');
+      if (!res.ok) throw new Error('feed');
+      const { videos } = (await res.json()) as { videos: YtVideo[] };
+
+      if (!videos.length) {
+        grid.innerHTML =
+          '<p class="col-span-full text-sm text-fg-muted">No videos found. ' +
+          '<a href="https://www.youtube.com/@PowerSmash" class="text-link" target="_blank" rel="noopener noreferrer">Watch on YouTube →</a></p>';
+        return;
+      }
+
+      grid.innerHTML = videos
+        .map(
+          (v) => `
+<article class="ps-card ps-card-hover relative overflow-hidden" style="padding:0">
+  <a href="${escHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link rounded-[inherit]">
+    <div class="aspect-video overflow-hidden bg-ink">
+      <img
+        src="${escHtml(v.thumbnail)}"
+        alt=""
+        width="480"
+        height="270"
+        loading="lazy"
+        decoding="async"
+        class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+      />
+    </div>
+    <div class="p-3">
+      <p class="line-clamp-2 text-sm font-semibold leading-snug text-fg">${escHtml(v.title)}</p>
+      <p class="mt-1 text-xs text-fg-muted">${timeAgo(v.published)}</p>
+    </div>
+  </a>
+</article>`,
+        )
+        .join('');
+    } catch {
+      grid.innerHTML =
+        '<p class="col-span-full text-sm text-fg-muted">Could not load videos. ' +
+        '<a href="https://www.youtube.com/@PowerSmash" class="text-link" target="_blank" rel="noopener noreferrer">Watch on YouTube →</a></p>';
+    }
+  }
+
+  loadVideos();
+</script>
