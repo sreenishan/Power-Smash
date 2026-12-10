@@ -45,4 +45,3 @@ tools/
 .vercel
 # Vercel CLI local install - node_modules only; package.json and lock are committed
 ci/vercel-cli/node_modules/
-.env*
