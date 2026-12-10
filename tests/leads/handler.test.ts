@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+﻿import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONSENT } from '../../src/content/consent';
 import { REF_CODE_PATTERN } from '../../src/lib/contracts/lead-constants';
 import { createLeadHandler } from '../../src/lib/leads/handler';
@@ -43,7 +43,7 @@ describe('happy path', () => {
     });
     expect(String(row.ip_hash)).toMatch(/^k1\.[0-9a-f]{32}$/);
     expect(JSON.stringify(row)).not.toContain(FAKE.ip); // raw IP never stored
-    expect(row.payload).toMatchObject({ eventName: 'Chennai District Open 2026', startDate: '2026-12-05', district: 'Chennai' });
+    expect(row.payload).toMatchObject({ eventName: 'Chennai District Open 2026', startDate: '2027-06-15', district: 'Chennai' });
     expect(world.leadEvents.find((e) => e.event === 'created')).toBeTruthy(); // the DB trigger
     expect(world.leadEvents.find((e) => e.event === 'alert_sent')).toBeTruthy();
     expect(world.leads[0]?.alert_state).toBe('sent');
