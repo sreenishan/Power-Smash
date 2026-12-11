@@ -5,7 +5,7 @@ import { loadCompetitionSite } from '../../competition/public/load';
 import type { EnvLike } from '../../competition/in-build';
 import { registrationInBuild } from '../in-build';
 import { buildRegistrationPages, type RegistrationPage } from './model';
-import { selectRegistrationProvider, type RegistrationProvider } from './provider';
+import { selectRegistrationProvider, registrationSeedProvider, type RegistrationProvider } from './provider';
 
 export interface RegistrationSite {
   source: RegistrationProvider['id'];
@@ -19,7 +19,14 @@ export function loadRegistrationSite(env: EnvLike = readEnv()): Promise<Registra
     cached = (async () => {
       if (!registrationInBuild(env)) return { source: 'supabase', pages: [] } satisfies RegistrationSite;
       const provider = selectRegistrationProvider(env);
-      const [site, raw] = await Promise.all([loadCompetitionSite(), provider.load()]);
+      let raw;
+      try {
+        raw = await provider.load();
+      } catch (err) {
+        console.warn(`registration: provider "${provider.id}" failed (${(err as Error).message}); falling back to seed data.`);
+        raw = await registrationSeedProvider.load();
+      }
+      const site = await loadCompetitionSite();
       return { source: provider.id, pages: buildRegistrationPages(site, raw) };
     })();
   }

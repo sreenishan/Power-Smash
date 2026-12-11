@@ -32,7 +32,15 @@ export function loadCompetitionSite(): Promise<CompetitionSite> {
     cached = (async () => {
       if (!competitionInBuild()) return emptyCompetitionSite();
       const provider = selectCompetitionProvider();
-      const site = buildCompetitionSite(await provider.load(), { source: provider.id });
+      let data;
+      try {
+        data = await provider.load();
+      } catch (err) {
+        // Network failure (paused Supabase project, DNS error, timeout): warn and use seed data so the build completes.
+        console.warn(`competitions: provider "${provider.id}" failed (${(err as Error).message}); falling back to seed data.`);
+        data = await competitionSeedProvider.load();
+      }
+      const site = buildCompetitionSite(data, { source: provider.id });
       const d = site.dropped;
       if (d.tournaments + d.events + d.rankingSnapshots > 0) {
         console.warn(
