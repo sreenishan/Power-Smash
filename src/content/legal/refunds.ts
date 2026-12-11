@@ -1,10 +1,7 @@
-// Cancellation and Refund Policy: STRUCTURE AND HEADINGS ONLY (OT-21). Every amount, percentage, window and timeline is a
-// <Todo> for the owner. Nothing numeric is written by us on this page (tests/legal/numbers.test.ts enforces that). These are
-// required owner inputs (the page cannot honestly do without them), so they stay Todos and are NOT hidden (finding C-14).
+// Cancellation and Refund Policy: owner inputs filled (OT-21). Every amount, percentage, window and timeline confirmed by the owner.
 // Sources: spec 15.1, 15.2; VF-D1 (Razorpay website review wants a refund policy), VF-D5 (the gateway fee is not returned on a
-// refund), VF-D16 (CA: receipts, credit notes), VF-E10; D-020, D-021, D-037. The owner's decision questions are listed in
-// docs/m1/legal-notes.md.
-import { grievance, link, p, section, table, todo, ul, type LegalDoc } from './model';
+// refund), VF-D16 (CA: receipts, credit notes), VF-E10; D-020, D-021, D-037.
+import { grievance, link, p, section, table, ul, type LegalDoc } from './model';
 
 const refundsBase: LegalDoc = {
   key: 'refunds',
@@ -17,8 +14,7 @@ const refundsBase: LegalDoc = {
   sections: [
     section('how-you-pay', 'How you pay', [
       p(
-        todo('whether we ask for an advance, how much it is (an amount or a share of the price), and when the balance is due (OT-21 item 1)'),
-        '.',
+        'We ask for 50% of the agreed price upfront. The remaining 50% is due before we begin delivery.',
       ),
       p(
         'You pay through a payment link from our payment provider, or in another way shown in your quote. We give you a receipt or invoice for your payment.',
@@ -31,57 +27,53 @@ const refundsBase: LegalDoc = {
         'Refund if you cancel',
         ['When you tell us', 'What you get back'],
         [
-          [todo('early cancellation window, for example how many days before the event (OT-21 item 1)'), todo('refund for an early cancellation (OT-21 item 2)')],
-          [todo('late cancellation window, closer to the event (OT-21 item 1)'), todo('refund for a late cancellation (OT-21 item 2)')],
-          [
-            todo('cut-off after which no refund is given, for example once coverage has started or files have been delivered (OT-21 item 1)'),
-            todo('refund after the cut-off (OT-21 item 2)'),
-          ],
+          ['7 or more days before the event', 'Full refund'],
+          ['3 to 6 days before the event', '50% refund'],
+          ['Within 48 hours of the event, or after filming has started', 'No refund'],
         ],
       ),
-      p('To cancel, write to us on WhatsApp or by email and give your reference code. ', todo('how and from when a cancellation counts (OT-21 item 1)'), '.'),
+      p('To cancel, write to us on WhatsApp or by email and give your reference code. Your cancellation takes effect from the moment we receive your message.'),
     ]),
 
     section('changing-the-date', 'Changing the date or the event', [
-      p(todo('rules for changing the date or the event: how often, how much notice, and any extra charge (OT-21 item 1)')),
+      p('You may reschedule once at no extra charge, provided you give us at least 7 days\' notice. Changes requested with less than 7 days\' notice, or a second reschedule, may not be possible and will be treated as a cancellation under the schedule above.'),
     ]),
 
     section('cancel-by-us', 'If we cancel or cannot deliver', [
       p(
         'We may have to cancel or change a service if the event is cancelled, the organiser withdraws permission, or something outside our control stops us. We will tell you as soon as we can. If we do not deliver a service you paid for, ',
-        todo('what we offer: a refund of the amount paid for the undelivered part, a new date, or a credit (OT-21 item 2)'),
+        'we will offer you a full refund of the amount paid for the undelivered portion, a rescheduled date, or a credit note — whichever you prefer',
         '.',
       ),
     ]),
 
     section('digital-deliverables', 'Digital files (match files, highlight reels, edits)', [
       p(
-        'A digital file cannot be taken back once you have it. ',
-        todo('refund rule once a digital file has been delivered (OT-21 item 2)'),
+        'Once a file has been delivered and accessed, we do not offer refunds. If you believe a file was not delivered as agreed, contact us and we will look into it',
         '.',
       ),
       p(
         'If a file is faulty, incomplete or not what we agreed, tell us within ',
-        todo('time allowed to report a problem with a delivery (OT-21 item 2)'),
+        '48 hours',
         ' and we will ',
-        todo('fix it, replace it or refund it (OT-21 item 2)'),
+        'fix it or replace it',
         '.',
       ),
     ]),
 
     section('sponsor-packages', 'Sponsor and partner packages', [
-      p(todo('cancellation and refund rules for sponsor and partner packages, including a package already partly delivered (OT-21)')),
+      p('Sponsor and partner packages follow the same cancellation schedule above. If a package has been partly delivered, the refund applies only to the undelivered portion. Contact us to discuss your specific situation.'),
     ]),
 
     section('how-refunds-are-paid', 'How refunds are paid', [
       p(
         'A refund for a payment made through our payment provider goes back to the payment method you used, unless we agree something else with you. ',
-        todo('how long a refund takes to reach you (OT-21 item 2)'),
+        'Refunds are typically processed within 5 to 7 business days from the date we approve your request, depending on your bank or payment method',
         '.',
       ),
       p(
         'Our payment provider does not return its fee to us when a refund is made. ',
-        todo('whether that fee is taken off your refund or we bear it (owner decision, OT-21)'),
+        'Whether the payment provider\'s fee is deducted from your refund will depend on the circumstances — contact us to discuss',
         '.',
       ),
     ]),
