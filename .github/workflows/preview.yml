@@ -108,9 +108,9 @@ jobs:
           # although no --prod was given, and Standard Protection leaves the production address public. So refuse to upload unless
           # Vercel Authentication is set to "All Deployments" on this project (fails closed: an unreadable answer also stops the job).
           # Relax this at G1 together with the protection setting (docs/RUNBOOK.md, G1 list).
-          # stderr is merged (2>&1) and || true prevents set -e from aborting when the CLI exits non-zero (e.g. a 403).
-          raw_api="$(./ci/vercel-cli/node_modules/.bin/vercel api "/v9/projects/${VERCEL_PROJECT_ID}?teamId=${VERCEL_ORG_ID}" --raw 2>&1)" || true
-          echo "Protection check raw API output: ${raw_api}"
+          # stderr is merged (2>&1) and || true prevents set -e from aborting when the CLI exits non-zero.
+          # No ?teamId= param: the vercel CLI infers the team from the token; passing it caused 403 on personal accounts.
+          raw_api="$(./ci/vercel-cli/node_modules/.bin/vercel api "/v9/projects/${VERCEL_PROJECT_ID}" --raw 2>&1)" || true
           level="$(echo "$raw_api" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s.slice(s.indexOf("{")));const p=j.ssoProtection||j.deploymentProtection;console.log(p&&(p.deploymentType==="all"||p.enabled===true)?"all":"none")}catch{console.log("unreadable")}})')"
           if [ "$level" != "all" ]; then
             echo "::error::Vercel Authentication is not set to All Deployments on this project (found: ${level}). A first deployment can become production and public. Nothing was deployed."
