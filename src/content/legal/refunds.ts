@@ -14,7 +14,7 @@ const refundsBase: LegalDoc = {
   sections: [
     section('how-you-pay', 'How you pay', [
       p(
-        'We ask for 50% of the agreed price upfront. The remaining 50% is due before we begin delivery.',
+        'We ask for half of the agreed price upfront. The remaining half is due before we begin delivery.',
       ),
       p(
         'You pay through a payment link from our payment provider, or in another way shown in your quote. We give you a receipt or invoice for your payment.',
@@ -28,7 +28,7 @@ const refundsBase: LegalDoc = {
         ['When you tell us', 'What you get back'],
         [
           ['7 or more days before the event', 'Full refund'],
-          ['3 to 6 days before the event', '50% refund'],
+          ['3 to 6 days before the event', 'Half refund'],
           ['Within 48 hours of the event, or after filming has started', 'No refund'],
         ],
       ),
@@ -36,7 +36,7 @@ const refundsBase: LegalDoc = {
     ]),
 
     section('changing-the-date', 'Changing the date or the event', [
-      p('You may reschedule once at no extra charge, provided you give us at least 7 days\' notice. Changes requested with less than 7 days\' notice, or a second reschedule, may not be possible and will be treated as a cancellation under the schedule above.'),
+      p('You may reschedule once at no extra charge, provided you give us at least 7 days\' notice. Changes requested with less than 7 days\' notice, or any further reschedule, may not be possible and will be treated as a cancellation under the schedule above.'),
     ]),
 
     section('cancel-by-us', 'If we cancel or cannot deliver', [

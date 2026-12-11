@@ -27,8 +27,16 @@ export const ALLOWED_DURATIONS: Record<LegalPageKey, Record<string, string>> = {
     '48 hours': 'E-Commerce Rules 2020: grievance acknowledged within 48 hours (VF-E10, D-037)',
     'one month': 'E-Commerce Rules 2020: redress within one month (VF-E10, D-037)',
   },
-  refunds: {},
-  delivery: {},
+  refunds: {
+    '6 days': 'owner decision OT-21: late-cancel window "3 to 6 days before the event" (regex extracts upper bound)',
+    '7 days': 'owner decision OT-21: free reschedule with at least 7 days notice',
+    '48 hours': 'owner decision OT-21: no-refund cut-off within 48 hours; 48-hour window to report a faulty file',
+    '7 business days': 'owner decision OT-21: Razorpay processing 5 to 7 business days (regex extracts upper bound)',
+  },
+  delivery: {
+    '7 days': 'owner decision OT-20: delivered within 7 days of the event or order confirmation',
+    '48 hours': 'owner decision OT-20: 48-hour window to report a problem with a delivery',
+  },
   disclosures: {
     // The ASCI label-length figures (3 seconds, 15 seconds, 2 minutes) are no longer written here: they were presented as the
     // owner's own practice (finding C-11). The page links to the ASCI guidelines instead.
@@ -92,10 +100,13 @@ describe('timelines on legal pages', () => {
     expect(new Set(docWording(now.privacy).flatMap(durationsIn)).has('30 days')).toBe(false);
   });
 
-  it('the refund and delivery pages state no timeline of their own (every one is a Todo for the owner)', () => {
-    for (const key of ['refunds', 'delivery'] as const) {
-      expect(docWording(legalDocs[key]).flatMap(durationsIn)).toEqual([]);
-    }
+  it('the refund and delivery pages carry owner-confirmed timelines (OT-20, OT-21)', () => {
+    const refund = new Set(docWording(legalDocs.refunds).flatMap(durationsIn));
+    expect(refund.has('48 hours')).toBe(true);
+    expect(refund.has('7 days')).toBe(true);
+    const delivery = new Set(docWording(legalDocs.delivery).flatMap(durationsIn));
+    expect(delivery.has('7 days')).toBe(true);
+    expect(delivery.has('48 hours')).toBe(true);
   });
 
   it('on the Terms the only timelines are about how we handle a complaint, never about refunds or delivery', () => {
@@ -104,14 +115,14 @@ describe('timelines on legal pages', () => {
     }
   });
 
-  it('the refund and delivery pages carry owner Todos for every decision (OT-20, OT-21)', () => {
-    const refundTodos = JSON.stringify(legalDocs.refunds.sections);
-    const deliveryTodos = JSON.stringify(legalDocs.delivery.sections);
-    for (const needle of ['advance', 'early cancellation window', 'late cancellation window', 'digital file has been delivered', 'how long a refund takes', 'payment provider']) {
-      expect(refundTodos).toContain(needle);
+  it('the refund and delivery pages carry the owner-confirmed decisions (OT-20, OT-21)', () => {
+    const refundText = JSON.stringify(legalDocs.refunds.sections);
+    const deliveryText = JSON.stringify(legalDocs.delivery.sections);
+    for (const needle of ['half', 'Full refund', 'Half refund', '5 to 7 business days', 'payment provider']) {
+      expect(refundText).toContain(needle);
     }
-    for (const needle of ['how long after the event', 'delivery time for each product', 'time allowed to report a problem']) {
-      expect(deliveryTodos).toContain(needle);
+    for (const needle of ['Within 7 days', '48 hours']) {
+      expect(deliveryText).toContain(needle);
     }
   });
 
