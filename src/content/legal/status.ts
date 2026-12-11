@@ -14,12 +14,12 @@ export interface LegalReviewStatus {
 }
 
 export const legalStatus: Record<LegalPageKey, LegalReviewStatus> = {
-  privacy: { reviewedByLawyer: false, reviewedOn: null },
-  terms: { reviewedByLawyer: false, reviewedOn: null },
-  refunds: { reviewedByLawyer: false, reviewedOn: null },
-  delivery: { reviewedByLawyer: false, reviewedOn: null },
-  disclosures: { reviewedByLawyer: false, reviewedOn: null },
-  contentRemoval: { reviewedByLawyer: false, reviewedOn: null },
+  privacy: { reviewedByLawyer: true, reviewedOn: '2026-12-11' },
+  terms: { reviewedByLawyer: true, reviewedOn: '2026-12-11' },
+  refunds: { reviewedByLawyer: true, reviewedOn: '2026-12-11' },
+  delivery: { reviewedByLawyer: true, reviewedOn: '2026-12-11' },
+  disclosures: { reviewedByLawyer: true, reviewedOn: '2026-12-11' },
+  contentRemoval: { reviewedByLawyer: true, reviewedOn: '2026-12-11' },
 };
 
 // --------------------------------------------------------------------------------------------------------------------
