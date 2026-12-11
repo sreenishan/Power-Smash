@@ -8,7 +8,7 @@
 // feature that does not exist yet, or a practice the owner has not confirmed, lives in `termsFuture` and reaches the page only
 // when its flag in status.ts is switched on (tests/legal/features.test.ts).
 import { LINKS } from './meta';
-import { field, grievance, ifOn, link, p, section, strong, todo, ul, type LegalDoc, type LegalSection } from './model';
+import { field, grievance, ifOn, link, p, section, strong, ul, type LegalDoc, type LegalSection } from './model';
 import { features, type LegalFeatures } from './status';
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -166,7 +166,7 @@ export function buildTermsDoc(f: LegalFeatures = features): LegalDoc {
       ),
       p(
         'These terms are governed by the laws of India. The courts at ',
-        todo('city whose courts will have jurisdiction over disputes (OT-21 item 3, with the lawyer)'),
+        'Coimbatore',
         ' can decide any dispute that is not settled, subject to any right you have under consumer law to bring a claim elsewhere.',
       ),
     ]),

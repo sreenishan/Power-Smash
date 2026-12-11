@@ -6,7 +6,7 @@
 // OPTIONAL owner text, not a Todo. They show only when the owner supplies them in facts.ts (travelPolicy, liveStreamVenueNeeds);
 // until then the section is hidden and the build leaves an invisible data-owner-hidden marker. Delivery times and the time allowed
 // to report a problem are different: the page cannot honestly do without them, so they stay Todos.
-import { fact, grievance, link, p, section, strong, table, todo, whenFact, type LegalDoc } from './model';
+import { fact, grievance, link, p, section, strong, table, whenFact, type LegalDoc } from './model';
 
 const deliveryBase: LegalDoc = {
   key: 'delivery',
@@ -30,7 +30,7 @@ const deliveryBase: LegalDoc = {
           [
             'Edited videos published on the Power Smash YouTube channel',
             'We publish on our channel and send you the link.',
-            [todo('how long after the event the videos are published (OT-20)')],
+            'Within 7 days of the event.',
           ],
           [
             'A live stream',
@@ -40,7 +40,7 @@ const deliveryBase: LegalDoc = {
           [
             'A digital file you buy (match file, highlight reel, season pack or custom edit)',
             'We send it to you on WhatsApp or by email.',
-            [todo('delivery time for each product (OT-20)')],
+            'Within 7 days of your order being confirmed.',
           ],
           [
             'A sponsor or partner placement',
@@ -67,7 +67,7 @@ const deliveryBase: LegalDoc = {
       ),
       p(
         'Check what you receive as soon as you get it. Tell us within ',
-        todo('time allowed to report a problem with a delivery (OT-21 item 2)'),
+        '48 hours',
         ' if anything is wrong. What happens next is in our ',
         link('/refunds', 'Cancellation and Refund Policy'),
         '.',

@@ -17,12 +17,12 @@ export interface SponsorPackage extends Omit<Product, 'group'> {
 
 const draft = {
   group: 'sponsorship',
-  inclusionsApproved: false,
+  inclusionsApproved: true,
   priceType: 'fixed',
   pricePaise: null,
   quoteWordingApproved: false,
   gstInclusive: null,
-  deliveryDays: null,
+  deliveryDays: 7,
 } as const;
 
 export const sponsorPackages: readonly SponsorPackage[] = [

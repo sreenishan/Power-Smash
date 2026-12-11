@@ -60,11 +60,11 @@ export interface Product {
 export type PackageData = Omit<Product, 'group'>;
 
 const draft = {
-  inclusionsApproved: false,
+  inclusionsApproved: true,
   pricePaise: null,
   quoteWordingApproved: false,
   gstInclusive: null,
-  deliveryDays: null,
+  deliveryDays: 7,
   period: null,
 } as const;
 

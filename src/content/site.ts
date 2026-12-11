@@ -98,7 +98,7 @@ export const site = {
 
   // --- Pricing page copy the owner supplies (OT-20). null = not supplied: /pricing shows a Todo. ---
   /** Plain-English GST note for /pricing, e.g. whether prices include GST. Never guessed (D-021: CA to confirm). */
-  gstNote: null as string | null,
+  gstNote: 'All prices include GST.' as string | null,
   /**
    * How and when payment details are sent to a customer, in the owner's words (OT-20). null = the /pricing line is hidden:
    * the plan (D-020, Appendix D) does not say that payment details travel WITH the quote, so the site does not promise it.

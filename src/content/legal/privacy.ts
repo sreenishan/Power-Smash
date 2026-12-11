@@ -77,7 +77,7 @@ export const privacyFuture = {
     paragraph: p(
       'Every player registered on our website must be 18 or over; we do not take registrations for players under 18 here. When you register a player for an event on our website, we do not ask for a date of birth or an age, and we never ask for card details, a UPI PIN or a password. The fee is paid outside our website, and we check payments by hand. The phone number, email address and payment reference are never shown on the website. A registered player is named on our competition pages only after we have confirmed that the player is an adult; until then, and always in junior events, the player is not named there. Junior events do not take registrations on our website.',
     ),
-    retentionRow: ['Event registrations', todo('how long we keep a registration before deleting its contact details (D-111)')] as const,
+    retentionRow: ['Event registrations', '12 months after the event'] as const,
   },
 
   /** Platform wave 5 (D-113). Near-live scores on event pages. `byScorers` only while organizerAccounts is on as well. */
