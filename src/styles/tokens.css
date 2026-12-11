@@ -117,20 +117,22 @@
   --ps-radius-xl: 2rem;     /* 32 */
   --ps-radius-pill: 9999px;
 
-  /* Shadows — claymorphism: multi-layer ambient + inner white top-glow (the "clay" look) */
+  /* Shadows — glassmorphism: clean ambient depth, no clay inset glow */
   --ps-shadow-card:
-    0 4px 8px rgb(11 20 22 / 0.07),
-    0 12px 24px rgb(11 20 22 / 0.09),
-    inset 0 1px 0 rgb(255 255 255 / 0.9);
+    0 2px 8px rgb(11 20 22 / 0.06),
+    0 8px 24px rgb(11 20 22 / 0.08);
   --ps-shadow-raised:
-    0 8px 16px rgb(11 20 22 / 0.1),
-    0 24px 40px rgb(11 20 22 / 0.13),
-    inset 0 1px 0 rgb(255 255 255 / 0.92);
+    0 4px 12px rgb(11 20 22 / 0.09),
+    0 16px 40px rgb(11 20 22 / 0.13);
   --ps-shadow-hairline: 0 0 0 1px rgb(11 20 22 / 0.04);
   --ps-shadow-overlay:
-    0 16px 24px rgb(11 20 22 / 0.14),
-    0 32px 56px rgb(11 20 22 / 0.16),
-    inset 0 1px 0 rgb(255 255 255 / 0.8);
+    0 8px 24px rgb(11 20 22 / 0.14),
+    0 24px 56px rgb(11 20 22 / 0.18);
+
+  /* Page background gradient — gives glass elements depth to blur against */
+  --ps-body-gradient:
+    radial-gradient(ellipse 70% 45% at 5% 0%, rgb(11 110 79 / 0.07), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 95% 100%, rgb(198 244 50 / 0.04), transparent 60%);
 
   /* Motion: 150 to 250 ms (spec 5.5). Zeroed under prefers-reduced-motion (bottom of this file). */
   --ps-dur-fast: 150ms;
@@ -169,17 +171,17 @@
     --ps-lines-on-light: url("/brand/court-lines.svg");
     --ps-lines-on-light-opacity: 0.06;
     --ps-shadow-card:
-      0 4px 8px rgb(0 0 0 / 0.3),
-      0 12px 24px rgb(0 0 0 / 0.25),
-      inset 0 1px 0 rgb(255 255 255 / 0.06);
+      0 4px 16px rgb(0 0 0 / 0.3),
+      0 12px 32px rgb(0 0 0 / 0.25);
     --ps-shadow-raised:
-      0 8px 16px rgb(0 0 0 / 0.4),
-      0 24px 40px rgb(0 0 0 / 0.35),
-      inset 0 1px 0 rgb(255 255 255 / 0.07);
+      0 8px 24px rgb(0 0 0 / 0.4),
+      0 24px 48px rgb(0 0 0 / 0.35);
     --ps-shadow-overlay:
-      0 16px 24px rgb(0 0 0 / 0.5),
-      0 32px 56px rgb(0 0 0 / 0.45),
-      inset 0 1px 0 rgb(255 255 255 / 0.06);
+      0 16px 32px rgb(0 0 0 / 0.5),
+      0 32px 64px rgb(0 0 0 / 0.45);
+    --ps-body-gradient:
+      radial-gradient(ellipse 70% 45% at 5% 0%, rgb(11 110 79 / 0.14), transparent 65%),
+      radial-gradient(ellipse 55% 40% at 95% 100%, rgb(198 244 50 / 0.08), transparent 60%);
   }
 }
 :root[data-theme="dark"] {
@@ -205,17 +207,17 @@
   --ps-lines-on-light: url("/brand/court-lines.svg");
   --ps-lines-on-light-opacity: 0.06;
   --ps-shadow-card:
-    0 4px 8px rgb(0 0 0 / 0.3),
-    0 12px 24px rgb(0 0 0 / 0.25),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
+    0 4px 16px rgb(0 0 0 / 0.3),
+    0 12px 32px rgb(0 0 0 / 0.25);
   --ps-shadow-raised:
-    0 8px 16px rgb(0 0 0 / 0.4),
-    0 24px 40px rgb(0 0 0 / 0.35),
-    inset 0 1px 0 rgb(255 255 255 / 0.07);
+    0 8px 24px rgb(0 0 0 / 0.4),
+    0 24px 48px rgb(0 0 0 / 0.35);
   --ps-shadow-overlay:
-    0 16px 24px rgb(0 0 0 / 0.5),
-    0 32px 56px rgb(0 0 0 / 0.45),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
+    0 16px 32px rgb(0 0 0 / 0.5),
+    0 32px 64px rgb(0 0 0 / 0.45);
+  --ps-body-gradient:
+    radial-gradient(ellipse 70% 45% at 5% 0%, rgb(11 110 79 / 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 95% 100%, rgb(198 244 50 / 0.08), transparent 60%);
 }
 
 @media (min-width: 48rem) {
@@ -316,6 +318,13 @@
 
   /* Easing: ease-ps. Tailwind 4 has no duration namespace; use duration-(--ps-dur-base) or the ps-transition utility. */
   --ease-ps: var(--ps-ease);
+}
+
+/* Mobile bottom-nav clearance: only on small screens where the bar shows. */
+@utility pb-bottom-nav-safe {
+  @media (max-width: 63.9375rem) {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0));
+  }
 }
 
 /* Looping animation for the LiveBadge dot. Reduced motion stops it (section 4). */
@@ -424,6 +433,8 @@
 
   body {
     background-color: var(--ps-bg);
+    background-image: var(--ps-body-gradient);
+    background-attachment: fixed;
     color: var(--ps-fg);
     font-family: var(--ps-font-body);
     font-size: var(--ps-text-body);

@@ -242,20 +242,23 @@
   }
 
   /* ---------------------------------------------------------------- cards */
-  /* clay: no hard border — shadow creates the edge; larger radius; inner glow from token */
+  /* glass: frosted backdrop with subtle border */
   .ps-card {
     position: relative;
-    border: none;
+    border: 1px solid rgb(255 255 255 / 0.85);
     border-radius: var(--ps-radius-xl);
-    background: var(--ps-surface);
+    background: rgb(255 255 255 / 0.72);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
     box-shadow: var(--ps-shadow-card);
-    transition-property: transform, box-shadow, background-color;
+    transition-property: transform, box-shadow, background-color, border-color;
     transition-duration: var(--ps-dur-base);
     transition-timing-function: var(--ps-ease);
   }
   .ps-card-hover:hover {
-    transform: translateY(-6px); /* clay: more pronounced float */
-    background: var(--ps-surface-hover);
+    transform: translateY(-6px);
+    background: rgb(255 255 255 / 0.88);
+    border-color: rgb(255 255 255 / 1);
     box-shadow: var(--ps-shadow-raised);
   }
   .ps-card-accent::before {
@@ -270,17 +273,21 @@
   }
   .ps-surface-dark .ps-card,
   .ps-surface-court .ps-card {
+    background: rgb(255 255 255 / 0.08);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    border: 1px solid rgb(255 255 255 / 0.14);
     box-shadow:
-      0 4px 8px rgb(0 0 0 / 0.25),
-      0 12px 24px rgb(0 0 0 / 0.2),
-      inset 0 1px 0 rgb(255 255 255 / 0.05);
+      0 4px 20px rgb(0 0 0 / 0.3),
+      0 12px 32px rgb(0 0 0 / 0.2);
   }
   .ps-surface-dark .ps-card-hover:hover,
   .ps-surface-court .ps-card-hover:hover {
+    background: rgb(255 255 255 / 0.14);
+    border-color: rgb(255 255 255 / 0.2);
     box-shadow:
-      0 10px 16px rgb(0 0 0 / 0.3),
-      0 24px 40px rgb(0 0 0 / 0.25),
-      inset 0 1px 0 rgb(255 255 255 / 0.08);
+      0 10px 28px rgb(0 0 0 / 0.35),
+      0 24px 48px rgb(0 0 0 / 0.28);
   }
   .ps-card:focus-within {
     outline: var(--ps-focus-width) solid var(--ps-focus);
@@ -351,16 +358,18 @@
   }
 
   /* ---------------------------------------------------------------- scoreboard (StatCounter) */
-  /* clay: no hard border, cloud-like shadow, inner top glow */
+  /* glass scoreboard: frosted panel */
   .ps-scoreboard {
     position: relative;
     overflow: hidden;
-    border: none;
+    border: 1px solid rgb(255 255 255 / 0.14);
     border-radius: var(--ps-radius-xl);
-    background: linear-gradient(180deg, var(--ps-surface), var(--ps-bg));
+    background: rgb(255 255 255 / 0.08);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
     padding: 1.25rem 1rem 1rem;
     text-align: center;
-    box-shadow: var(--ps-shadow-card);
+    box-shadow: 0 4px 24px rgb(0 0 0 / 0.25), 0 12px 40px rgb(0 0 0 / 0.2);
   }
   .ps-scoreboard::before {
     content: "";
@@ -474,17 +483,16 @@
   }
 
   /* ---------------------------------------------------------------- site header */
-  /* clay: drop shadow replaces the hairline border; keeps dark brand color */
+  /* glass: frosted dark nav bar */
   .ps-site-header {
     position: sticky;
     top: 0;
     z-index: 40;
-    border-bottom: none;
-    background: var(--ps-ink);
-    box-shadow:
-      0 4px 16px rgb(0 0 0 / 0.2),
-      0 8px 32px rgb(0 0 0 / 0.12),
-      inset 0 -1px 0 rgb(255 255 255 / 0.04);
+    background: rgb(11 20 22 / 0.78);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+    box-shadow: 0 4px 24px rgb(0 0 0 / 0.2);
   }
   .ps-site-header::after {
     content: "";
@@ -524,7 +532,7 @@
     transition: color var(--ps-dur-base) var(--ps-ease), background-color var(--ps-dur-base) var(--ps-ease);
   }
   .ps-nav-link:hover {
-    background: var(--ps-surface);
+    background: rgb(255 255 255 / 0.1);
     color: var(--ps-white);
   }
   .ps-nav-link[aria-current="page"] {
@@ -563,12 +571,21 @@
     position: absolute;
     inset-inline: 0;
     top: 100%;
+    /* Full viewport height below the header so no page content peeks through */
+    min-height: calc(100dvh - var(--ps-header-h));
     max-height: calc(100dvh - var(--ps-header-h));
     overflow-y: auto;
-    border-bottom: none;
-    border-radius: 0 0 var(--ps-radius-xl) var(--ps-radius-xl); /* clay: rounded bottom */
-    background: var(--ps-ink);
+    border-radius: 0;
+    background: rgb(11 20 22 / 0.96);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border: none;
+    border-top: 1px solid rgb(255 255 255 / 0.08);
     box-shadow: var(--ps-shadow-overlay);
+  }
+  /* Hide the bottom nav while the mobile menu is open to avoid a double-nav clash */
+  .ps-site-header:has(details[open]) ~ .ps-bottom-nav {
+    display: none;
   }
   .ps-menu-panel .ps-nav-link {
     width: 100%;
@@ -978,11 +995,89 @@
     text-transform: none;
     letter-spacing: normal;
   }
+
+  /* ---------------------------------------------------------------- mobile bottom navigation bar */
+  .ps-bottom-nav {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    align-items: stretch;
+    background: rgb(11 20 22 / 0.85);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+    box-shadow: 0 -4px 24px rgb(0 0 0 / 0.25);
+    /* iOS home-bar clearance */
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  .ps-bottom-nav-tab {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: var(--ps-tap);
+    padding-block: 0.5rem;
+    color: var(--ps-mist);
+    text-decoration: none;
+    transition-property: color, background-color;
+    transition-duration: var(--ps-dur-fast);
+    transition-timing-function: var(--ps-ease);
+  }
+  .ps-bottom-nav-tab:hover {
+    color: var(--ps-white);
+    background: rgb(255 255 255 / 0.07);
+  }
+  .ps-bottom-nav-tab.is-current {
+    color: var(--ps-volt);
+  }
+  .ps-bottom-nav-tab.is-current .ps-bottom-nav-icon {
+    filter: drop-shadow(0 0 6px rgb(198 244 50 / 0.5));
+  }
+
+  /* Book-coverage tab: volt CTA pill */
+  .ps-bottom-nav-cta {
+    color: var(--ps-ink);
+    background: var(--ps-volt);
+    margin-inline: 0.375rem;
+    margin-block: 0.4rem;
+    border-radius: var(--ps-radius-lg);
+    box-shadow:
+      0 2px 8px rgb(198 244 50 / 0.35),
+      0 6px 16px rgb(198 244 50 / 0.2);
+  }
+  .ps-bottom-nav-cta:hover {
+    color: var(--ps-ink);
+    background: var(--ps-volt-hover);
+    box-shadow:
+      0 4px 12px rgb(198 244 50 / 0.45),
+      0 8px 24px rgb(198 244 50 / 0.25);
+  }
+  .ps-bottom-nav-cta.is-current {
+    color: var(--ps-ink);
+  }
+
+  .ps-bottom-nav-icon {
+    flex: none;
+  }
+  .ps-bottom-nav-label {
+    font-family: var(--ps-font-display);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 1;
+  }
 }
 
-/* Forced colours: the white wordmark would vanish on the system canvas, so keep the dark header and footer as designed. */
+/* Forced colours: the white wordmark would vanish on the system canvas, so keep the dark header, footer and bottom nav as designed. */
 @media (forced-colors: active) {
   .ps-site-header,
+  .ps-bottom-nav,
   footer.ps-surface-dark {
     forced-color-adjust: none;
   }

@@ -1,0 +1,47 @@
+---
+// Mobile-only glass bottom navigation bar (lg+ hidden).
+// Mirrors the top-nav destinations with icons for thumb-reach. The WhatsApp tab renders only when the
+// site number is configured (same guard as WhatsAppButton). Safe-area padding handles iPhone home bar.
+import House from '@lucide/astro/icons/house';
+import Trophy from '@lucide/astro/icons/trophy';
+import Clapperboard from '@lucide/astro/icons/clapperboard';
+import MessageCircle from '@lucide/astro/icons/message-circle';
+import { isCurrent } from './nav';
+import { waLink } from '../../lib/whatsapp';
+import { site } from '../../content/site';
+import { ROUTES, path } from '../../lib/urls';
+
+const pathname = Astro.url.pathname;
+const waHref = waLink(site.whatsappNumber, 'Hi Power Smash, I have a question.');
+
+interface Tab {
+  href: string;
+  label: string;
+  Icon: typeof House;
+  cta?: boolean;
+  external?: boolean;
+}
+
+const tabs: Tab[] = [
+  { href: path('/'),              label: 'Home',        Icon: House },
+  { href: path(ROUTES.tournaments), label: 'Tournaments', Icon: Trophy },
+  { href: path(ROUTES.book),     label: 'Book',        Icon: Clapperboard, cta: true },
+  ...(waHref ? [{ href: waHref, label: 'WhatsApp', Icon: MessageCircle, external: true }] : []),
+];
+---
+<nav aria-label="Bottom navigation" class="ps-bottom-nav lg:hidden">
+  {tabs.map(({ href, label, Icon, cta, external }) => {
+    const current = !external && isCurrent(href, pathname);
+    return (
+      <a
+        href={href}
+        class:list={['ps-bottom-nav-tab', { 'ps-bottom-nav-cta': cta, 'is-current': current }]}
+        aria-current={current ? 'page' : undefined}
+        {...(external ? { target: '_blank', rel: 'noopener noreferrer', 'data-wa-click': true, 'data-wa-source': 'bottom-nav' } : {})}
+      >
+        <Icon size={22} aria-hidden="true" class="ps-bottom-nav-icon" />
+        <span class="ps-bottom-nav-label">{label}</span>
+      </a>
+    );
+  })}
+</nav>

@@ -9,6 +9,7 @@ import Analytics from '../components/site/Analytics.astro';
 import SiteHeader from '../components/site/SiteHeader.astro';
 import SiteNoticeBanner from '../components/site/notices/SiteNoticeBanner.astro';
 import SiteFooter from '../components/site/SiteFooter.astro';
+import BottomNav from '../components/site/BottomNav.astro';
 import JsonLd from '../components/ui/JsonLd.astro';
 import { env } from '../config/env';
 import { site } from '../content/site';
@@ -99,8 +100,9 @@ const jsonLdBlocks: object[] = [
     <a class="ps-skip-link" href="#main">Skip to content</a>
     <SiteHeader />
     <SiteNoticeBanner />
-    <main id="main"><slot /></main>
+    <main id="main" class="pb-bottom-nav-safe"><slot /></main>
     <SiteFooter />
+    <BottomNav />
     <Analytics />
     <script>
       // One delegated, passive listener that logs `whatsapp_click` (place only, no personal data) for every button with data-wa-click.
