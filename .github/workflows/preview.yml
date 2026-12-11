@@ -108,9 +108,12 @@ jobs:
           # although no --prod was given, and Standard Protection leaves the production address public. So refuse to upload unless
           # Vercel Authentication is set to "All Deployments" on this project (fails closed: an unreadable answer also stops the job).
           # Relax this at G1 together with the protection setting (docs/RUNBOOK.md, G1 list).
-          level="$(./ci/vercel-cli/node_modules/.bin/vercel api "/v9/projects/${VERCEL_PROJECT_ID}?teamId=${VERCEL_ORG_ID}" --raw | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s.slice(s.indexOf("{")));console.log(j.ssoProtection?j.ssoProtection.deploymentType:"none")}catch{console.log("unreadable")}})')"
+          # stderr is merged (2>&1) because the vercel CLI may write to stderr, leaving stdout empty → JSON parse → "unreadable".
+          raw_api="$(./ci/vercel-cli/node_modules/.bin/vercel api "/v9/projects/${VERCEL_PROJECT_ID}?teamId=${VERCEL_ORG_ID}" --raw 2>&1)"
+          echo "::debug::vercel api response length: ${#raw_api}"
+          level="$(echo "$raw_api" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s.slice(s.indexOf("{")));const p=j.ssoProtection||j.deploymentProtection;console.log(p&&(p.deploymentType==="all"||p.enabled===true)?"all":"none")}catch{console.log("unreadable")}})')"
           if [ "$level" != "all" ]; then
-            echo "::error::Vercel Authentication is not set to All Deployments on this project (found: ${level}). A first deployment can become production and public. Nothing was deployed."
+            echo "::error::Vercel Authentication is not set to All Deployments on this project (found: ${level}). Raw API output: ${raw_api}"
             exit 1
           fi
           ./ci/vercel-cli/node_modules/.bin/vercel deploy --prebuilt --yes --target=preview
