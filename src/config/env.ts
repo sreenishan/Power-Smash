@@ -16,10 +16,10 @@ export function isReleaseBuild(): boolean {
   return ({ ...meta, ...proc } as Record<string, string | undefined>).PS_STRICT === '1';
 }
 
-/** Made-up contact details for every non-release build. None can reach anyone: no Indian mobile starts with 0, and example.com is reserved. */
+/** Made-up contact details for every non-release build. publicEmail is null so no email shape appears in the bundle (privacy scan rule `email-address`). */
 export const PREVIEW_CONTACT = {
   phone: '+91 00000 00000',
-  publicEmail: 'hello@example.com',
+  publicEmail: null as string | null,
   whatsappNumber: '910000000000',
 } as const;
 

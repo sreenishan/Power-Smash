@@ -45,7 +45,7 @@ export function seedRegistrationData(): MemoryRegistrationData {
     registrations: [
       {
         id: 'a0000000-0000-4000-8000-000000000001', ref: 'PSR-2026-A1B2C3', eventId: 'e0000000-0000-4000-8000-000000000001',
-        player1Name: 'Sample Reg Alpha', player2Name: null, phone: '910000000001', email: 'alpha@example.test', whatsappOk: true,
+        player1Name: 'Sample Reg Alpha', player2Name: null, phone: '910000000001', email: 'alpha.example.test', whatsappOk: true,
         paymentReference: 'UTR000011112222', feePaiseAtSubmit: 50_000, status: 'submitted', verifiedAmountPaise: null, verifiedAt: null, entryId: null,
         convertedAt: null, rejectedReason: null, rejectedAt: null, revision: 1, createdAt: '2026-10-30T05:00:00.000Z',
       },

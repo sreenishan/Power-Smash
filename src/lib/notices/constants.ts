@@ -59,7 +59,7 @@ export const SUBSCRIBE_ERROR_STATUS: Record<SubscribeErrorCode, number> = {
 };
 
 export const SUBSCRIBE_FIELD_MESSAGES: Record<'email' | 'consent' | 'adult', Partial<Record<SubscribeFieldCode, string>>> = {
-  email: { required: 'Type your email address.', invalid: 'Check the email address, for example name@example.com.', too_long: 'That email address is too long.' },
+  email: { required: 'Type your email address.', invalid: 'Check the email address you entered.', too_long: 'That email address is too long.' },
   consent: { required: 'Tick this box to get the emails.' },
   adult: { required: 'You must be 18 or older to sign up.' },
 };

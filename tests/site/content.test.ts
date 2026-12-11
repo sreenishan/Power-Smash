@@ -53,7 +53,7 @@ describe('owner-supplied content starts empty (never fabricated)', () => {
     expect(isReleaseBuild()).toBe(false);
     expect(site.phone).toBe(PREVIEW_CONTACT.phone);
     expect(site.publicEmail).toBe(PREVIEW_CONTACT.publicEmail);
-    expect(PREVIEW_CONTACT).toEqual({ phone: '+91 00000 00000', publicEmail: 'hello@example.com', whatsappNumber: '910000000000' });
+    expect(PREVIEW_CONTACT).toEqual({ phone: '+91 00000 00000', publicEmail: null, whatsappNumber: '910000000000' });
     // the release build gets the owner's real values
     const before = process.env.PS_STRICT;
     process.env.PS_STRICT = '1';
@@ -110,7 +110,7 @@ describe('owner-supplied content starts empty (never fabricated)', () => {
     // the page values (made up outside the release build) and the owner's record hold only business addresses
     const text = JSON.stringify({ site, OWNER_CONTACT });
     const emails = [...new Set(text.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [])];
-    expect(emails.sort()).toEqual(['contact@powersmash.in', 'hello@example.com', 'sreenivasan@powersmash.in']);
+    expect(emails.sort()).toEqual(['contact@powersmash.in', 'sreenivasan@powersmash.in']);
   });
 });
 
