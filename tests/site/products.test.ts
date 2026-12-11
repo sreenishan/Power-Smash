@@ -39,11 +39,11 @@ describe('products data (DRAFT: nothing the owner has not supplied)', () => {
     }
   });
 
-  it('inclusions are unapproved, GST is unknown, delivery time is unknown, quote wording is unapproved', () => {
+  it('inclusions approved, delivery 7 days; per-product GST and quote wording still pending owner input', () => {
     for (const p of everything) {
-      expect(p.inclusionsApproved, p.slug).toBe(false);
+      expect(p.inclusionsApproved, p.slug).toBe(true); // owner approved (OT-20)
       expect(p.gstInclusive, p.slug).toBeNull();
-      expect(p.deliveryDays, p.slug).toBeNull();
+      expect(p.deliveryDays, p.slug).toBe(7); // owner confirmed within 7 days (OT-20)
       expect(p.quoteWordingApproved, p.slug).toBe(false);
     }
   });
@@ -129,7 +129,7 @@ describe('product helpers', () => {
   });
 
   it('flags unapproved inclusions only when a shown product has any PUBLIC ones', () => {
-    expect(needsInclusionApproval(products)).toBe(true);
+    expect(needsInclusionApproval(products)).toBe(false); // all inclusions approved by owner (OT-20)
     expect(needsInclusionApproval(productsInGroup('players'))).toBe(false); // no inclusions listed for player products
     expect(needsInclusionApproval([{ inclusions: [{ text: 'x' }], inclusionsApproved: true }])).toBe(false);
     expect(needsInclusionApproval([{ inclusions: [{ text: 'x' }], inclusionsApproved: false }])).toBe(true);

@@ -76,7 +76,7 @@ describe('owner-supplied content starts empty (never fabricated)', () => {
     expect(site.grievanceOfficerName).toBe('Owner, Power Smash');
     expect(site.grievanceEmail).toBe('sreenivasan@powersmash.in');
     expect(site.whatsappChannelUrl).toBeNull();
-    expect(site.gstNote).toBeNull();
+    expect(site.gstNote).toBe('All prices include GST.');
     expect(site.paymentNote).toBeNull();
     expect(site.about.story).toBeNull();
     expect(site.about.mission).toBeNull();

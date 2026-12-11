@@ -81,8 +81,8 @@ describe('owner facts: a missing value is a Todo, never a made-up value', () => 
   });
 
   it('docTodos lists only explicit Todos', () => {
-    expect(docTodos(legalDocs.refunds).length).toBeGreaterThan(10);
-    expect(docTodos(legalDocs.delivery).length).toBeGreaterThanOrEqual(3); // publish time, delivery time per product, time to report a problem
+    expect(docTodos(legalDocs.refunds).length).toBe(0); // all owner inputs filled (OT-21)
+    expect(docTodos(legalDocs.delivery).length).toBe(0); // publish time, delivery time per product, time to report a problem — all filled (OT-20)
     for (const t of DOC_ENTRIES.flatMap(([, d]) => docTodos(d))) {
       expect(t).not.toContain('TODO(owner)'); // the Todo component adds that prefix; never write it by hand
       expect(t.trim()).not.toBe('');
