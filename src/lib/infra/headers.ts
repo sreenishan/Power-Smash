@@ -76,7 +76,8 @@ export function buildPageCsp(options: CspOptions = {}): string {
   const script = ["'self'", ...scriptHashes];
   const frame: string[] = [SCRIPT_HOSTS.youtube];
   const connect = ["'self'"];
-  const img = ["'self'", 'data:', SCRIPT_HOSTS.youtubeThumbnails];
+  // YouTube serves thumbnails from i.ytimg.com and numbered subdomains (i1–i4); all must be allowed.
+  const img = ["'self'", 'data:', SCRIPT_HOSTS.youtubeThumbnails, 'https://i1.ytimg.com', 'https://i2.ytimg.com', 'https://i3.ytimg.com', 'https://i4.ytimg.com'];
   if (options.turnstile) {
     script.push(SCRIPT_HOSTS.turnstile);
     frame.push(SCRIPT_HOSTS.turnstile);

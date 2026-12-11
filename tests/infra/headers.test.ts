@@ -48,7 +48,7 @@ describe('CSP for pages', () => {
   });
 
   it('images: self, data and YouTube thumbnails; connections: self, the Web Analytics endpoint and the Supabase origin', () => {
-    expect(directive(csp, 'img-src')).toEqual(["'self'", 'data:', 'https://i.ytimg.com', 'https://abcdefgh.supabase.co']);
+    expect(directive(csp, 'img-src')).toEqual(["'self'", 'data:', 'https://i.ytimg.com', 'https://i1.ytimg.com', 'https://i2.ytimg.com', 'https://i3.ytimg.com', 'https://i4.ytimg.com', 'https://abcdefgh.supabase.co']);
     expect(directive(csp, 'connect-src')).toEqual(["'self'", 'https://cloudflareinsights.com', 'https://abcdefgh.supabase.co']);
     expect(directive(csp, 'font-src')).toEqual(["'self'"]);
   });
