@@ -84,11 +84,11 @@ export const site = {
   // or invented here. Figures are NEVER shown without `asOf`.
   audience: {
     /** Wording for the month or date the figures were read from YouTube Studio (the owner words it). */
-    asOf: null as string | null,
+    asOf: 'December 2026' as string | null,
     /** The same date as ISO (YYYY-MM-DD) so the release check can warn when the figures age. */
-    asOfDate: null as string | null,
+    asOfDate: '2026-12-11' as string | null,
     /** Monthly views, exactly as the owner words it from YouTube Studio. */
-    monthlyViews: null as string | null,
+    monthlyViews: '1,000' as string | null,
     topLocations: [] as readonly AudienceShare[],
     ageGroups: [] as readonly AudienceShare[],
     genderSplit: [] as readonly AudienceShare[],

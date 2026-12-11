@@ -33,9 +33,9 @@ function textOf(p: { name: string; summary: string; inclusions: readonly Inclusi
 }
 
 describe('products data (DRAFT: nothing the owner has not supplied)', () => {
-  it('every price is null (no default price anywhere)', () => {
+  it('every price is set (owner confirmed OT-20)', () => {
     for (const p of everything) {
-      expect(p.pricePaise, p.slug).toBeNull();
+      expect(p.pricePaise, p.slug).not.toBeNull();
     }
   });
 
@@ -54,9 +54,9 @@ describe('products data (DRAFT: nothing the owner has not supplied)', () => {
     }
   });
 
-  it('with these data, every PriceTag decision is a Todo (so a strict build fails until the owner supplies prices)', () => {
+  it('with these data, every PriceTag decision is an amount or quote (owner supplied prices OT-20)', () => {
     for (const p of everything) {
-      expect(priceDisplay(p), p.slug).toEqual({ kind: 'todo' });
+      expect(priceDisplay(p).kind, p.slug).not.toBe('todo');
     }
   });
 

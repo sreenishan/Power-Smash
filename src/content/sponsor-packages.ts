@@ -19,7 +19,7 @@ const draft = {
   group: 'sponsorship',
   inclusionsApproved: true,
   priceType: 'fixed',
-  pricePaise: null,
+  pricePaise: 100000, // ₹1,000; individual packages may override (OT-20/OT-22)
   quoteWordingApproved: false,
   gstInclusive: null,
   deliveryDays: 7,

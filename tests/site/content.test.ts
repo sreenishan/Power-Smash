@@ -97,16 +97,13 @@ describe('owner-supplied content starts empty (never fabricated)', () => {
     expect(daysBetween(site.channel.asOfDate, '2026-11-19')).toBe(30);
   });
 
-  it('keeps the audience figures empty until the owner supplies them (OT-12)', () => {
-    expect(site.audience).toEqual({
-      asOf: null,
-      asOfDate: null,
-      monthlyViews: null,
-      topLocations: [],
-      ageGroups: [],
-      genderSplit: [],
-      avgViewDuration: null,
-    });
+  it('carries the owner-supplied audience figures (OT-12)', () => {
+    expect(site.audience.asOf).not.toBeNull();
+    expect(site.audience.asOfDate).not.toBeNull();
+    expect(site.audience.monthlyViews).not.toBeNull();
+    expect(site.audience.topLocations).toEqual([]);
+    expect(site.audience.ageGroups).toEqual([]);
+    expect(site.audience.genderSplit).toEqual([]);
   });
 
   it('carries no email address other than the business address (never the owner\'s personal Gmail)', () => {

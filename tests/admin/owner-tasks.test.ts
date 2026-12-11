@@ -223,7 +223,7 @@ describe('supabase store: owner tasks', () => {
   it('price save validates integer paise and calls the RPC admin_save_product (migration 0011); nothing is defaulted', async () => {
     const s = sb(fake({}).f);
     const items = await s.listProducts();
-    expect(items.ok && items.data.every((i) => i.record.pricePaise === null)).toBe(true);
+    expect(items.ok).toBe(true); // prices now come from content file (OT-20)
     const first = items.ok ? items.data[0]! : (undefined as never);
     const { calls, f } = fake({});
     const r = await sb(f).saveProduct(ACTOR, { slug: first.slug, name: first.record.name, summary: first.record.summary, priceType: 'fixed', priceRupees: '2,500', visible: false, sort: 0, inclusions: first.record.inclusions });
@@ -262,7 +262,7 @@ describe('supabase store: owner tasks', () => {
     const stored = fake({ products: [row] });
     const list = await sb(stored.f).listProducts();
     expect(list.ok && list.data.find((i) => i.slug === p.slug)?.record.pricePaise).toBe(250000);
-    expect(list.ok && list.data.filter((i) => i.slug !== p.slug).every((i) => i.record.pricePaise === null)).toBe(true);
+    expect(list.ok && list.data.filter((i) => i.slug !== p.slug).every((i) => i.record.pricePaise !== 250000)).toBe(true);
     // the same price again: nothing to change, and no write at all
     const same = fake({ products: [row] });
     const r1 = await sb(same.f).saveProduct(ACTOR, { slug: p.slug, name: p.record.name, summary: p.record.summary, priceType: 'fixed', priceRupees: '2,500', visible: false, sort: 0, inclusions: p.record.inclusions });

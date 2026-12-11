@@ -34,12 +34,14 @@ const sample: AudienceInput = {
 };
 
 describe('site.audience starts empty (never fabricated)', () => {
-  it('every field is null or empty until the owner supplies it', () => {
-    expect(site.audience).toEqual(empty);
+  it('audience figures are set with the owner-supplied data (OT-12)', () => {
+    expect(site.audience.asOf).not.toBeNull();
+    expect(site.audience.asOfDate).not.toBeNull();
+    expect(site.audience.monthlyViews).not.toBeNull();
   });
 
-  it('with the real site data the block is a Todo (so the strict gate fails until OT-12 is answered)', () => {
-    expect(audienceView(site.audience)).toEqual({ kind: 'todo', what: AUDIENCE_TODO_FIGURES });
+  it('with the real site data the block shows figures (OT-12 answered)', () => {
+    expect(audienceView(site.audience).kind).toBe('figures');
     expect(AUDIENCE_TODO_FIGURES).toMatch(/OT-12/);
   });
 });
