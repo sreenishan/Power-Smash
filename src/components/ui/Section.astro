@@ -13,7 +13,7 @@ interface Props {
   pattern?: boolean;
 }
 const { tone = 'default', id, labelledBy, class: className, compact = false, pattern = false } = Astro.props;
-const toneClass = { default: '', surface: 'border-y border-line bg-surface', dark: 'ps-surface-dark', court: 'ps-surface-court' }[tone];
+const toneClass = { default: '', surface: 'ps-surface-light border-y border-line bg-surface', dark: 'ps-surface-dark', court: 'ps-surface-court' }[tone];
 ---
 <section id={id} aria-labelledby={labelledBy} class:list={[toneClass, pattern && 'ps-pattern', compact ? 'py-8' : 'py-section', className]}>
   <div class="ps-container">

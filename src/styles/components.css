@@ -242,14 +242,29 @@
   }
 
   /* ---------------------------------------------------------------- cards */
-  /* glass: frosted backdrop with subtle border */
+  /* White card on dark charcoal page — rebinds semantic vars to light so child utilities get dark text. */
   .ps-card {
+    /* Rebind to light surface vars so text-fg, text-heading, text-link, border-line, etc. all read dark. */
+    --ps-fg: var(--ps-ink);
+    --ps-fg-muted: var(--ps-slate);
+    --ps-heading: var(--ps-ink);
+    --ps-line: #e5e7eb;
+    --ps-line-strong: var(--ps-slate);
+    --ps-link: var(--ps-court);
+    --ps-link-hover: var(--ps-court-deep);
+    --ps-focus: var(--ps-court);
+    --ps-court-tint: #d1fae5;
+    --ps-live-tint: #fdecea;
+    --ps-ink-text: var(--ps-ink);
+    --ps-ink-line: var(--ps-ink);
+    --ps-court-text: var(--ps-court);
+    --ps-court-deep-text: var(--ps-court-deep);
+    --ps-live-text: var(--ps-live);
     position: relative;
-    border: 1px solid rgb(255 255 255 / 0.85);
+    border: 1px solid var(--ps-line);
     border-radius: var(--ps-radius-xl);
-    background: rgb(255 255 255 / 0.72);
-    backdrop-filter: blur(16px) saturate(1.2);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    background: var(--ps-white);
+    color: var(--ps-fg);
     box-shadow: var(--ps-shadow-card);
     transition-property: transform, box-shadow, background-color, border-color;
     transition-duration: var(--ps-dur-base);
@@ -257,8 +272,6 @@
   }
   .ps-card-hover:hover {
     transform: translateY(-6px);
-    background: rgb(255 255 255 / 0.88);
-    border-color: rgb(255 255 255 / 1);
     box-shadow: var(--ps-shadow-raised);
   }
   .ps-card-accent::before {
@@ -271,9 +284,26 @@
     background: var(--ps-link);
     clip-path: polygon(0.25rem 0, 100% 0, calc(100% - 0.25rem) 100%, 0 100%);
   }
+  /* Glass cards inside dark sections — restore dark surface vars (higher specificity wins over .ps-card rebinding). */
   .ps-surface-dark .ps-card,
   .ps-surface-court .ps-card {
+    --ps-fg: var(--ps-white);
+    --ps-fg-muted: var(--ps-mist);
+    --ps-heading: var(--ps-white);
+    --ps-link: var(--ps-volt);
+    --ps-link-hover: var(--ps-white);
+    --ps-focus: var(--ps-volt);
+    --ps-court-tint: var(--ps-court-night);
+    --ps-live-tint: var(--ps-live-night);
+    --ps-ink-text: var(--ps-fog);
+    --ps-ink-line: var(--ps-mist);
+    --ps-court-text: var(--ps-volt);
+    --ps-court-deep-text: var(--ps-volt-hover);
+    --ps-live-text: var(--ps-live-bright);
+    --ps-line: var(--ps-border-on-dark);
+    --ps-line-strong: var(--ps-mist);
     background: rgb(255 255 255 / 0.08);
+    color: var(--ps-fg);
     backdrop-filter: blur(20px) saturate(1.4);
     -webkit-backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid rgb(255 255 255 / 0.14);
@@ -456,7 +486,23 @@
     opacity: 0.07;
   }
   .ps-hero-light {
-    background: var(--ps-surface);
+    /* Rebind to light surface so headings, text, and borders read dark on this white hero band. */
+    --ps-fg: var(--ps-ink);
+    --ps-fg-muted: var(--ps-slate);
+    --ps-heading: var(--ps-ink);
+    --ps-line: #e5e7eb;
+    --ps-line-strong: var(--ps-slate);
+    --ps-link: var(--ps-court);
+    --ps-link-hover: var(--ps-court-deep);
+    --ps-focus: var(--ps-court);
+    --ps-court-text: var(--ps-court);
+    --ps-court-deep-text: var(--ps-court-deep);
+    --ps-live-text: var(--ps-live);
+    --ps-ink-text: var(--ps-ink);
+    --ps-lines-on-light: url("/brand/court-lines-ink.svg");
+    --ps-lines-on-light-opacity: 0.045;
+    background: var(--ps-white);
+    color: var(--ps-fg);
   }
   .ps-hero-light::before {
     background-image: var(--ps-lines-on-light);
@@ -900,8 +946,13 @@
   /* Neutral and calm on purpose: an information note is not an error, so it never uses the alert red. Icon: Lucide Info, 20 px,
      class ps-note-icon. role="note" stays on the element. The band (ps-note-band) uses the same calm court tint as the admin's
      info callout and preview strip: one information tone across the site. */
-  /* clay: drop shadow, inner glow; keep the left accent stripe */
+  /* White note panel on charcoal page — rebinds to light surface so text reads dark. */
   .ps-note {
+    /* Light surface rebind */
+    --ps-fg: var(--ps-ink);
+    --ps-fg-muted: var(--ps-slate);
+    --ps-court-text: var(--ps-court);
+    --ps-line: #e5e7eb;
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
@@ -909,13 +960,11 @@
     border: none;
     border-left: 4px solid var(--ps-court-text);
     border-radius: var(--ps-radius-lg);
-    background: var(--ps-surface);
+    background: var(--ps-white);
     font-size: var(--ps-text-small);
     line-height: var(--ps-lh-small);
     color: var(--ps-fg);
-    box-shadow:
-      0 4px 8px rgb(11 20 22 / 0.05),
-      inset 0 1px 0 rgb(255 255 255 / 0.9);
+    box-shadow: var(--ps-shadow-card);
   }
   .ps-note-icon {
     flex: none;

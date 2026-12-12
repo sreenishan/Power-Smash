@@ -207,6 +207,11 @@
   position: sticky;
   bottom: 5rem; /* 80 px above the screen bottom, clear of the tab bar (tests/e2e/admin.spec.ts expectEndClear) */
   z-index: 20;
+  /* Toast is always a light surface regardless of page theme: rebind to dark text on white. */
+  --ps-fg: var(--ps-ink);
+  --ps-fg-muted: var(--ps-slate);
+  --ps-line: #e5e7eb;
+  color: var(--ps-fg);
 }
 
 @media (min-width: 64rem) {
@@ -295,12 +300,76 @@
 }
 
 /* ------------------------------------------------------------------ cards */
+/* Admin cards are white on the dark charcoal page. Rebind semantic vars to light so headings, text and links inside are dark. */
+.ps-admin-card,
+.ps-admin-row {
+  --ps-fg: var(--ps-ink);
+  --ps-fg-muted: var(--ps-slate);
+  --ps-heading: var(--ps-ink);
+  --ps-line: #e5e7eb;
+  --ps-line-strong: var(--ps-slate);
+  --ps-link: var(--ps-court);
+  --ps-link-hover: var(--ps-court-deep);
+  --ps-focus: var(--ps-court);
+  --ps-court-tint: #d1fae5;
+  --ps-live-tint: #fdecea;
+  --ps-court-text: var(--ps-court);
+  --ps-live-text: var(--ps-live);
+  --ps-ink-text: var(--ps-ink);
+  --ps-surface-hover: #f8fafc;
+  color: var(--ps-fg);
+}
+/* In explicit dark mode (OS or data-theme) the admin shows dark glass cards instead. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ps-admin-card,
+  :root:not([data-theme='light']) .ps-admin-row {
+    --ps-fg: var(--ps-fog);
+    --ps-fg-muted: var(--ps-mist);
+    --ps-heading: var(--ps-white);
+    --ps-line: var(--ps-border-on-dark);
+    --ps-line-strong: var(--ps-steel);
+    --ps-link: var(--ps-volt);
+    --ps-link-hover: var(--ps-white);
+    --ps-focus: var(--ps-volt);
+    --ps-court-tint: var(--ps-court-night);
+    --ps-live-tint: var(--ps-live-night);
+    --ps-court-text: var(--ps-court-bright);
+    --ps-live-text: var(--ps-live-bright);
+    --ps-ink-text: var(--ps-fog);
+    --ps-surface-hover: var(--ps-ink-raised);
+  }
+}
+:root[data-theme='dark'] .ps-admin-card,
+:root[data-theme='dark'] .ps-admin-row {
+  --ps-fg: var(--ps-fog);
+  --ps-fg-muted: var(--ps-mist);
+  --ps-heading: var(--ps-white);
+  --ps-line: var(--ps-border-on-dark);
+  --ps-line-strong: var(--ps-steel);
+  --ps-link: var(--ps-volt);
+  --ps-link-hover: var(--ps-white);
+  --ps-focus: var(--ps-volt);
+  --ps-court-tint: var(--ps-court-night);
+  --ps-live-tint: var(--ps-live-night);
+  --ps-court-text: var(--ps-court-bright);
+  --ps-live-text: var(--ps-live-bright);
+  --ps-ink-text: var(--ps-fog);
+  --ps-surface-hover: var(--ps-ink-raised);
+}
 .ps-admin-card {
   position: relative;
   border: 1px solid var(--ps-line);
   border-radius: var(--ps-radius-lg);
-  background: var(--ps-surface);
+  background: var(--ps-white);
   box-shadow: var(--ps-shadow-card);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ps-admin-card {
+    background: var(--ps-surface);
+  }
+}
+:root[data-theme='dark'] .ps-admin-card {
+  background: var(--ps-surface);
 }
 .ps-admin-card::before {
   /* the one accent edge: a short court bar beside the title, not a heavy full-height border */
@@ -327,6 +396,14 @@ a.ps-admin-card:hover {
 .ps-admin-row {
   border: 1px solid var(--ps-line);
   border-radius: var(--ps-radius-md);
+  background: var(--ps-white);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ps-admin-row {
+    background: var(--ps-surface);
+  }
+}
+:root[data-theme='dark'] .ps-admin-row {
   background: var(--ps-surface);
 }
 a.ps-admin-row {

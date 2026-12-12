@@ -26,7 +26,7 @@ interface Props {
   /** Tighter vertical padding, for a form band that follows another compact band (the registration page). */
   compact?: boolean;
 }
-const { id, title, route, blocked, tone = 'default', compact = false } = Astro.props;
+const { id, title, route, blocked, tone = 'surface', compact = false } = Astro.props;
 const headingId = `${id ?? route.replace(/\W+/g, '-')}-title`;
 const text = whatsappTextForPath(route);
 const hasWhatsApp = waLink(site.whatsappNumber, text) !== null;

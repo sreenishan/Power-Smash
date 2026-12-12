@@ -18,24 +18,26 @@
 
 /* ------------------------------------------------------------------ 1. raw tokens */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
   /* Spec 5.3 colours. Do not edit a hex here without updating spec 5.3 and docs/BRAND.md. */
   --ps-court: #0b6e4f; /* primary: buttons, links, key headings */
   --ps-court-deep: #064532; /* hover states, dark sections */
   --ps-ink: #0b1416; /* body text; broadcast dark backgrounds */
-  --ps-volt: #c6f432; /* accent on DARK backgrounds only; CTA fill with ink text. Never text on light. */
-  --ps-feather: #ecfdf5; /* page background — soft mint for claymorphism */
+  --ps-volt: #c6f432; /* accent; primary CTA fill with ink text */
+  --ps-feather: #ecfdf5; /* light surface bg — used only inside .ps-surface-light */
   --ps-white: #ffffff; /* cards, court-line motifs, text on dark */
   --ps-slate: #5b6b70; /* secondary text (on light surfaces only) */
-  --ps-border: #bbf7d0; /* decorative borders — softer mint for claymorphism */
+  --ps-border: #bbf7d0; /* decorative borders on light surfaces */
   --ps-live: #c62a1f; /* LIVE badges, critical alerts */
 
   /* DERIVED (not in spec 5.3). */
   --ps-mist: #a7b6ba; /* secondary text on ink / court-deep / ink-soft (slate fails AA on ink) */
   --ps-ink-soft: #142428; /* card surface inside an ink section */
-  --ps-court-tint: #d1fae5; /* selected chip, soft court background — brighter mint */
-  --ps-live-tint: #fdecea; /* soft alert background (text: live or ink) */
+  --ps-court-tint: var(--ps-court-night); /* dark by default; .ps-surface-light rebinds to #d1fae5 */
+  --ps-live-tint: var(--ps-live-night); /* dark by default; .ps-surface-light rebinds to #fdecea */
+  /* NEW: dark charcoal page background (dark-first athletic redesign). */
+  --ps-charcoal: #1e2b35;
   --ps-border-on-dark: #2a3d41; /* decorative divider on ink sections */
   --ps-volt-hover: #daf87a; /* volt button hover (ink text 16:1) */
   --ps-ink-raised: #1b3138; /* hovered card inside an ink section */
@@ -50,28 +52,28 @@
   --ps-court-bright-hover: #8fe3c1; /* hover of court-bright text */
   --ps-live-bright: #ff9b91; /* alert TEXT and edges in dark mode (7.8:1 on ink-soft); fills stay --ps-live */
 
-  /* Text-colour roles for the brand utilities (tokens section 2: text-ps-court, text-ps-live, text-ps-ink ...). Light mode
-     keeps the spec colours; the dark-mode block swaps them for readable ones. Fills (bg-ps-court, bg-ps-live) never change. */
-  --ps-ink-text: var(--ps-ink);
-  --ps-ink-line: var(--ps-ink);
-  --ps-court-text: var(--ps-court);
-  --ps-court-deep-text: var(--ps-court-deep);
-  --ps-live-text: var(--ps-live);
-  --ps-surface-hover: var(--ps-white); /* hovered card on the page (components.css) */
-  --ps-lines-on-light: url("/brand/court-lines-ink.svg"); /* court-line motif on a light band */
-  --ps-lines-on-light-opacity: 0.045;
+  /* Text-colour roles for the brand utilities. Dark-first: use readable colours by default;
+     .ps-surface-light rebinds them to their light-mode spec values. Fills (bg-ps-court, bg-ps-live) never change. */
+  --ps-ink-text: var(--ps-fog);
+  --ps-ink-line: var(--ps-mist);
+  --ps-court-text: var(--ps-court-bright);
+  --ps-court-deep-text: var(--ps-court-bright-hover);
+  --ps-live-text: var(--ps-live-bright);
+  --ps-surface-hover: var(--ps-ink-raised); /* hovered card on the charcoal page */
+  --ps-lines-on-light: url("/brand/court-lines.svg"); /* white court-line motif on the dark page */
+  --ps-lines-on-light-opacity: 0.06;
 
-  /* Semantic roles (light surface default; .ps-surface-dark and .ps-surface-court re-bind them). */
-  --ps-bg: var(--ps-feather);
+  /* Semantic roles (dark charcoal default; .ps-surface-light rebinds for white areas; .ps-surface-dark for ink sections). */
+  --ps-bg: var(--ps-charcoal);
   --ps-surface: var(--ps-white);
-  --ps-fg: var(--ps-ink);
-  --ps-fg-muted: var(--ps-slate);
-  --ps-heading: var(--ps-ink);
-  --ps-line: var(--ps-border);
-  --ps-line-strong: var(--ps-slate); /* edge of inputs and outline buttons: 3:1 or better (WCAG 1.4.11) */
-  --ps-link: var(--ps-court);
-  --ps-link-hover: var(--ps-court-deep);
-  --ps-focus: var(--ps-court);
+  --ps-fg: var(--ps-fog);
+  --ps-fg-muted: var(--ps-mist);
+  --ps-heading: var(--ps-white);
+  --ps-line: var(--ps-border-on-dark);
+  --ps-line-strong: var(--ps-steel); /* edge of inputs and outline buttons: 3:1 or better (WCAG 1.4.11) */
+  --ps-link: var(--ps-volt);
+  --ps-link-hover: var(--ps-volt-hover);
+  --ps-focus: var(--ps-volt);
 
   /* Type scale. Fluid between a 360 px and a 1200 px viewport (spec 5.4: H1 about 2.25rem to 4rem). */
   --ps-text-h1: clamp(2.25rem, 1.5rem + 3.3333vw, 4rem); /* 36 to 64 px */
@@ -117,22 +119,22 @@
   --ps-radius-xl: 2rem;     /* 32 */
   --ps-radius-pill: 9999px;
 
-  /* Shadows — glassmorphism: clean ambient depth, no clay inset glow */
+  /* Shadows — dramatic depth for white cards on dark charcoal page */
   --ps-shadow-card:
-    0 2px 8px rgb(11 20 22 / 0.06),
-    0 8px 24px rgb(11 20 22 / 0.08);
+    0 4px 16px rgb(0 0 0 / 0.3),
+    0 12px 32px rgb(0 0 0 / 0.25);
   --ps-shadow-raised:
-    0 4px 12px rgb(11 20 22 / 0.09),
-    0 16px 40px rgb(11 20 22 / 0.13);
-  --ps-shadow-hairline: 0 0 0 1px rgb(11 20 22 / 0.04);
+    0 8px 24px rgb(0 0 0 / 0.4),
+    0 24px 48px rgb(0 0 0 / 0.35);
+  --ps-shadow-hairline: 0 0 0 1px rgb(0 0 0 / 0.12);
   --ps-shadow-overlay:
-    0 8px 24px rgb(11 20 22 / 0.14),
-    0 24px 56px rgb(11 20 22 / 0.18);
+    0 16px 32px rgb(0 0 0 / 0.5),
+    0 32px 64px rgb(0 0 0 / 0.45);
 
-  /* Page background gradient — gives glass elements depth to blur against */
+  /* Page background gradient — dramatic glow on dark charcoal (court-green top-left, volt bottom-right) */
   --ps-body-gradient:
-    radial-gradient(ellipse 70% 45% at 5% 0%, rgb(11 110 79 / 0.07), transparent 65%),
-    radial-gradient(ellipse 55% 40% at 95% 100%, rgb(198 244 50 / 0.04), transparent 60%);
+    radial-gradient(ellipse 70% 45% at 5% 0%, rgb(11 110 79 / 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 95% 100%, rgb(198 244 50 / 0.08), transparent 60%);
 
   /* Motion: 150 to 250 ms (spec 5.5). Zeroed under prefers-reduced-motion (bottom of this file). */
   --ps-dur-fast: 150ms;
@@ -420,6 +422,32 @@
     --ps-focus: var(--ps-volt);
     background-color: var(--ps-bg);
     color: var(--ps-fg);
+  }
+
+  /* Light surface: white cards, notes, light hero bands on the charcoal page. Rebinds ALL semantic vars back to light values.
+     Apply this to any element that has a white/light background and needs dark-coloured text inside it. */
+  .ps-surface-light {
+    color-scheme: light;
+    --ps-bg: var(--ps-feather);
+    --ps-surface: var(--ps-white);
+    --ps-fg: var(--ps-ink);
+    --ps-fg-muted: var(--ps-slate);
+    --ps-heading: var(--ps-ink);
+    --ps-line: #e5e7eb;
+    --ps-line-strong: var(--ps-slate);
+    --ps-link: var(--ps-court);
+    --ps-link-hover: var(--ps-court-deep);
+    --ps-focus: var(--ps-court);
+    --ps-court-tint: #d1fae5;
+    --ps-live-tint: #fdecea;
+    --ps-ink-text: var(--ps-ink);
+    --ps-ink-line: var(--ps-ink);
+    --ps-court-text: var(--ps-court);
+    --ps-court-deep-text: var(--ps-court-deep);
+    --ps-live-text: var(--ps-live);
+    --ps-surface-hover: var(--ps-white);
+    --ps-lines-on-light: url("/brand/court-lines-ink.svg");
+    --ps-lines-on-light-opacity: 0.045;
   }
 }
 
