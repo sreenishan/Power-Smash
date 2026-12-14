@@ -41,7 +41,7 @@ export const site = {
   /** Owner input 2026-12-05 (OT-19): same as the public email (owner's choice). */
   grievanceEmail: 'sreenivasan@powersmash.in' as string | null,
   /** Opening/reply hours shown on /contact, e.g. as the owner words them. null = the line is hidden. */
-  contactHours: null as string | null,
+  contactHours: 'Any time' as string | null,
   /**
    * A reply-time promise the owner is willing to keep, e.g. "24 hours" (OT-30 asks). null = the confirmation screen
    * promises nothing ("We will get back to you as soon as we can."). Never guessed.
@@ -53,8 +53,8 @@ export const site = {
   // --- WhatsApp ---
   /** Digits with country code, from the PUBLIC_WHATSAPP_NUMBER build variable. null hides every WhatsApp button. */
   whatsappNumber: env.whatsappNumber,
-  /** WhatsApp Channel link (OT-09). null hides the Channel button everywhere. */
-  whatsappChannelUrl: null as string | null,
+  /** WhatsApp Channel link (OT-09). Owner input 2026-12-14. */
+  whatsappChannelUrl: 'https://chat.whatsapp.com/Fj1S0QpCKV1LCKmTGhA2ZJ' as string | null,
 
   // --- Public links the spec itself publishes (spec 13.2, owner-provided) ---
   youtubeUrl: 'https://www.youtube.com/@PowerSmash',
