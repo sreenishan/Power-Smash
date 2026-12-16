@@ -448,6 +448,8 @@
     --ps-surface-hover: var(--ps-white);
     --ps-lines-on-light: url("/brand/court-lines-ink.svg");
     --ps-lines-on-light-opacity: 0.045;
+    /* Inherited `color` is the value computed on body (fog); re-resolve it here or plain text stays pale on white. */
+    color: var(--ps-fg);
   }
 }
 
