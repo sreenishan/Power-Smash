@@ -88,7 +88,7 @@ export const products: readonly Product[] = [
     ...draft,
     slug: 'essential',
     name: 'Essential',
-    pricePaise: 800000, // ₹8,000 (OT-20)
+    pricePaise: 200000, // ₹2,000 (owner, 2026-12-16; was ₹8,000)
     group: 'organizers',
     summary: 'Finals-day coverage with one camera.',
     inclusions: plainInclusions('Finals day', '1 camera', 'Finals uploaded with player names', 'Tournament page on the website'),
@@ -99,7 +99,7 @@ export const products: readonly Product[] = [
     ...draft,
     slug: 'pro',
     name: 'Pro',
-    pricePaise: 1200000, // ₹12,000 (OT-20)
+    pricePaise: 200000, // ₹2,000 (owner, 2026-12-16; was ₹12,000)
     group: 'organizers',
     summary: 'Semi-finals and finals with two cameras, a highlights video and promotion.',
     inclusions: plainInclusions(
@@ -116,7 +116,7 @@ export const products: readonly Product[] = [
     ...draft,
     slug: 'broadcast',
     name: 'Broadcast',
-    pricePaise: 1800000, // ₹18,000 (OT-20)
+    pricePaise: 200000, // ₹2,000 (owner, 2026-12-16; was ₹18,000)
     group: 'organizers',
     summary: 'Live stream with scoreboard and sponsor overlays, and multi-court recording.',
     inclusions: plainInclusions(
