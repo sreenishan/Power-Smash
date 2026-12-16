@@ -8,7 +8,9 @@
 import Check from '@lucide/astro/icons/check';
 import PriceTag from './PriceTag.astro';
 import Button from './Button.astro';
-import WhatsAppButton from '../site/WhatsAppButton.astro';
+import MessageCircle from '@lucide/astro/icons/message-circle';
+import { waLink } from '../../lib/whatsapp';
+import { site } from '../../content/site';
 import { whatsappTextForPackage } from '../site/whatsappText';
 import { publicInclusions, type PackageData } from '../../content/products';
 
@@ -39,6 +41,8 @@ const {
   wide = false,
   class: className,
 } = Astro.props;
+// WhatsApp is a quiet text link under the one main button (the header and bottom bar already carry a WhatsApp button).
+const waHref = waLink(site.whatsappNumber, whatsappTextForPackage(product.name));
 const Tag = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
 // Only inclusions without an availableFrom marker are public (R-ALLOWED-CLAIMS).
 const inclusions = publicInclusions(product);
@@ -79,7 +83,11 @@ const buyClass = wide ? 'flex flex-col md:self-center md:border-l md:border-line
     </div>
     <div class="ps-actions-card mt-auto pt-6">
       <Button href={href} variant="primary">{ctaLabel}<span class="sr-only"> for {product.name}</span></Button>
-      <WhatsAppButton text={whatsappTextForPackage(product.name)} label="Ask on WhatsApp" variant="quiet" source={source} />
+      {waHref && (
+        <a href={waHref} target="_blank" rel="noopener noreferrer" class="ps-card-wa" data-wa-click data-wa-source={source}>
+          <MessageCircle size={16} aria-hidden="true" />or ask on WhatsApp<span class="sr-only"> about {product.name} (opens in a new tab)</span>
+        </a>
+      )}
     </div>
   </div>
 </article>

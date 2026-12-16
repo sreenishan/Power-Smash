@@ -75,7 +75,8 @@ describe('owner-supplied content starts empty (never fabricated)', () => {
     expect(site.postalAddress).toBe('Doddampalayam, Sathyamangalam Taluk, Erode District, Tamil Nadu 638 401');
     expect(site.grievanceOfficerName).toBe('Owner, Power Smash');
     expect(site.grievanceEmail).toBe('sreenivasan@powersmash.in');
-    expect(site.whatsappChannelUrl).toBeNull();
+    // Owner supplied on 2026-12-14: the WhatsApp Channel invite link.
+    expect(site.whatsappChannelUrl).toMatch(/^https:\/\/chat\.whatsapp\.com\//);
     expect(site.gstNote).toBe('All prices include GST.');
     expect(site.paymentNote).toBeNull();
     expect(site.about.story).toBeNull();

@@ -325,7 +325,7 @@
 /* Mobile bottom-nav clearance: only on small screens where the bar shows. */
 @utility pb-bottom-nav-safe {
   @media (max-width: 63.9375rem) {
-    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0));
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0)); /* bar is ~66 px; leave room so the last content is never under it */
   }
 }
 
@@ -474,7 +474,7 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* H1 and H2 are uppercase display lines (spec 5.4); H3 and H4 keep sentence case. */
+  /* H1 is the uppercase display line (spec 5.4); H2 to H4 keep sentence case so section headings read calm, not shouted. */
   h1,
   h2,
   h3,
@@ -494,8 +494,7 @@
     font-size: var(--ps-text-h2);
     line-height: var(--ps-lh-h2);
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.005em;
+    letter-spacing: -0.01em;
   }
   h3 {
     font-size: var(--ps-text-h3);
