@@ -10,6 +10,7 @@ Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is part
 
 ### Changed
 
+- 2026-12-16 prices: the three coverage add-ons (extra match day, extra court, travel outside the home district) now cost ₹500 each (were ₹1,000), at the owner's request.
 - 2026-12-16 prices: the Essential, Pro and Broadcast coverage packages now all cost ₹2,000 (were ₹8,000, ₹12,000 and ₹18,000), at the owner's request.
 - 2026-12-16 design polish: section headings, buttons and menu links are now in normal case (only the big page title stays in capitals), so pages read calmer. The homepage's second hero button is now "Partner with us" instead of a third WhatsApp button. On price cards, WhatsApp is a small "or ask on WhatsApp" link under the one main button. On phones there is more space above the bottom bar, so the end of a page is never hidden under it.
 

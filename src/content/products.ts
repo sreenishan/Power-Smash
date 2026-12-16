@@ -133,6 +133,7 @@ export const products: readonly Product[] = [
   {
     ...draft,
     slug: 'extra-match-day',
+    pricePaise: 50000, // ₹500 (owner, 2026-12-16; was ₹1,000)
     name: 'Extra match day',
     group: 'addons',
     summary: 'An additional match day added to a coverage package.',
@@ -143,6 +144,7 @@ export const products: readonly Product[] = [
   {
     ...draft,
     slug: 'extra-court',
+    pricePaise: 50000, // ₹500 (owner, 2026-12-16; was ₹1,000)
     name: 'Extra court',
     group: 'addons',
     summary: 'An additional court added to a coverage package.',
@@ -153,6 +155,7 @@ export const products: readonly Product[] = [
   {
     ...draft,
     slug: 'travel-outside-home-district',
+    pricePaise: 50000, // ₹500 (owner, 2026-12-16; was ₹1,000)
     name: 'Travel outside the home district',
     group: 'addons',
     summary: 'Coverage at a venue outside the home district.',
