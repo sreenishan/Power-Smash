@@ -1,5 +1,5 @@
 ---
-// Tournaments (spec 7.6) from the OWNER-ENTERED list in src/content/tournaments.ts, split by the IST calendar date at build time
+// Tournaments (spec 7.6) from the OWNER-ENTERED list in src/content/tournaments.ts plus the tournaments approved in the admin (listing.ts; their cards link to /competitions/<slug>/), split by the IST calendar date at build time
 // (D-030; the nightly deploy refreshes it): Happening now, Featured (pinned with a ribbon, the owner's free choice), Upcoming by month,
 // then Past. Filters for district, level, month and category are built from the listed tournaments only; the form stays hidden until
 // src/lib/tournament-filters-client.ts runs, so without JavaScript every tournament is simply listed and no control is dead.
@@ -39,12 +39,18 @@ import { ROUTES } from '../../lib/urls';
 import { drawsLink, liveScoresLink } from '../../components/site/nav';
 import { competitionInBuild } from '../../lib/competition/in-build';
 import { liveScoresInBuild } from '../../lib/live-scores/in-build';
+import { loadCompetitionSite } from '../../lib/competition/public/load';
+import { hrefLookup, listedTournaments } from '../../lib/competition/public/listing';
 
 assertValidTournaments();
 const meta = PAGE_META.tournaments;
 const today = todayIst();
-const { upcoming, past } = splitTournaments(tournaments, today);
-const { now, featured, months } = upcomingSections(tournaments, today);
+// The owner's list plus the tournaments approved in the admin (listing.ts, D-115); an admin tournament's card links to its draws.
+const listed = listedTournaments(tournaments, await loadCompetitionSite());
+const all = listed.map((x) => x.tournament);
+const hrefOf = hrefLookup(listed);
+const { upcoming, past } = splitTournaments(all, today);
+const { now, featured, months } = upcomingSections(all, today);
 const archive = await loadPublicArchive();
 // the release build leaves the archive out until its legal switch is on (D-107): the loader is empty then, and no archive link is made
 const archivePagesBuilt = TOURNAMENT_PAGES_BUILT && archiveInBuild();
@@ -52,7 +58,7 @@ const fromVideos = archivePagesBuilt ? archive.tournaments : [];
 // the owner's pins from the database; a link only to a page that is built
 const pinned = currentFeatured(archive.featured, today).map((t) => (archivePagesBuilt ? t : { ...t, pageSlug: null }));
 const isEmpty = upcoming.length === 0 && past.length === 0 && fromVideos.length === 0 && pinned.length === 0;
-const options = tournamentFilterOptions(tournaments);
+const options = tournamentFilterOptions(all);
 const filterFields = [
   { name: 'district', label: 'District', all: 'All districts', choices: options.district.map((v) => ({ value: v, label: v })) },
   { name: 'level', label: 'Level', all: 'All levels', choices: options.level.map((v) => ({ value: v, label: v })) },
@@ -60,7 +66,7 @@ const filterFields = [
   { name: 'category', label: 'Category', all: 'All categories', choices: options.category.map((v) => ({ value: v, label: v })) },
 ].filter((f) => f.choices.length > 1);
 // filters only help once there is something to narrow down
-const showFilters = tournaments.length > 1 && filterFields.length > 0;
+const showFilters = all.length > 1 && filterFields.length > 0;
 const keysOf = (t: TournamentRecord) => JSON.stringify(tournamentFilterKeys(t));
 const selectClass = 'mt-1 min-h-[3rem] w-full rounded-md border-2 border-line-strong bg-page px-3 text-body ps-transition hover:border-ps-ink focus-visible:border-ps-court';
 const buttonClass = 'min-h-[3rem] rounded-md border-2 border-line-strong px-5 font-[family-name:var(--ps-font-display)] text-lg font-bold uppercase tracking-wider ps-transition hover:bg-ps-court-tint';
@@ -136,7 +142,7 @@ const showLive = liveScoresInBuild();
     <Section labelledBy="now-title">
       <SectionHeading id="now-title" title="Happening now" />
       <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {now.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} headingLevel={3} phase="ongoing" /></li>)}
+        {now.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} headingLevel={3} phase="ongoing" /></li>)}
       </ul>
     </Section>
     </div>
@@ -151,7 +157,7 @@ const showLive = liveScoresInBuild();
           <h3 class="text-h4">Featured</h3>
           {pinned.length > 0 && <ArchiveSeedNotice source={archive.source} placement="inline" />}
           <ul class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {featured.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} headingLevel={3} featured /></li>)}
+            {featured.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} headingLevel={3} featured /></li>)}
             {pinned.map((t) => <li data-tournament-card data-keys={JSON.stringify(featuredFilterKeys(t))}><FeaturedTournamentCard tournament={t} headingLevel={3} /></li>)}
           </ul>
         </div>
@@ -160,7 +166,7 @@ const showLive = liveScoresInBuild();
         <div class="mt-8" data-tournament-group>
           <h3 class="text-h4">{month.label}</h3>
           <ul class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {month.items.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} headingLevel={3} /></li>)}
+            {month.items.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} headingLevel={3} /></li>)}
           </ul>
         </div>
       ))}
@@ -173,7 +179,7 @@ const showLive = liveScoresInBuild();
     <Section tone="surface" labelledBy="past-title">
       <SectionHeading id="past-title" title="Past" />
       <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {past.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} headingLevel={3} /></li>)}
+        {past.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} headingLevel={3} /></li>)}
       </ul>
     </Section>
     </div>

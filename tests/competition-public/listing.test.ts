@@ -1,0 +1,75 @@
+// The tournament lists (home "Upcoming tournaments", /tournaments/) show the owner's list AND the tournaments approved in the admin.
+// Fictional data only.
+import { describe, expect, it } from 'vitest';
+import type { TournamentRecord } from '../../src/content/tournaments';
+import { splitTournaments } from '../../src/content/tournaments';
+import { hrefLookup, listedTournaments } from '../../src/lib/competition/public/listing';
+import type { CompetitionSite, CompetitionTournamentPage } from '../../src/lib/competition/public/model';
+
+const owner = (over: Partial<TournamentRecord> = {}): TournamentRecord => ({
+  slug: 'sample-open-2026-chennai',
+  name: 'Sample Open 2026',
+  startDate: '2026-12-20',
+  endDate: null,
+  venue: 'Demo Hall',
+  city: 'Chennai',
+  district: 'Chennai',
+  level: 'District',
+  categories: [],
+  organizerName: null,
+  description: null,
+  status: 'scheduled',
+  coveredByPowerSmash: false,
+  showContact: false,
+  contact: null,
+  ...over,
+});
+
+const comp = (over: Partial<CompetitionTournamentPage> = {}): CompetitionTournamentPage => ({
+  id: 'c1',
+  slug: 'demo-cup-2026',
+  name: 'Demo Cup 2026',
+  path: '/competitions/demo-cup-2026/',
+  startDate: '2026-12-27',
+  endDate: '2026-12-28',
+  city: 'Mockpet',
+  venue: 'Test Arena',
+  status: 'published',
+  events: [{ title: "Men's singles" }, { title: "Men's singles" }, { title: "Women's doubles" }] as unknown as CompetitionTournamentPage['events'],
+  ...over,
+});
+
+const site = (tournaments: CompetitionTournamentPage[], source: CompetitionSite['source'] = 'supabase') => ({ source, tournaments });
+
+describe('listedTournaments', () => {
+  it('adds an approved admin tournament, linking to its draws and results', () => {
+    const list = listedTournaments([owner()], site([comp()]));
+    expect(list.map((x) => x.href)).toEqual(['/tournaments/sample-open-2026-chennai/', '/competitions/demo-cup-2026/']);
+    const t = list[1]!.tournament;
+    expect(t).toMatchObject({ name: 'Demo Cup 2026', startDate: '2026-12-27', endDate: '2026-12-28', venue: 'Test Arena', city: 'Mockpet', status: 'scheduled', showContact: false, contact: null, coveredByPowerSmash: false });
+    expect(t.categories).toEqual(["Men's singles", "Women's doubles"]);
+  });
+
+  it('lists a tournament once when the owner also listed it (same address and first day)', () => {
+    const list = listedTournaments([owner({ slug: 'demo-cup-2026', startDate: '2026-12-27' })], site([comp()]));
+    expect(list).toHaveLength(1);
+    expect(list[0]!.href).toBe('/tournaments/demo-cup-2026/');
+  });
+
+  it('never lists the fictional seed, a tournament without a first day, and keeps cancelled and postponed visible as such', () => {
+    expect(listedTournaments([], site([comp()], 'seed'))).toEqual([]);
+    expect(listedTournaments([], site([comp({ startDate: null })]))).toEqual([]);
+    expect(listedTournaments([], site([comp({ status: 'cancelled' })]))[0]!.tournament.status).toBe('cancelled');
+    expect(listedTournaments([], site([comp({ endDate: '2026-12-01' })]))[0]!.tournament.endDate).toBeNull();
+  });
+
+  it('flows through the shared split: upcoming by date, and each card keeps its link', () => {
+    const list = listedTournaments([owner()], site([comp(), comp({ id: 'c2', slug: 'old-cup-2026', path: '/competitions/old-cup-2026/', startDate: '2026-11-01', endDate: null })]));
+    const { upcoming, past } = splitTournaments(list.map((x) => x.tournament), '2026-12-17');
+    expect(upcoming.map((t) => t.name)).toEqual(['Sample Open 2026', 'Demo Cup 2026']);
+    expect(past.map((t) => t.name)).toEqual(['Demo Cup 2026']);
+    const hrefOf = hrefLookup(list);
+    expect(upcoming.map(hrefOf)).toEqual(['/tournaments/sample-open-2026-chennai/', '/competitions/demo-cup-2026/']);
+    expect(hrefOf(past[0]!)).toBe('/competitions/old-cup-2026/');
+  });
+});
