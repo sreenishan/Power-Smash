@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
 import { TURNSTILE_VERIFY_URL, verifyTurnstile } from '../../src/lib/security/turnstile';
 import { buildLeadConfig, leadEndpointConfigured, leadEndpointStatus, TURNSTILE_TEST_SECRETS } from '../../src/lib/leads/config';
+
+// These tests cover the spam check while it is ON (it is switched off on the live site since 2026-12-17; see SPAM_CHECK_ENABLED).
+vi.mock('../../src/lib/contracts/spam-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/contracts/spam-check')>()),
+  SPAM_CHECK_ENABLED: true,
+}));
+
 
 const respond = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 const base = { secret: 'fake-secret', token: 'tok', expectedHostnames: ['site.example.test'], expectedAction: 'lead', testMode: false } as const;

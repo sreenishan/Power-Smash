@@ -2,12 +2,20 @@
 // Resend). Fictional data only.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
 import { CONFIRM_ENDPOINT, SUBSCRIBE_ACCEPTED_MESSAGE, SUBSCRIBE_CONSENT, UNSUBSCRIBE_ENDPOINT, type SubscribeErrorResponse } from '../../src/lib/notices/constants';
 import { createConfirmHandler, createSubscribeHandler, createUnsubscribeHandler, emailReady, escapeHtml, NOTIFY_RATE_RULES, PAGE_HEADERS } from '../../src/lib/notices/handlers';
 import { alertsPageUsesStayUpdated, notifySubscribeSwitchOn } from '../../src/lib/notices/switches';
 import { CONFIRM_TOKEN_PATTERN, tokenHash, unsubscribeSignature } from '../../src/lib/notices/tokens';
 import { parseHmacKey } from '../../src/lib/security/hash';
 import { body, FAKE, fakeSubscribers, form, memoryRateStore, mockFetch, NOW, post, seqBytes, testConfig, uuid } from './helpers';
+
+// These tests cover the spam check while it is ON (it is switched off on the live site since 2026-12-17; see SPAM_CHECK_ENABLED).
+vi.mock('../../src/lib/contracts/spam-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/contracts/spam-check')>()),
+  SPAM_CHECK_ENABLED: true,
+}));
+
 
 const SUB = 'https://fake-site.example/api/notify/subscribe';
 

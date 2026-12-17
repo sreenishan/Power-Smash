@@ -2,6 +2,7 @@
 // React and no DOM, so Vitest runs it with fakes. The island (src/components/forms/LeadForm.tsx) loads this with the rest of the
 // engine on the first focus, tap or key press and hands in a `Controls` object (how to read the latest state, how to change it,
 // where the spam check token is). Keeping this out of the part that loads with the page is what keeps the page small (review C-1).
+import { SPAM_CHECK_OFF_TOKEN } from '../contracts/spam-check';
 import { MIN_FILL_MS } from '../contracts/lead-constants';
 import { buildPayload, kindOf } from './payload';
 import { SPAMCHECK_WAIT_MESSAGE, clearSpamcheckWait, createReducer, type FlowAction } from './flow';
@@ -91,7 +92,7 @@ export async function sendLead(ctl: SendControls, deps: Partial<SubmitDeps> = {}
   const { form } = ctl;
   const reduce = reducerFor(form);
 
-  const token = ctl.turnstileMode === 'widget' ? ctl.token() : DEV_NO_KEY_TOKEN;
+  const token = ctl.turnstileMode === 'widget' ? ctl.token() : ctl.turnstileMode === 'off' ? SPAM_CHECK_OFF_TOKEN : DEV_NO_KEY_TOKEN;
   if (!token) {
     ctl.apply((state) => reduce(state, { type: 'spamcheck-missing', message: SPAMCHECK_WAIT_MESSAGE }));
     return;

@@ -272,7 +272,7 @@ export function createSubscribeHandler(deps: NotifyHandlerDeps) {
           return '';
         }
       })();
-      const ts = await verifyTurnstile({
+      const ts = config.spamCheckRequired === false ? ({ ok: true } as const) : await verifyTurnstile({
         fetch: deps.fetch,
         secret: config.turnstileSecret,
         token: req.token,

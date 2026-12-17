@@ -10,6 +10,13 @@ import { GET as healthGet } from '../../src/pages/api/health';
 import { POST as leadPost } from '../../src/pages/api/lead';
 import { coverageBody, createWorld, fakeEnv, FAKE, leadRequest, readJson } from './helpers';
 
+// These tests cover the spam check while it is ON (it is switched off on the live site since 2026-12-17; see SPAM_CHECK_ENABLED).
+vi.mock('../../src/lib/contracts/spam-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/contracts/spam-check')>()),
+  SPAM_CHECK_ENABLED: true,
+}));
+
+
 const setEnv = (values: Record<string, string | undefined>) => {
   for (const k of Object.keys(mockEnv)) delete mockEnv[k];
   for (const [k, v] of Object.entries(values)) if (v !== undefined) mockEnv[k] = v;

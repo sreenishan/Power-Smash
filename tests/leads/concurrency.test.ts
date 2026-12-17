@@ -8,6 +8,13 @@ import { ACK_STOP_AFTER_PER_DAY, DEFAULT_GLOBAL_LEADS_PER_DAY, GLOBAL_BUCKET } f
 import { buildLeadConfig } from '../../src/lib/leads/config';
 import { coverageBody, createWorld, FAKE, jitter, leadRequest, makeDeps, NOW, readJson, validUuid } from './helpers';
 
+// These tests cover the spam check while it is ON (it is switched off on the live site since 2026-12-17; see SPAM_CHECK_ENABLED).
+vi.mock('../../src/lib/contracts/spam-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/contracts/spam-check')>()),
+  SPAM_CHECK_ENABLED: true,
+}));
+
+
 // The jittered bursts take about a second on an idle machine; leave room for a busy one (the whole suite runs on many workers).
 vi.setConfig({ testTimeout: 30_000 });
 

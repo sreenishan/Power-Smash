@@ -5,6 +5,7 @@
 // No name and no phone number are asked for.
 // Accessibility: labelled controls, errors linked with aria-describedby, focus to the first error, then to the confirmation heading.
 // Before hydration the controls are disabled (a tap can never post the page).
+import { SPAM_CHECK_OFF_TOKEN } from '../../../lib/contracts/spam-check';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { TurnstileMode, WidgetController } from '../../../lib/forms/turnstile';
 import {
@@ -91,7 +92,7 @@ export default function SubscribeForm({ notice, privacyHref, turnstileMode, turn
       focusFirst(msgs);
       return;
     }
-    const token = controllerRef.current?.token() ?? '';
+    const token = turnstileMode === 'off' ? SPAM_CHECK_OFF_TOKEN : (controllerRef.current?.token() ?? '');
     if (turnstileMode === 'widget' && token === '') {
       setStatus('Please complete the spam check first.');
       boxRef.current?.focus();

@@ -5,6 +5,7 @@
 // There is NO age field: a self-claimed age is never asked for or trusted (D-012). Nothing is charged here.
 // Accessibility: every control is labelled, errors are linked with aria-describedby, focus moves to the first error, then to the
 // confirmation heading on success. Before hydration the controls are disabled (a tap can never post the page).
+import { SPAM_CHECK_OFF_TOKEN } from '../../lib/contracts/spam-check';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ConsentText } from '../../content/consent';
 import type { TurnstileMode, WidgetController } from '../../lib/forms/turnstile';
@@ -75,7 +76,7 @@ export default function RegistrationForm({ eventId, eventTitle, playersNeeded, f
     if (busy) return;
     touch();
     setProblem(null);
-    const token = controllerRef.current?.token() ?? '';
+    const token = turnstileMode === 'off' ? SPAM_CHECK_OFF_TOKEN : (controllerRef.current?.token() ?? '');
     if (keyRef.current === null) keyRef.current = newKey();
     const built = buildRegistrationBody({
       eventId,

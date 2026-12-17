@@ -10,6 +10,7 @@
 //
 // The script is injected ONLY on the first interaction with a form (D-010: no third-party script on the page-load path).
 
+import { SPAM_CHECK_ENABLED } from '../contracts/spam-check';
 import { WIDGET_LOADING_TEXT, WIDGET_LOAD_FAILED_TEXT, type WidgetSnapshot, type WidgetStatus } from './widget-text';
 
 export const TURNSTILE_SCRIPT_URL ='https://challenges.cloudflare.com/turnstile/v0/api.js';
@@ -73,9 +74,12 @@ export type TurnstileMode =
   /** No key, development build: show a clear dev-only notice; the form can still be exercised (the server decides). */
   | 'dev-unconfigured'
   /** No key, any non-development build: the form is blocked and shows the WhatsApp fallback. Never silently skipped. */
-  | 'blocked';
+  | 'blocked'
+  /** The owner switched the check off (SPAM_CHECK_ENABLED false): no widget, the form sends SPAM_CHECK_OFF_TOKEN. */
+  | 'off';
 
-export function resolveTurnstileMode(input: { siteKey: string | null | undefined; dev: boolean }): TurnstileMode {
+export function resolveTurnstileMode(input: { siteKey: string | null | undefined; dev: boolean; enabled?: boolean }): TurnstileMode {
+  if ((input.enabled ?? SPAM_CHECK_ENABLED) === false) return 'off';
   const key = (input.siteKey ?? '').trim();
   if (key !== '') return 'widget';
   return input.dev ? 'dev-unconfigured' : 'blocked';

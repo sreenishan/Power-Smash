@@ -1,11 +1,19 @@
 // POST /api/register (src/lib/registration/handler.ts) with a fake store, an in-memory rate store and a mocked fetch (Turnstile,
 // Telegram). Fictional data only.
 import { describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
 import { createRegistrationHandler, registrationSwitchOn, REGISTRATION_RATE_RULES } from '../../src/lib/registration/handler';
 import { REGISTRATION_REF_PATTERN, type RegistrationErrorResponse, type RegistrationSuccessResponse } from '../../src/lib/registration/constants';
 import { REGISTRATION_CONSENT } from '../../src/lib/registration/consent';
 import type { SubmitOutcome } from '../../src/lib/registration/store';
 import { body, fakeStore, memoryRateStore, mockFetch, NOW, post, seqBytes, testConfig, uuid } from './helpers';
+
+// These tests cover the spam check while it is ON (it is switched off on the live site since 2026-12-17; see SPAM_CHECK_ENABLED).
+vi.mock('../../src/lib/contracts/spam-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/contracts/spam-check')>()),
+  SPAM_CHECK_ENABLED: true,
+}));
+
 
 function setup(o: { enabled?: boolean; store?: ReturnType<typeof fakeStore>; fetch?: ReturnType<typeof mockFetch>; config?: ReturnType<typeof testConfig> } = {}) {
   const f = o.fetch ?? mockFetch();

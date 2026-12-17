@@ -1,6 +1,7 @@
 // Typed, validated configuration for the lead/event endpoints, built from the raw runtime environment.
 // Pure: no I/O. A missing secret never gets a made-up default; it switches the feature off or marks the endpoint
 // "unconfigured" (the handler then degrades to the WhatsApp fallback instead of failing silently).
+import { SPAM_CHECK_ENABLED } from '../contracts/spam-check';
 import type { RuntimeEnv } from '../runtime-env';
 import { parseHmacKey } from '../security/hash';
 import { DEFAULT_GLOBAL_LEADS_PER_DAY, DEFAULT_GLOBAL_LEADS_PER_HOUR } from '../security/ratelimit';
@@ -27,6 +28,9 @@ export interface LeadHandlerConfig {
   supabaseAllowLocalUrl: boolean;
   supabaseSecretKey: string | null;
   turnstileSecret: string | null;
+  /** false = the "Verify you are human" check is switched off (SPAM_CHECK_ENABLED): no siteverify call, no Turnstile secret needed.
+   *  Undefined counts as on (fail closed). */
+  spamCheckRequired?: boolean;
   /** The configured secret is one of Cloudflare's published test secrets (whether or not they are allowed). */
   turnstileSecretIsTestValue: boolean;
   /** TURNSTILE_ALLOW_TEST_KEYS is exactly "true" (dev and preview only). */
@@ -108,6 +112,7 @@ export function buildLeadConfig(env: RuntimeEnv, fallbacks: BuildTimeFallbacks =
     supabaseAllowLocalUrl: allowLocalUrl,
     supabaseSecretKey: clean(env.SUPABASE_SECRET_KEY),
     turnstileSecret: secret,
+    spamCheckRequired: SPAM_CHECK_ENABLED,
     turnstileSecretIsTestValue: secretIsTestValue,
     turnstileAllowTestKeys: allowTestKeys,
     turnstileHostnames: hostnames,
@@ -139,9 +144,10 @@ export type LeadEndpointStatus = { ready: true } | { ready: false; reason: LeadN
  * without TURNSTILE_ALLOW_TEST_KEYS=true counts as NOT ready (S-1): the spam check would accept any token.
  */
 export function leadEndpointStatus(c: LeadHandlerConfig): LeadEndpointStatus {
-  if (c.turnstileSecretIsTestValue && !c.turnstileAllowTestKeys) return { ready: false, reason: 'turnstile_test_key' };
+  const spamOn = c.spamCheckRequired !== false;
+  if (spamOn && c.turnstileSecretIsTestValue && !c.turnstileAllowTestKeys) return { ready: false, reason: 'turnstile_test_key' };
   if (c.supabaseUrlRefused) return { ready: false, reason: 'supabase_url' };
-  if (c.supabaseUrl === null || c.supabaseSecretKey === null || c.turnstileSecret === null || parseHmacKey(c.hmacKey) === null) {
+  if (c.supabaseUrl === null || c.supabaseSecretKey === null || (spamOn && c.turnstileSecret === null) || parseHmacKey(c.hmacKey) === null) {
     return { ready: false, reason: 'missing_secrets' };
   }
   return { ready: true };

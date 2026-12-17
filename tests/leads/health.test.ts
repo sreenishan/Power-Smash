@@ -3,6 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleHealth } from '../../src/lib/leads/health';
 import { fakeConfig } from './helpers';
 
+// These tests cover the spam check while it is ON (it is switched off on the live site since 2026-12-17; see SPAM_CHECK_ENABLED).
+vi.mock('../../src/lib/contracts/spam-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/contracts/spam-check')>()),
+  SPAM_CHECK_ENABLED: true,
+}));
+
+
 const get = (method = 'GET') => new Request('https://powersmash.example.test/api/health', { method });
 
 afterEach(() => vi.restoreAllMocks());

@@ -2,6 +2,8 @@
 // shipping the validation library). The zod contract lives in ./lead.ts. Owner: Lead-backend worker (M1).
 
 export const LEAD_ENDPOINT = '/api/lead';
+
+export { SPAM_CHECK_ENABLED, SPAM_CHECK_OFF_TOKEN } from './spam-check';
 export const EVENT_ENDPOINT = '/api/event';
 
 /** Every kind of lead the endpoint accepts. Add a kind only additively (new member, new schema). */

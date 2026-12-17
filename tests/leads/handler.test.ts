@@ -4,6 +4,13 @@ import { REF_CODE_PATTERN } from '../../src/lib/contracts/lead-constants';
 import { createLeadHandler } from '../../src/lib/leads/handler';
 import { coverageBody, createWorld, FAKE, leadRequest, makeDeps, readJson, seqRandom, validUuid, NOW } from './helpers';
 
+// These tests cover the spam check while it is ON (it is switched off on the live site since 2026-12-17; see SPAM_CHECK_ENABLED).
+vi.mock('../../src/lib/contracts/spam-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/contracts/spam-check')>()),
+  SPAM_CHECK_ENABLED: true,
+}));
+
+
 const setup = (envOverrides: Record<string, string | undefined> = {}, depsOverrides = {}) => {
   const world = createWorld();
   const h = makeDeps(world, depsOverrides, envOverrides);
