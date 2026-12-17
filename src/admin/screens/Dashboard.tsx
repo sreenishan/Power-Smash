@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { EmergencyHideOutcome } from '../../lib/admin/types';
 import { SUPPRESSION_KINDS } from '../../lib/archive/types';
 import { hashFor, MODE_LABEL, type AdminRoute } from '../messages';
+import { UpdateWebsiteButton } from './UpdateWebsite';
 import { Badge, Button, Confirm, Empty, Field, Icon, LoadState, TextInput, cardCls, cx, inputCls, useAdmin, useAsync, useBusy } from '../ui';
 
 const KIND_LABEL: Record<(typeof SUPPRESSION_KINDS)[number], string> = {
@@ -12,7 +13,7 @@ const KIND_LABEL: Record<(typeof SUPPRESSION_KINDS)[number], string> = {
 };
 
 const CHECKLIST: Record<string, string> = {
-  deploy_now: 'Publish the site now (done for you when the key is set up; otherwise press "Publish now").',
+  deploy_now: 'Publish the site now (done for you when the key is set up; otherwise press "Update the website").',
   purge_cache_for_urls: 'Clear Cloudflare cache for the affected web addresses.',
   set_youtube_video_private: 'Set the YouTube video to private or unlisted in YouTube Studio.',
   search_console_removals_request: 'Send a Removals request in Google Search Console.',
@@ -66,7 +67,7 @@ export function Dashboard() {
               </p>
               <div className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                 <Button onClick={() => setConfirm('sync')}>Sync videos now</Button>
-                <Button variant="primary" onClick={() => setConfirm('publish')}>Publish now</Button>
+                <UpdateWebsiteButton />
               </div>
               {confirm ? (
                 <Confirm
@@ -163,7 +164,7 @@ function EmergencyHide() {
           <p className="font-bold">Hidden at {new Date(outcome.hiddenAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>
           <p className="text-small text-fg-muted">
             Videos {outcome.videosHidden}, players {outcome.playersHidden}, tournaments {outcome.tournamentsHidden}, web addresses removed {outcome.redirectsRemoved}.
-            {outcome.deploy === 'requested' ? ' Publish requested.' : outcome.deploy === 'failed' ? ' Publish could not be requested: press Publish now.' : ' Publish is not set up: press Publish now.'}
+            {outcome.deploy === 'requested' ? ' Publish requested.' : outcome.deploy === 'failed' ? ' The website update could not be requested: press "Update the website".' : ' Automatic website update is not set up: press "Update the website".'}
           </p>
           <p className="mt-2 font-semibold">Only you can do these:</p>
           <ul className="list-disc pl-5">

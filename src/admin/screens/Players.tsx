@@ -220,7 +220,7 @@ function ProfileFields({ p, initial, onDone }: { p: PlayerSummary; initial: Play
     const r = await run(() => client.updatePlayerProfile(actor, { playerId: p.id, district, academy, bio, reason: 'Profile edited by owner' }));
     setAsking(false);
     if (r && check(r)) {
-      notify(r.data.fields.length > 0 ? 'Profile saved. Press "Publish now" on the dashboard to show it on the site.' : 'Nothing to change.');
+      notify(r.data.fields.length > 0 ? 'Profile saved. Press "Update the website" on the Home screen to show it on the site.' : 'Nothing to change.');
       bump();
       onDone();
     }

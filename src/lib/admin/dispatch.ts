@@ -11,8 +11,8 @@ export interface GithubDispatchConfig {
   token: string;
   /** `owner/name` */
   repo: string;
-  /** Workflow FILE names (not secrets): publish = deploy.yml; sync = the sync workflow file. */
-  workflows: { sync: string; publish: string };
+  /** Workflow FILE names (not secrets): publish = deploy.yml; sync = the sync workflow file, or null while the sync is not set up. */
+  workflows: { sync: string | null; publish: string };
   ref: string;
   fetch: typeof fetch;
   timeoutMs?: number;
@@ -23,10 +23,12 @@ const FILE = /^[A-Za-z0-9_.-]{1,100}\.ya?ml$/;
 const REF = /^[A-Za-z0-9_./-]{1,100}$/;
 
 export function createGithubDispatch(cfg: GithubDispatchConfig): DispatchFn {
-  const valid = cfg.token.trim() !== '' && REPO.test(cfg.repo) && FILE.test(cfg.workflows.sync) && FILE.test(cfg.workflows.publish) && REF.test(cfg.ref) && !cfg.ref.includes('..');
+  const valid = cfg.token.trim() !== '' && REPO.test(cfg.repo) && FILE.test(cfg.workflows.publish) && REF.test(cfg.ref) && !cfg.ref.includes('..');
+  const syncFile = cfg.workflows.sync !== null && FILE.test(cfg.workflows.sync) ? cfg.workflows.sync : null;
   return async (kind) => {
-    if (!valid) return { ok: false, reason: 'not_configured' };
-    const file = kind === 'sync' ? cfg.workflows.sync : cfg.workflows.publish;
+    // "Update the website" needs only the deploy workflow; "Sync videos now" also needs the sync workflow named
+    const file = kind === 'sync' ? syncFile : cfg.workflows.publish;
+    if (!valid || file === null) return { ok: false, reason: 'not_configured' };
     try {
       const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(cfg.timeoutMs ?? 8000) : undefined;
       const res = await cfg.fetch(`https://api.github.com/repos/${cfg.repo}/actions/workflows/${file}/dispatches`, {

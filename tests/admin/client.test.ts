@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGoTrue } from '../../src/lib/admin/gotrue';
-import { canEnrolTotp, createHttpAdminStore } from '../../src/lib/admin/http-store';
+import { canEnrolTotp, createHttpAdminStore, DISPATCH_FAILED, DISPATCH_NOT_SET_UP } from '../../src/lib/admin/http-store';
 import { MemoryAdminStore } from '../../src/lib/admin/memory-store';
 import type { AdminErrorCode } from '../../src/lib/admin/types';
 import { AGE_LABEL, hashFor, messageFor, parseHash, ROUTES_ADMIN } from '../../src/admin/messages';
@@ -43,6 +43,13 @@ describe('http admin store', () => {
     expect(calls[0]!.url).toBe('/api/admin/players.merge');
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer tok');
     expect(String(calls[0]!.init.body)).not.toContain('spoofed');
+  });
+  it('"Update the website" not set up, or refused by GitHub, comes back as a plain sentence (D-134)', async () => {
+    const notSet = await createHttpAdminStore({ getToken: () => 't', fetch: recorder(503, { ok: false, code: 'not_configured' }).f }).publishNow();
+    expect(notSet).toEqual({ ok: false, code: 'BACKEND_ERROR', errors: { form: DISPATCH_NOT_SET_UP } });
+    const refused = await createHttpAdminStore({ getToken: () => 't', fetch: recorder(502, { ok: false, code: 'dispatch_failed' }).f }).publishNow();
+    expect(refused).toEqual({ ok: false, code: 'BACKEND_ERROR', errors: { form: DISPATCH_FAILED } });
+    for (const t of [DISPATCH_NOT_SET_UP, DISPATCH_FAILED]) expect(t).not.toMatch(/REBUILD|TOKEN|workflow|dispatch/i);
   });
   it('no token makes no request; 401 and 403 are distinct codes; server error codes pass through', async () => {
     const none = recorder(200, {});

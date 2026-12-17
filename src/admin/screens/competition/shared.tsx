@@ -6,6 +6,7 @@ import { competitionUiFor, type CompetitionCapabilities } from '../../../lib/adm
 import type { Actor } from '../../../lib/admin/types';
 import type { StoreResult } from '../../../lib/admin/types';
 import { Field, Icon, inputCls, useAdmin } from '../../ui';
+import { UpdateWebsiteButton } from '../UpdateWebsite';
 import { failureText, fieldErrors, reasonProblem } from './logic';
 
 export interface ActionState {
@@ -119,7 +120,18 @@ export function H2({ children, id }: { children: ReactNode; id?: string }) {
 
 /** Shown on the competition screens while the public pages are off, so the owner knows nothing here is on the website yet. */
 export function PublicSwitchNote() {
-  if (features.competitionPages) return null;
+  const { actor } = useAdmin();
+  if (features.competitionPages) {
+    // the pages are built ahead of time (D-134): changes reach powersmash.in after "Update the website"; live scores do not wait
+    return actor.role === 'owner' ? (
+      <Note>
+        <span className="block">Changes here show on powersmash.in after you press &quot;Update the website&quot; (about 2 to 3 minutes). Live scores update on their own.</span>
+        <span className="mt-2 block"><UpdateWebsiteButton small /></span>
+      </Note>
+    ) : (
+      <Note>Changes here show on powersmash.in after the owner updates the website. Live scores update on their own.</Note>
+    );
+  }
   return <Note>The public competition pages are switched off (they need your yes and the lawyer&apos;s). Nothing you do here is on the website yet.</Note>;
 }
 

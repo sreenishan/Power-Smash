@@ -202,6 +202,15 @@ describe('dispatch (sync-now / publish-now / emergency hide)', () => {
     expect(s.store.state.audit[0]!.action).toBe('site.publish_now');
     expect(s.store.state.siteDirty).toBe(false);
   });
+  it('without a sync workflow, "Update the website" still works and "Sync now" is not_configured with nothing sent (D-134)', async () => {
+    const rec = recorder();
+    const s = await setup({ dispatch: createGithubDispatch({ ...cfg(rec.f), workflows: { sync: null, publish: 'deploy.yml' } }) });
+    expect((await s.call('site.publishNow')).status).toBe(200);
+    const r = await s.call('site.syncNow');
+    expect(r.status).toBe(503);
+    expect(await json(r)).toEqual({ ok: false, code: 'not_configured' });
+    expect(rec.calls.map((c) => c.url)).toEqual(['https://api.github.com/repos/fake-owner/fake-repo/actions/workflows/deploy.yml/dispatches']);
+  });
   it('sync-now uses the sync workflow', async () => {
     const rec = recorder();
     const s = await setup({ dispatch: createGithubDispatch(cfg(rec.f)) });
@@ -226,10 +235,12 @@ describe('dispatch (sync-now / publish-now / emergency hide)', () => {
   });
   it('invalid dispatch settings (bad repo, bad workflow, bad ref) never call the network', async () => {
     const rec = recorder();
-    for (const bad of [{ repo: 'not a repo' }, { workflows: { sync: '../x.yml', publish: 'deploy.yml' } }, { ref: 'main; rm -rf' }, { token: ' ' }]) {
+    for (const bad of [{ repo: 'not a repo' }, { workflows: { sync: 'sync.yml', publish: '../x.yml' } }, { ref: 'main; rm -rf' }, { token: ' ' }]) {
       const out = await createGithubDispatch({ ...cfg(rec.f), ...bad })('publish');
       expect(out).toEqual({ ok: false, reason: 'not_configured' });
     }
+    // a bad sync file name stops only "Sync now" (D-134)
+    expect(await createGithubDispatch({ ...cfg(rec.f), workflows: { sync: '../x.yml', publish: 'deploy.yml' } })('sync')).toEqual({ ok: false, reason: 'not_configured' });
     expect(rec.calls).toHaveLength(0);
   });
   it('emergency hide hides the player, removes redirects, blocks later merge, requests a publish and returns the owner checklist', async () => {

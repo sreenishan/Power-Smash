@@ -181,13 +181,16 @@ describe('buildAdminDeps / pickAdminEnv', () => {
     expect(buildAdminDeps({}, { fetch, now: () => new Date() })).toBeNull();
     expect(pickAdminEnv({ ADMIN_ALLOWED_ORIGINS: ' https://a.test ', OTHER: 'x', SUPABASE_URL: '' })).toEqual({ ADMIN_ALLOWED_ORIGINS: 'https://a.test' });
   });
-  it('wires dispatch only when token, repo and sync workflow are all set; editors only on exactly true', () => {
+  it('wires dispatch when the token and repo are set (the sync workflow is optional, D-134); editors only on exactly true', () => {
     const base = { SUPABASE_URL: URL_OK, SUPABASE_SECRET_KEY: SECRET };
     const a = buildAdminDeps(base, { fetch, now: () => new Date() })!;
     expect(a.dispatch).toBeNull();
     expect(a.auth.editorsEnabled).toBe(false);
     const b = buildAdminDeps({ ...base, REBUILD_DISPATCH_TOKEN: 'x', ADMIN_GITHUB_REPO: 'o/r', ADMIN_SYNC_WORKFLOW: 'sync.yml', ADMIN_EDITORS_ENABLED: 'yes', ADMIN_ALLOWED_ORIGINS: 'https://a.test, https://b.test' }, { fetch, now: () => new Date() })!;
     expect(b.dispatch).not.toBeNull();
+    // "Update the website" needs only the token and the repository
+    expect(buildAdminDeps({ ...base, REBUILD_DISPATCH_TOKEN: 'x', ADMIN_GITHUB_REPO: 'o/r' }, { fetch, now: () => new Date() })!.dispatch).not.toBeNull();
+    expect(buildAdminDeps({ ...base, REBUILD_DISPATCH_TOKEN: 'x' }, { fetch, now: () => new Date() })!.dispatch).toBeNull();
     expect(b.auth.editorsEnabled).toBe(false);
     expect(b.allowedOrigins).toEqual(['https://a.test', 'https://b.test']);
     expect(buildAdminDeps({ ...base, ADMIN_EDITORS_ENABLED: 'true' }, { fetch, now: () => new Date() })!.auth.editorsEnabled).toBe(true);

@@ -112,11 +112,12 @@ export function buildAdminDeps(
   const roles = createSupabaseRoleLookup({ select });
 
   const dispatch =
-    env.REBUILD_DISPATCH_TOKEN && env.ADMIN_GITHUB_REPO && env.ADMIN_SYNC_WORKFLOW
+    // "Update the website" needs only the token and the repository; "Sync videos now" stays not_configured until ADMIN_SYNC_WORKFLOW is set
+    env.REBUILD_DISPATCH_TOKEN && env.ADMIN_GITHUB_REPO
       ? createGithubDispatch({
           token: env.REBUILD_DISPATCH_TOKEN,
           repo: env.ADMIN_GITHUB_REPO,
-          workflows: { sync: env.ADMIN_SYNC_WORKFLOW, publish: env.ADMIN_DEPLOY_WORKFLOW ?? 'deploy.yml' },
+          workflows: { sync: env.ADMIN_SYNC_WORKFLOW ?? null, publish: env.ADMIN_DEPLOY_WORKFLOW ?? 'deploy.yml' },
           ref: env.ADMIN_DISPATCH_REF ?? 'main',
           fetch: io.fetch,
         })

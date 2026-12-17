@@ -125,7 +125,7 @@ export function newAnnouncementId(): string {
 export const NOTICE_TIMING_HINTS = {
   start: 'Empty = from the next site update after you publish it. A time you set takes effect at the first site update after that time.',
   end: 'Empty = until you take it down. The notice leaves the pages at the first site update after this time.',
-  note: 'The website is updated when you press "Publish now" on the dashboard. To start or end a notice on time, press "Publish now" just after the start or end time.',
+  note: 'The website is updated when you press "Update the website" on the Home screen. To start or end a notice on time, press "Update the website" just after the start or end time.',
 } as const;
 
 /** Notices are public: a hint to keep contact details and player names out (the privacy page says notices hold no contact details). */

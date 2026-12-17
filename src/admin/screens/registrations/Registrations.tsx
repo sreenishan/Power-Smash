@@ -152,7 +152,7 @@ function EventCard({ store, e, onOpen }: { store: RegistrationAdminStore; e: Reg
               Take registrations for this event
             </label>
             {e.status !== 'open' ? <Note tone="warn">The event itself is {e.status}. Open it in Competitions first.</Note> : null}
-            <Field label="Entry fee in rupees" htmlFor={id('fee')} hint={'Leave empty for no fee. Paid outside the website; you check each payment here. After a change, press "Publish now" on the dashboard so the registration page shows the new fee: until then visitors still see the old one.'}>
+            <Field label="Entry fee in rupees" htmlFor={id('fee')} hint={'Leave empty for no fee. Paid outside the website; you check each payment here. After a change, press "Update the website" on the Home screen so the registration page shows the new fee: until then visitors still see the old one.'}>
               <Input id={id('fee')} value={fee} inputMode="decimal" maxLength={16} onChange={setFee} error={act.fields.fee} />
               <ErrorText id={`${id('fee')}-error`} text={act.fields.fee} />
             </Field>

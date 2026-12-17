@@ -8,6 +8,11 @@ import {
   type StoreResult,
 } from './types';
 
+/** Shown when the GitHub key (REBUILD_DISPATCH_TOKEN) or the repository name is not stored in Vercel yet. */
+export const DISPATCH_NOT_SET_UP = 'The website update button is not set up yet: the GitHub key is not stored in Vercel. Nothing was sent. Ask Claude for the setup steps.';
+/** GitHub refused or did not answer (an expired or wrong key, or GitHub down). */
+export const DISPATCH_FAILED = 'GitHub did not accept the update request. Nothing was changed. Try again in a few minutes; if it keeps failing, the GitHub key may have expired.';
+
 export interface AdminClient extends AdminStore {
   syncNow(): Promise<StoreResult<{ dispatched: boolean }>>;
   publishNow(): Promise<StoreResult<{ dispatched: boolean }>>;
@@ -72,6 +77,9 @@ export function createHttpAdminStore(opts: HttpStoreOptions): AdminClient {
     if (res.status === 401) return failResult('UNAUTHORIZED');
     if (res.status === 403) return failResult('FORBIDDEN');
     const code = (json.code ?? '').toString();
+    // the two answers of "Update the website" / "Sync videos now" (handler dispatchAction) get their own sentence
+    if (code === 'not_configured') return failResult('BACKEND_ERROR', { form: DISPATCH_NOT_SET_UP });
+    if (code === 'dispatch_failed') return failResult('BACKEND_ERROR', { form: DISPATCH_FAILED });
     const upper = CODES.find((c) => c === code);
     return failResult(upper ?? 'BACKEND_ERROR', json.errors && typeof json.errors === 'object' ? json.errors : undefined);
   }

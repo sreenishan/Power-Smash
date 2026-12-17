@@ -144,10 +144,10 @@ describe('screen helpers', () => {
 });
 
 describe('the notice form tells the owner how the times really work (static pages, D-125)', () => {
-  it('never promises a notice starts or ends by itself; says to press Publish now; asks not to name players', () => {
+  it('never promises a notice starts or ends by itself; says to press Update the website; asks not to name players', () => {
     const all = Object.values(NOTICE_TIMING_HINTS).join(' ');
     expect(all).not.toMatch(/as soon as it is published/);
-    expect(all).toMatch(/Publish now/);
+    expect(all).toMatch(/Update the website/);
     expect(NOTICE_TIMING_HINTS.end).toMatch(/first site update after this time/);
     expect(NOTICE_TEXT_HINT).toMatch(/do not name players/);
     const src = readFileSync(new URL('../../src/admin/screens/notices/Notices.tsx', import.meta.url), 'utf8');

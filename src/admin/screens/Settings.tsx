@@ -112,7 +112,7 @@ function ModeCard({ k, value }: { k: ProtectedModeKey; value: ProtectedMatchMode
     const r = await run(() => client.setProtectedMode(actor, { key: k, value: next, reason: `Owner changed ${k}` }));
     setNext(null);
     if (r && check(r)) {
-      notify('Saved. Press "Publish now" on the dashboard to apply it to the site.', r.data.undo);
+      notify('Saved. Press "Update the website" on the Home screen to apply it to the site.', r.data.undo);
       bump();
     }
   };

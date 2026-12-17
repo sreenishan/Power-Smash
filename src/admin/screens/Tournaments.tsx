@@ -8,6 +8,7 @@ import { CATEGORIES } from '../../lib/parser/types';
 import { Badge, Button, Confirm, Empty, Field, LoadState, TextInput, cardCls, inputCls, useAdmin, useAsync, useBusy } from '../ui';
 import { coverageGap, STATUS_LABEL } from '../../lib/admin/filming-permission';
 import { FilmingPermissionPanel } from './FilmingPermission';
+import { UpdateWebsiteButton } from './UpdateWebsite';
 import { STALE_TOURNAMENT_DETAILS } from '../messages';
 
 const REGION = { tamil_nadu: 'Tamil Nadu', other_india: 'Elsewhere in India', international: 'International', unknown: 'Place not known' } as const;
@@ -45,9 +46,11 @@ export function Tournaments() {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => setAdding(!adding)}>{adding ? 'Close new tournament' : 'New tournament'}</Button>
+        <UpdateWebsiteButton primary={false} />
       </div>
+      <p className="text-small text-fg-muted">After you approve or change a tournament, press &quot;Update the website&quot; so it shows on powersmash.in.</p>
       {adding ? <NewTournamentForm onDone={() => { setAdding(false); setTab('added'); }} /> : null}
       <div role="tablist" aria-label="Tournament lists" className="flex flex-wrap gap-2">
         {TABS.map(([k, label]) => (
