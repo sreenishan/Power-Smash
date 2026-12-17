@@ -45,6 +45,7 @@ const EXPECTED: Expectation[] = [
   { name: 'about-team', supplied: isSupplied(site.about.team), pages: ['about/index.html'] },
   { name: 'about-districts', supplied: isSupplied(site.about.districts), pages: ['about/index.html'] },
   { name: 'services-testimonials', supplied: showableTestimonials(testimonials).length > 0, pages: ['services/index.html'] },
+  { name: 'home-testimonials', supplied: showableTestimonials(testimonials).length > 0, pages: ['index.html'] },
   { name: 'services-faq', supplied: answeredFaq(faqItems).length > 0, pages: ['services/index.html'] },
   { name: 'pricing-payment-note', supplied: isSupplied(site.paymentNote), pages: ['pricing/index.html'] },
 ];

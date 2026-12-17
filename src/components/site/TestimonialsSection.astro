@@ -1,0 +1,35 @@
+---
+// "What organizers say": real testimonials only, from src/content/testimonials.ts (each with the person's permission, OT-22).
+// Hidden (OwnerSection marker) while there is no showable quote. Used on the Services page (all quotes) and the home page (first 3).
+import Section from '../ui/Section.astro';
+import SectionHeading from '../ui/SectionHeading.astro';
+import OwnerSection from './OwnerSection.astro';
+import { showableTestimonials } from '../../content/testimonials';
+
+interface Props {
+  /** OwnerSection name: unique per call site, kebab-case. */
+  name: string;
+  /** Show at most this many quotes (default: all). */
+  limit?: number;
+  tone?: 'default' | 'surface' | 'dark' | 'court';
+}
+const { name, limit, tone = 'default' } = Astro.props;
+const all = showableTestimonials();
+const shown = limit === undefined ? all : all.slice(0, Math.max(0, limit));
+const headingId = `${name}-title`;
+---
+<OwnerSection when={shown} name={name}>
+  <Section tone={tone} labelledBy={headingId}>
+    <SectionHeading id={headingId} title="What organizers say" />
+    <ul class:list={['mt-8 grid gap-6', shown.length >= 3 ? 'md:grid-cols-2 lg:grid-cols-3' : 'md:grid-cols-2']}>
+      {shown.map((t) => (
+        <li>
+          <figure class="ps-card ps-card-accent h-full p-5 sm:p-6">
+            <blockquote class="text-lead">{t.quote}</blockquote>
+            <figcaption class="mt-3 text-small font-bold text-fg-muted">{t.attribution}</figcaption>
+          </figure>
+        </li>
+      ))}
+    </ul>
+  </Section>
+</OwnerSection>

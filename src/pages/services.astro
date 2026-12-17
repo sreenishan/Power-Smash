@@ -23,7 +23,7 @@ import {
   productsInGroup,
 } from '../content/products';
 import { faqItems } from '../content/faq';
-import { showableTestimonials } from '../content/testimonials';
+import TestimonialsSection from '../components/site/TestimonialsSection.astro';
 import { PAGE_META, titleWithBrand } from '../lib/seo';
 import { ROUTES } from '../lib/urls';
 import OwnerSection from '../components/site/OwnerSection.astro';
@@ -35,7 +35,6 @@ const players = productsInGroup('players');
 const promotion = productsInGroup('promotion');
 const shown = [...organizers, ...players, ...promotion];
 const approvalNeeded = needsInclusionApproval(shown);
-const testimonials = showableTestimonials();
 // Jump links use the section titles the page already shows.
 const jumpItems = [
   { label: 'For organizers', href: '#organizers' },
@@ -130,21 +129,7 @@ const jumpItems = [
     <p class="mt-6 text-fg-muted">Want a basic listing only? <a href={ROUTES.submitTournament}>List your tournament - free</a>.</p>
   </Section>
 
-  <OwnerSection when={testimonials} name="services-testimonials">
-    <Section labelledBy="testimonials-title">
-      <SectionHeading id="testimonials-title" title="What organizers say" />
-      <ul class="mt-8 grid gap-6 md:grid-cols-2">
-        {testimonials.map((t) => (
-          <li>
-            <figure class="ps-card ps-card-accent p-5 sm:p-6">
-              <blockquote class="text-lead">{t.quote}</blockquote>
-              <figcaption class="mt-3 text-small font-bold text-fg-muted">{t.attribution}</figcaption>
-            </figure>
-          </li>
-        ))}
-      </ul>
-    </Section>
-  </OwnerSection>
+  <TestimonialsSection name="services-testimonials" />
 
   <FaqList items={faqItems} name="services-faq" />
 

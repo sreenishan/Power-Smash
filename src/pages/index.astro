@@ -18,6 +18,7 @@ import PlacementSlot from '../components/site/PlacementSlot.astro';
 import TournamentCard from '../components/site/TournamentCard.astro';
 import OwnerSection from '../components/site/OwnerSection.astro';
 import YouTubeVideos from '../components/site/YouTubeVideos.astro';
+import TestimonialsSection from '../components/site/TestimonialsSection.astro';
 import { site, OWNER_CONTACT } from '../content/site';
 import { products, enquiryTarget } from '../content/products';
 import { sponsorPackages } from '../content/sponsor-packages';
@@ -154,6 +155,8 @@ const routes = [
     </div>
     </div>
   </Section>
+
+  <TestimonialsSection name="home-testimonials" limit={3} />
 
   {latest.length > 0 && (
     <Section tone="surface" labelledBy="results-title">
