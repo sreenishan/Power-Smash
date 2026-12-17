@@ -113,7 +113,7 @@ export function LiveSettingsCard({ store }: { store: LiveScoringAdminStore }) {
                 title={confirm.public ? 'Show live scores on the website?' : 'Stop showing live scores?'}
                 body={
                   confirm.public
-                    ? 'Visitors will see the score of matches you are scoring, about once a minute. Players the website may not name show as "Protected player".'
+                    ? 'Visitors will see the score of matches you are scoring within seconds of each point (about once a minute if their connection drops). Players the website may not name show as "Protected player".'
                     : 'Visitors will no longer see live scores. Scoring here keeps working.'
                 }
                 confirmLabel={confirm.public ? 'Turn on' : 'Turn off'}
