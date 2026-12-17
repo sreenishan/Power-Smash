@@ -17,3 +17,23 @@ export function liveScoresInBuild(flags: unknown = features): boolean {
 export function liveScoresServerOn(env: Readonly<Record<string, unknown>> | null | undefined, flags: unknown = features): boolean {
   return liveScoresFlagOn(flags) && liveScoresEnvOn(env);
 }
+
+/** Instant updates (D-131): features.liveRealtime AND features.liveScores, both exactly true. */
+export function liveRealtimeInBuild(flags: unknown = features): boolean {
+  return liveScoresFlagOn(flags) && typeof flags === 'object' && flags !== null && (flags as Record<string, unknown>).liveRealtime === true;
+}
+
+/** The OBS overlay page (D-131): one static page; the match or court comes after "#" (never sent to the server). */
+export const LIVE_OVERLAY_PATH = '/overlay/';
+/** The live courts page (D-131): every court with a live or paused match. */
+export const LIVE_COURTS_PATH = '/scores/';
+
+/** The static paths of a page that exists only while live scores are in the build (a build with the switch off writes nothing). */
+export function liveScoresPagePaths(flags: unknown = features): Array<{ params: { page: undefined } }> {
+  return liveScoresInBuild(flags) ? [{ params: { page: undefined } }] : [];
+}
+
+/** An overlay address for OBS: `https://powersmash.in/overlay/#court=<id>` (or match=). Built in one place for the admin console. */
+export function overlayUrl(origin: string, kind: 'match' | 'court', id: string): string {
+  return `${origin.replace(/\/+$/, '')}${LIVE_OVERLAY_PATH}#${kind}=${id.toLowerCase()}`;
+}

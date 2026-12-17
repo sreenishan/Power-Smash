@@ -88,6 +88,8 @@ export function buildPageCsp(options: CspOptions = {}): string {
   }
   if (supabase) {
     connect.push(supabase);
+    // Realtime (D-131): the live pages listen on wss://<project>; listed explicitly because older browsers do not let https: cover wss:
+    if (supabase.startsWith('https://')) connect.push(`wss://${supabase.slice('https://'.length)}`);
     img.push(supabase); // public Storage bucket: sponsor creatives and posters (D-009)
   }
 

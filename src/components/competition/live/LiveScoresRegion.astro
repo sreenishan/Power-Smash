@@ -2,15 +2,22 @@
 // The live region itself (only through LiveScores.astro). Hidden until the script finds a live or paused match; with JavaScript off
 // it stays hidden and the page is the plain static snapshot (which never says "Live").
 // The endpoint is an /api address: no trailing slash and not through path() (CLAUDE.md, endpoints keep no slash).
+import { env } from '../../../config/env';
+import { liveRealtimeInBuild } from '../../../lib/live-scores/in-build';
 interface Props {
-  eventId: string;
+  /** One event's matches, or every live match ('all': the live courts page /scores/, D-131). */
+  eventId: string | 'all';
+  /** The region's heading (default "Live scores"). */
+  heading?: string;
 }
-const { eventId } = Astro.props;
-const endpoint = `/api/live-scores/${eventId.toLowerCase()}`;
+const { eventId, heading = 'Live scores' } = Astro.props;
+const endpoint = eventId === 'all' ? '/api/live-scores/now' : `/api/live-scores/${eventId.toLowerCase()}`;
+// Instant updates (D-131): the PUBLIC Supabase URL and PUBLISHABLE key, only when features.liveRealtime is on.
+const rt = liveRealtimeInBuild() && env.supabaseUrl && env.supabasePublishableKey ? { url: env.supabaseUrl, key: env.supabasePublishableKey } : null;
 ---
-<section class="py-8" aria-labelledby="live-scores-title" data-live-scores data-endpoint={endpoint} hidden>
+<section class="py-8" aria-labelledby="live-scores-title" data-live-scores data-endpoint={endpoint} data-rt-url={rt?.url} data-rt-key={rt?.key} hidden>
   <div class="ps-container">
-    <h2 id="live-scores-title" class="text-h3">Live scores</h2>
+    <h2 id="live-scores-title" class="text-h3">{heading}</h2>
     <p class="mt-2 font-bold" aria-live="polite" data-live-summary></p>
     <p class="mt-1 text-small text-fg-muted" data-live-checked></p>
     <ul class="mt-4 grid gap-4 lg:grid-cols-2" data-live-list></ul>

@@ -63,21 +63,26 @@ function hasQuery(url: string): boolean {
   }
 }
 
-export function createLiveScoresHandler(deps: LiveScoresHandlerDeps): (request: Request, eventKey: string | undefined) => Promise<Response> {
+/** What an address names (D-131): an event (the event page), a court or a match (the OBS overlays), or every live match (/scores/). */
+export type LiveScope = 'event' | 'court' | 'match' | 'all';
+const SCOPE_COLUMN: Readonly<Record<Exclude<LiveScope, 'all'>, 'event_id' | 'court_id' | 'match_id'>> = { event: 'event_id', court: 'court_id', match: 'match_id' };
+
+export function createLiveScoresHandler(deps: LiveScoresHandlerDeps, scope: LiveScope = 'event'): (request: Request, eventKey: string | undefined) => Promise<Response> {
+  const column = scope === 'all' ? null : SCOPE_COLUMN[scope];
   return async (request, eventKey) => {
     const head = request.method === 'HEAD';
     if (request.method !== 'GET' && !head) return json({ live: false, error: 'method' }, 405, NO_STORE, false, { allow: 'GET, HEAD' });
     if (!deps.enabled) return json({ live: false } satisfies LiveScoresResponse, 200, LIVE_SCORES_CACHE_CONTROL, head);
-    if (!isUuid(eventKey) || hasQuery(request.url)) return json({ live: false, error: 'bad_request' }, 400, NO_STORE, head);
+    if ((column !== null && !isUuid(eventKey)) || hasQuery(request.url)) return json({ live: false, error: 'bad_request' }, 400, NO_STORE, head);
     if (deps.allow && !deps.allow(request)) return json({ live: false, error: 'rate_limited' }, 429, NO_STORE, head, { 'retry-after': '60' });
     const url = (deps.supabaseUrl ?? '').trim();
     const key = (deps.publishableKey ?? '').trim();
     if (url === '' || key === '' || !isAcceptableSupabaseUrl(url, deps.allowLocalUrl === true)) {
       return json({ live: false, error: 'unavailable' }, 503, NO_STORE, head);
     }
-    const id = eventKey.toLowerCase();
+    const id = (eventKey ?? 'all').toLowerCase();
     const query =
-      `select=${encodeURIComponent(LIVE_VIEW_COLUMNS.join(','))}&event_id=eq.${encodeURIComponent(id)}` +
+      `select=${encodeURIComponent(LIVE_VIEW_COLUMNS.join(','))}${column ? `&${column}=eq.${encodeURIComponent(id)}` : ''}` +
       `&order=match_number.asc,match_id.asc&limit=${LIVE_ROW_LIMIT}`;
     let rows: unknown;
     try {
@@ -93,12 +98,13 @@ export function createLiveScoresHandler(deps: LiveScoresHandlerDeps): (request: 
       return json({ live: false, error: 'unavailable' }, 503, NO_STORE, head);
     }
     if (!Array.isArray(rows)) return json({ live: false, error: 'unavailable' }, 503, NO_STORE, head);
-    const parsed = rows.map(parseLiveRow).filter((r): r is NonNullable<typeof r> => r !== null && r.event_id === id);
+    const parsed = rows.map(parseLiveRow).filter((r): r is NonNullable<typeof r> => r !== null && (column === null || r[column] === id));
     const matches = parsed.map(toLiveMatchJson);
     const now = deps.now();
     const body: LiveScoresResponse = {
       live: matches.some((m) => m.isLive),
-      eventId: id,
+      eventId: scope === 'event' ? id : (parsed[0]?.event_id ?? null),
+      ...(scope === 'event' ? {} : { scope, key: id }),
       windowSeconds: parsed[0]?.live_window_seconds ?? null,
       checkedAt: now.toISOString(),
       checkedAtText: formatTimeIst(now) ?? '',

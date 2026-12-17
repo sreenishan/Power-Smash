@@ -1,0 +1,24 @@
+---
+// /scores/ (D-131): every court with a match being scored right now, across all public tournaments. The cards come from the same live
+// region as an event page (LiveScoresRegion, endpoint /api/live-scores/now, Realtime topic live:all); names follow the competition
+// rule (Protected player). Built only while features.liveScores is on (liveScoresPagePaths); with JavaScript off it shows the note only.
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LiveScoresRegion from '../../components/competition/live/LiveScoresRegion.astro';
+import { liveScoresPagePaths } from '../../lib/live-scores/in-build';
+
+export const getStaticPaths = (() => liveScoresPagePaths()) satisfies GetStaticPaths;
+---
+<BaseLayout title="Live scores on court | Power Smash" description="Badminton matches being scored right now at tournaments covered by Power Smash, point by point.">
+  <section class="ps-surface-dark ps-hero" aria-labelledby="scores-title">
+    <div class="ps-container">
+      <h1 id="scores-title">Live scores</h1>
+      <span aria-hidden="true" class="ps-rule"></span>
+      <p class="mt-5 max-w-2xl text-lead text-fg-muted">
+        Matches being scored right now, court by court. When no match is being scored, this page is empty. A live score is not a result:
+        results count only once the organiser confirms them.
+      </p>
+    </div>
+  </section>
+  <LiveScoresRegion eventId="all" heading="On court now" />
+</BaseLayout>

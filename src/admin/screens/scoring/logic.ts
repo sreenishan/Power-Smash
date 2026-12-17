@@ -10,7 +10,7 @@ import type { LiveConsoleDto, LiveSnapshot, LiveTapDto, ScoreEventKind } from '.
 import type { StoreResult } from '../../../lib/admin/types';
 import type { Side } from '../../../lib/competition/types';
 import type { LiveState } from '../../../lib/competition/scoring';
-import { applyTap, cuesOf, stateFromSnapshot } from '../../../lib/live-scores/replay';
+import { applyTracked, cuesOf, trackedFromSnapshot, type Tracked } from '../../../lib/live-scores/replay';
 
 export interface PendingTap {
   key: string;
@@ -18,6 +18,9 @@ export interface PendingTap {
   side: Side | null;
   expectedSeq: number;
   tries: number;
+  /** A correction's current-game score (0026); absent for other taps. */
+  pointsA?: number;
+  pointsB?: number;
 }
 
 export interface ConsoleModel {
@@ -51,16 +54,21 @@ export function newModel(data: LiveConsoleDto, queue: PendingTap[] = []): Consol
   return { data, queue: run && first <= data.snapshot.lastSeq ? [...queue] : [], problem: null, needsReload: false };
 }
 
+/** The confirmed score plus every waiting tap, with what an undo would take back. Null when it cannot be rebuilt. */
+export function shownTracked(m: ConsoleModel): Tracked | null {
+  let t = trackedFromSnapshot(m.data.snapshot, m.data.ruleset);
+  if (!t) return null;
+  for (const p of m.queue) {
+    const r = applyTracked(t, p.kind, p.side, { pointsA: p.pointsA ?? null, pointsB: p.pointsB ?? null });
+    if (!r.ok) return null;
+    t = r.tracked;
+  }
+  return t;
+}
+
 /** The engine state the scorer sees: the confirmed score plus every waiting tap. Null when it cannot be rebuilt. */
 export function shownState(m: ConsoleModel): LiveState | null {
-  let s = stateFromSnapshot(m.data.snapshot, m.data.ruleset);
-  if (!s) return null;
-  for (const t of m.queue) {
-    const r = applyTap(s, t.kind, t.side);
-    if (!r.ok) return null;
-    s = r.state;
-  }
-  return s;
+  return shownTracked(m)?.state ?? null;
 }
 
 export function shownCues(m: ConsoleModel): string[] {
@@ -69,13 +77,15 @@ export function shownCues(m: ConsoleModel): string[] {
 }
 
 /** What the buttons may do now (the server checks again). */
-export function abilities(m: ConsoleModel): { point: boolean; undo: boolean; firstServer: boolean; start: boolean; pause: boolean; resume: boolean; end: boolean } {
-  const s = shownState(m);
+export function abilities(m: ConsoleModel): { point: boolean; undo: boolean; correct: boolean; firstServer: boolean; start: boolean; pause: boolean; resume: boolean; end: boolean } {
+  const t = shownTracked(m);
+  const s = t?.state ?? null;
   const status = m.data.status;
   const blocked = m.needsReload || s === null;
   return {
     point: !blocked && status === 'live' && !(s?.matchOver ?? true),
-    undo: !blocked && status === 'live' && (s?.rallies.length ?? 0) > 0,
+    undo: !blocked && status === 'live' && (t?.hist.length ?? 0) > 0,
+    correct: !blocked && (status === 'live' || status === 'paused') && !(s?.matchOver ?? true),
     firstServer: !blocked && (status === 'scheduled' || status === 'ready' || status === 'live') && (s?.rallies.length ?? 1) === 0,
     start: !m.needsReload && (status === 'scheduled' || status === 'ready'),
     pause: !m.needsReload && status === 'live' && m.queue.length === 0,
@@ -85,13 +95,20 @@ export function abilities(m: ConsoleModel): { point: boolean; undo: boolean; fir
 }
 
 /** Adds a tap (refused with a sentence when the engine refuses it on the shown score). */
-export function enqueue(m: ConsoleModel, kind: ScoreEventKind, side: Side | null, key: string): { ok: true; model: ConsoleModel } | { ok: false; reason: string } {
+export function enqueue(
+  m: ConsoleModel,
+  kind: ScoreEventKind,
+  side: Side | null,
+  key: string,
+  points?: { pointsA: number; pointsB: number },
+): { ok: true; model: ConsoleModel } | { ok: false; reason: string } {
   if (m.needsReload) return { ok: false, reason: STALE_TEXT };
-  const s = shownState(m);
-  if (!s) return { ok: false, reason: STALE_TEXT };
-  const r = applyTap(s, kind, side);
+  const t = shownTracked(m);
+  if (!t) return { ok: false, reason: STALE_TEXT };
+  if ((kind === 'correction') !== (points !== undefined)) return { ok: false, reason: 'A correction gives both scores.' };
+  const r = applyTracked(t, kind, side, points ?? {});
   if (!r.ok) return { ok: false, reason: r.reasons[0] ?? 'That tap is not possible now.' };
-  const tap: PendingTap = { key, kind, side, expectedSeq: m.data.snapshot.lastSeq + m.queue.length, tries: 0 };
+  const tap: PendingTap = { key, kind, side, expectedSeq: m.data.snapshot.lastSeq + m.queue.length, tries: 0, ...(points ?? {}) };
   return { ok: true, model: { ...m, queue: [...m.queue, tap], problem: null } };
 }
 
@@ -165,7 +182,7 @@ export function loadQueue(storage: StorageLike | null, matchId: string): Pending
     return raw
       .filter(
         (t): t is PendingTap =>
-          typeof t === 'object' && t !== null && typeof t.key === 'string' && KEY_RE.test(t.key) && ['rally', 'undo', 'first_server'].includes(t.kind) &&
+          typeof t === 'object' && t !== null && typeof t.key === 'string' && KEY_RE.test(t.key) && ['rally', 'undo', 'first_server', 'correction'].includes(t.kind) &&
           (t.side === null || t.side === 'A' || t.side === 'B') && Number.isInteger(t.expectedSeq) && t.expectedSeq >= 0 && Number.isInteger(t.tries),
       )
       .slice(0, 200);

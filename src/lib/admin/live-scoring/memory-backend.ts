@@ -75,6 +75,7 @@ export function createMemoryLiveScoringBackend(d: MemoryLiveDeps): LiveScoringBa
       matchNumber: m.matchNumber,
       groupLabel: m.groupLabel,
       courtLabel: comp().courts.find((c) => c.id === m.courtId)?.label ?? null,
+      courtId: m.courtId ?? null,
       scheduledAt: m.scheduledAt,
       status: m.status,
       revision: m.revision,
@@ -98,30 +99,41 @@ export function createMemoryLiveScoringBackend(d: MemoryLiveDeps): LiveScoringBa
   return {
     listScorableMatches: async () => comp().matches.map((m) => factsOf(m.id)).filter((f): f is LiveMatchFacts => f !== null),
     getMatchFacts: async (id) => factsOf(id),
-    listScoreEvents: async (id) => eventsOf(id).map((e) => ({ seq: e.seq, kind: e.kind, side: e.side, recordedAt: e.recordedAt })),
+    listScoreEvents: async (id) =>
+      eventsOf(id).map((e) => ({ seq: e.seq, kind: e.kind, side: e.side, recordedAt: e.recordedAt, pointsA: e.pointsA ?? null, pointsB: e.pointsB ?? null })),
     getSettings: async () => structuredClone(d.live().settings),
 
     score: async (actor, matchId, rec) => {
       ownerOnly(actor);
       if (!isIdempotencyKey(rec.key)) invalid('The tap key must be 8 to 80 letters, digits, - or _.');
-      if ((rec.kind === 'undo') !== (rec.side === null)) invalid('A rally and the first server name a side; an undo does not.');
+      if ((rec.kind === 'undo') !== (rec.side === null)) invalid('A rally, a correction and the first server name a side; an undo does not.');
+      const isCorrection = rec.kind === 'correction';
+      if (isCorrection !== (rec.pointsA !== undefined && rec.pointsB !== undefined)) invalid('Only a correction gives the two scores.');
+      if (isCorrection && ![rec.pointsA, rec.pointsB].every((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 30)) invalid('A correction needs both scores.');
+      const pointsA = isCorrection ? (rec.pointsA as number) : null;
+      const pointsB = isCorrection ? (rec.pointsB as number) : null;
       const m = match(matchId);
       const f = factsOf(matchId) as LiveMatchFacts;
       const same = d.live().events.find((x) => x.matchId === matchId && x.key === rec.key);
       if (same) {
-        if (same.kind !== rec.kind || same.side !== rec.side) invalid('This tap key was already used for a different tap.');
+        if (same.kind !== rec.kind || same.side !== rec.side || (same.pointsA ?? null) !== pointsA || (same.pointsB ?? null) !== pointsB) invalid('This tap key was already used for a different tap.');
         return { matchId, duplicate: true, seq: same.seq, status: m.status, revision: m.revision, state: replay(f).snapshot } satisfies ScoreRpcResult;
       }
       if (m.confirmed) invalid('The result is confirmed; the score cannot change.');
       const last = eventsOf(matchId).at(-1)?.seq ?? 0;
       if (rec.expectedSeq !== last) throw new LiveScoringError('STALE', 'The score was changed on another device; reload it before scoring.');
-      if (rec.kind !== 'first_server' && m.status !== 'live') invalid(m.status === 'paused' ? 'The match is paused; resume it first.' : 'Start the match before scoring.');
+      if ((rec.kind === 'rally' || rec.kind === 'undo') && m.status !== 'live') invalid(m.status === 'paused' ? 'The match is paused; resume it first.' : 'Start the match before scoring.');
+      if (isCorrection && m.status !== 'live' && m.status !== 'paused') invalid('Start the match before correcting the score.');
       if (rec.kind === 'first_server' && !['scheduled', 'ready', 'live'].includes(m.status)) invalid('The first server is chosen before or at the start of the match.');
       const before = replay(f).snapshot;
       if (rec.kind === 'rally' && before.matchOver) invalid('The match is over; end it to record the result.');
-      if (rec.kind === 'undo' && before.rallies === 0) invalid('Nothing to undo; no points have been recorded.');
+      if (rec.kind === 'undo' && (before.entries ?? before.rallies) === 0) invalid('Nothing to undo; no points have been recorded.');
       if (rec.kind === 'first_server' && before.rallies > 0) invalid('The first server is chosen before the first rally.');
-      d.live().events.push({ matchId, seq: last + 1, kind: rec.kind, side: rec.side, key: rec.key, recordedBy: actor.userId, recordedAt: d.now().toISOString() });
+      const ev: MemoryScoreEvent = { matchId, seq: last + 1, kind: rec.kind, side: rec.side, key: rec.key, recordedBy: actor.userId, recordedAt: d.now().toISOString(), pointsA, pointsB };
+      // the rules refuse a bad correction on replay (the same as the RPC: nothing is stored)
+      const check = replayScoreEvents([...eventsOf(matchId), ev], f.ruleset);
+      if (!check.ok) invalid(check.reasons[0] ?? 'That correction is not possible.');
+      d.live().events.push(ev);
       if (rec.kind !== 'rally') d.audit(actor, `live_${rec.kind}`, 'competition_matches', matchId, null);
       return { matchId, duplicate: false, seq: last + 1, status: m.status, revision: m.revision, state: replay(f).snapshot };
     },

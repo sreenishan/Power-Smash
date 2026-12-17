@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LiveEndStatus, LiveScoringAdminStore, LiveScoringSettings } from '../../../lib/admin/live-scoring/types';
 import { newTapKey, LIVE_WINDOW_SECONDS_MAX, LIVE_WINDOW_SECONDS_MIN } from '../../../lib/live-scores/rules';
+import { overlayUrl } from '../../../lib/live-scores/in-build';
 import type { Side } from '../../../lib/competition/types';
 import { Badge, Button, Confirm, Empty, Field, LoadState, cardCls, inputCls, useAdmin, useAsync } from '../../ui';
 import { ErrorText, H2, Note } from '../competition/shared';
@@ -14,6 +15,7 @@ import {
   abilities,
   answer,
   enqueue,
+  shownTracked,
   loadQueue,
   newModel,
   retryDelayMs,
@@ -194,7 +196,11 @@ export function ScoringConsole({ store, matchId, onBack, storage = null }: { sto
     const head = model.queue[0]!;
     const run = async () => {
       setSending(true);
-      const r = await store.liveScoringScore(actor, { matchId, kind: head.kind, side: head.side, key: head.key, expectedSeq: head.expectedSeq });
+      const base = { matchId, kind: head.kind, side: head.side, key: head.key, expectedSeq: head.expectedSeq };
+      const r = await store.liveScoringScore(
+        actor,
+        head.kind === 'correction' && head.pointsA !== undefined && head.pointsB !== undefined ? { ...base, pointsA: head.pointsA, pointsB: head.pointsB } : base,
+      );
       setSending(false);
       setModel((m) => (m && m.queue[0]?.key === head.key ? answer(m, r) : m));
     };
@@ -244,10 +250,13 @@ export function ConsoleBody({
   const [endChoice, setEndChoice] = useState<{ status: LiveEndStatus; side: Side | null }>({ status: 'completed', side: null });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [fix, setFix] = useState<{ a: string; b: string; server: Side } | null>(null);
   const d = model.data;
   const can = abilities(model);
+  const tracked = shownTracked(model);
   const state = shownState(model);
   const cues = shownCues(model);
+  const lastIsCorrection = tracked?.hist.at(-1)?.kind === 'c';
   const tap = (kind: 'rally' | 'undo' | 'first_server', side: Side | null) => {
     const r = enqueue(model, kind, side, newTapKey());
     if (!r.ok) {
@@ -277,6 +286,28 @@ export function ConsoleBody({
     setModel(newModel(r.data, model.queue));
     if (action === 'end') notify('The result is saved. Confirm it on the Results screen to put it on the website.');
     bump();
+  };
+  const openFix = () => {
+    const cur = state?.current ?? { a: 0, b: 0 };
+    setFix({ a: String(cur.a), b: String(cur.b), server: state?.server ?? 'A' });
+    setProblem(null);
+  };
+  const saveFix = () => {
+    if (!fix) return;
+    const a = Number(fix.a);
+    const b = Number(fix.b);
+    if (!/^\d{1,2}$/.test(fix.a) || !/^\d{1,2}$/.test(fix.b)) {
+      setProblem('Type both scores as numbers from 0 to 30.');
+      return;
+    }
+    const r = enqueue(model, 'correction', fix.server, newTapKey(), { pointsA: a, pointsB: b });
+    if (!r.ok) {
+      setProblem(r.reason);
+      return;
+    }
+    setProblem(null);
+    setFix(null);
+    setModel(r.model);
   };
   const points = state && !state.matchOver ? state.current : null;
   const name = (s: Side) => d.sides[s];
@@ -358,9 +389,51 @@ export function ConsoleBody({
           </Button>
         ))}
       </div>
-      <Button disabled={!can.undo} onClick={() => tap('undo', null)} className="min-h-[3.5rem]">
-        Undo the last point
-      </Button>
+      <div className="grid grid-cols-2 gap-3">
+        <Button disabled={!can.undo} onClick={() => tap('undo', null)} className="min-h-[3.5rem]">
+          {lastIsCorrection ? 'Undo the correction' : 'Undo the last point'}
+        </Button>
+        <Button disabled={!can.correct} onClick={openFix} className="min-h-[3.5rem]">
+          Correct the score
+        </Button>
+      </div>
+      {fix && (
+        <fieldset className={`${cardCls} flex flex-col gap-3`}>
+          <legend className="text-small font-semibold text-heading">Correct this game's score (game {state?.gameNumber ?? 1})</legend>
+          <p className="text-small text-fg-muted">Finished games stay as they are. To end a game, set the score before the last point, then tap the point.</p>
+          <div className="grid grid-cols-2 gap-3">
+            {(['A', 'B'] as const).map((sd) => (
+              <Field key={sd} label={name(sd)} htmlFor={`ps-fix-${sd}`}>
+                <input
+                  id={`ps-fix-${sd}`}
+                  className={inputCls}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={2}
+                  value={sd === 'A' ? fix.a : fix.b}
+                  onChange={(e) => setFix({ ...fix, [sd === 'A' ? 'a' : 'b']: e.target.value.replace(/\D/g, '') })}
+                />
+              </Field>
+            ))}
+          </div>
+          <p className="text-small font-semibold text-heading">Who is serving now?</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(['A', 'B'] as const).map((sd) => (
+              <Button key={sd} variant={fix.server === sd ? 'primary' : 'quiet'} onClick={() => setFix({ ...fix, server: sd })}>
+                {fix.server === sd ? `✓ ${name(sd)} serving` : `${name(sd)} serving`}
+              </Button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={saveFix}>
+              Save the correction
+            </Button>
+            <Button onClick={() => setFix(null)}>Cancel</Button>
+          </div>
+        </fieldset>
+      )}
+
+      <OverlayLinks matchId={d.matchId} courtId={d.courtId} courtLabel={d.courtLabel} />
 
       <div className="flex flex-wrap gap-2">
         {can.start && (
@@ -421,5 +494,45 @@ export function ConsoleBody({
       )}
       <p className="text-small text-fg-muted">A walkover (a side did not play) is recorded on the Results screen, not here.</p>
     </div>
+  );
+}
+
+/**
+ * The OBS overlay addresses for this match and its court (D-131), to paste into an OBS "Browser Source" (1920 x 1080). The court link
+ * follows whichever match is live on that court, so it can stay in OBS for the whole day.
+ */
+function OverlayLinks({ matchId, courtId, courtLabel }: { matchId: string; courtId: string | null; courtLabel: string | null }) {
+  const { notify } = useAdmin();
+  const origin = typeof window === 'undefined' ? 'https://powersmash.in' : window.location.origin;
+  const links: { label: string; url: string }[] = [
+    ...(courtId ? [{ label: `${courtLabel ?? 'This court'} (follows the live match on the court)`, url: overlayUrl(origin, 'court', courtId) }] : []),
+    { label: 'This match only', url: overlayUrl(origin, 'match', matchId) },
+  ];
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      notify('Overlay link copied. In OBS: Sources, +, Browser, paste it as the URL, width 1920, height 1080.');
+    } catch {
+      notify('Copy did not work here: press and hold the link to copy it.');
+    }
+  };
+  return (
+    <details className={cardCls}>
+      <summary className="cursor-pointer text-small font-semibold text-heading">Scoreboard overlay for OBS</summary>
+      <p className="mt-2 text-small text-fg-muted">
+        A transparent scoreboard for your live stream. Add &quot;&amp;pos=br&quot; to move it to the bottom right, or &quot;&amp;scale=1.5&quot; to make it bigger.
+      </p>
+      <ul className="mt-2 flex flex-col gap-2">
+        {links.map((l) => (
+          <li key={l.url} className="flex flex-col gap-1">
+            <span className="text-small">{l.label}</span>
+            <code className="break-all text-small">{l.url}</code>
+            <Button small onClick={() => void copy(l.url)} className="self-start">
+              Copy link
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

@@ -5,13 +5,15 @@ import { describe, expect, it } from 'vitest';
 import { LIVE_VIEW_COLUMNS, liveStatusText, parseLiveRow, toLiveMatchJson, type LiveViewRow } from '../../src/lib/live-scores/public';
 import { liveRow } from './fixtures';
 
+// the view as it stands: 0021 created it, 0027 replaced it with tournament_id and court_id appended
 const sql = readFileSync('supabase/migrations/0021_live_scores.sql', 'utf8');
+const sql27 = readFileSync('supabase/migrations/0027_live_realtime.sql', 'utf8');
 const checks = readFileSync('supabase/checks/0021_assertions.sql', 'utf8');
 
 describe('the view columns', () => {
   it('LIVE_VIEW_COLUMNS is the SQL view column list, in order, and the check file pins the same list', () => {
-    const body = sql.slice(sql.indexOf('create view api.public_competition_live'), sql.indexOf('from public.competition_matches m\njoin app.competition_public_match_ids'));
-    const cols = [...body.matchAll(/(?:\bas ([a-z0-9_]+),?\s*$)|(?:^\s+(?:[a-z]+\.)?([a-z0-9_]+),?\s*$)/gm)].map((m) => m[1] ?? m[2]).filter((c) => c !== 'select');
+    const body = sql27.slice(sql27.indexOf('create or replace view api.public_competition_live'), sql27.indexOf('from public.competition_matches m\njoin app.competition_public_match_ids'));
+    const cols = [...body.matchAll(/(?:\bas ([a-z0-9_]+),?\s*$)|(?:^\s+(?:[a-z]+\.)?([a-z0-9_]+),?\s*$)/gm)].map((m) => m[1] ?? m[2]).filter((c) => c !== 'select' && c !== 'true');
     expect(cols).toEqual([...LIVE_VIEW_COLUMNS]);
     expect(checks).toContain(JSON.stringify([...LIVE_VIEW_COLUMNS]).replace(/","/g, '", "'));
   });
@@ -21,6 +23,8 @@ describe('the view columns', () => {
     expect(sql).toContain('coalesce(fa.is_protected, true) as side_a_protected');
     // the RPCs read a whole row into a %rowtype variable (house style); the VIEW never selects *
     expect(sql.slice(sql.indexOf('create view api.public_competition_live'))).not.toMatch(/select \*/i);
+    expect(sql27).toContain('left join app.competition_entry_faces fa on fa.entry_id = m.side_a_entry');
+    expect(sql27).toContain('coalesce(fb.is_protected, true) as side_b_protected');
   });
 });
 

@@ -20,7 +20,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const PG_BIN = join(ROOT, 'tools', 'pg', 'pgsql', 'bin');
+// PS_PG_BIN may point at another PostgreSQL 17 bin folder (for example an installed one); the cluster stays under tools/pg.
+export const PG_BIN = process.env.PS_PG_BIN || join(ROOT, 'tools', 'pg', 'pgsql', 'bin');
 export const PG_DATA = join(ROOT, 'tools', 'pgdata');
 export const PG_PORT = 54329;
 export const PG_HOST = '127.0.0.1';

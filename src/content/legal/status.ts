@@ -64,6 +64,11 @@ export interface LegalFeatures {
   readonly registrations: boolean;
   /** Platform wave 5 (D-113). Near-live scores on event pages, refreshed about every minute while a match is scored. Needs LIVE_SCORES_ENABLED too. */
   readonly liveScores: boolean;
+  /**
+   * Live scoring system (D-131). Instant score updates: the live pages and the OBS overlay open a Realtime connection to Supabase (the
+   * visitor's browser connects to Supabase directly, which the privacy text must say). Needs liveScores on; off = refresh about every minute.
+   */
+  readonly liveRealtime: boolean;
   /** Platform wave 5 (D-112). The /international/ page in the release build: international events listed with ONE link to the official page. */
   readonly internationalLinks: boolean;
   /** Platform wave 5 (D-114). The email updates sign-up (double opt-in, one-click unsubscribe) and announcement emails. Needs NOTIFY_SUBSCRIBE_ENABLED too. */
@@ -120,6 +125,7 @@ export const features: LegalFeatures = {
   organizerAccounts: false,
   registrations: false,
   liveScores: false,
+  liveRealtime: false,
   internationalLinks: false,
   emailNotifications: false,
   siteNotices: false,
@@ -151,6 +157,7 @@ export const FEATURE_INFO: Record<FeatureName, { readonly arrives: string; reado
   organizerAccounts: { arrives: 'platform wave 4 (owner + lawyer)', unlocks: 'organizer and scorer accounts by invitation: their email and name held by Supabase Auth, results entered by invited organizers and scorers' },
   registrations: { arrives: 'platform wave 5 (owner + lawyer)', unlocks: 'registration pages on the website (/register/<tournament>/<event>/): players register for an open adult event, with the owner\'s fee and payment texts; payment is made outside the website and checked by hand by the owner; junior events never take registrations' },
   liveScores: { arrives: 'platform wave 5 (owner + lawyer)', unlocks: 'near-live scores on event pages (refreshed about every minute while a match is scored), "Live" only while points are arriving; names follow the competition rule (Protected player)' },
+  liveRealtime: { arrives: 'live scoring system (owner + lawyer)', unlocks: 'instant score updates on the live pages and the OBS overlay: the visitor\'s browser connects to Supabase Realtime (Supabase sees the visitor\'s IP address, as for any website request); without it scores refresh about every minute' },
   internationalLinks: { arrives: 'platform wave 5 (owner + lawyer)', unlocks: 'the /international/ page in the release build: owner-listed international events (name, level, dates, place) with one link to the official site; nothing copied from those sites' },
   emailNotifications: { arrives: 'platform wave 5 (owner + lawyer, after the sending domain, OT-40)', unlocks: 'the email updates sign-up with double opt-in (email address only, 18 or older, a confirmation link, one-click unsubscribe in every email) and announcement emails from the admin' },
   siteNotices: { arrives: 'platform wave 5 (owner)', unlocks: 'short notices from the owner in a banner on the website pages, and the WhatsApp Channel button in the "Stay updated" block' },

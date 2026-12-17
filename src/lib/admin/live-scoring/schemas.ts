@@ -16,9 +16,15 @@ export const liveScoreSchema = z
     side: side.nullable(),
     key: z.string().regex(IDEMPOTENCY_KEY_RE),
     expectedSeq: z.number().int().min(0).max(MAX_SEQ),
+    pointsA: z.number().int().min(0).max(30).optional(),
+    pointsB: z.number().int().min(0).max(30).optional(),
   })
   .strict()
-  .refine((v) => (v.kind === 'undo') === (v.side === null), { message: 'A rally and the first server name a side; an undo does not.', path: ['side'] });
+  .refine((v) => (v.kind === 'undo') === (v.side === null), { message: 'A rally, a correction and the first server name a side; an undo does not.', path: ['side'] })
+  .refine((v) => (v.kind === 'correction') === (v.pointsA !== undefined && v.pointsB !== undefined) && (v.pointsA === undefined) === (v.pointsB === undefined), {
+    message: 'A correction gives both scores; other taps give none.',
+    path: ['pointsA'],
+  });
 export const liveStatusSchema = z
   .object({
     matchId: uuid,

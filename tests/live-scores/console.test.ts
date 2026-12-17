@@ -49,6 +49,7 @@ function dto(over: Partial<LiveConsoleDto> = {}): LiveConsoleDto {
     tournamentName: 'Demo Open Cup',
     label: 'MS Final match 1',
     courtLabel: 'Court 1',
+    courtId: null,
     status: 'live',
     revision: 2,
     ruleset: { ...DEFAULT_RULESET },

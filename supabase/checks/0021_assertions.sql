@@ -93,7 +93,8 @@ begin
     raise exception 'ASSERT FAIL: api.public_competition_live is missing or not a security_barrier view';
   end if;
   if (select jsonb_agg(column_name::text order by ordinal_position) from information_schema.columns where table_schema = 'api' and table_name = 'public_competition_live')
-     is distinct from '["match_id", "event_id", "category", "age_group", "is_junior", "round_code", "match_number", "group_label", "court_label", "status", "is_live", "live_window_seconds", "game_number", "points_a", "points_b", "games_a", "games_b", "finished_games", "server_side", "last_update", "side_a_player1_name", "side_a_player2_name", "side_a_protected", "side_b_player1_name", "side_b_player2_name", "side_b_protected"]'::jsonb then
+     is distinct from '["match_id", "event_id", "category", "age_group", "is_junior", "round_code", "match_number", "group_label", "court_label", "status", "is_live", "live_window_seconds", "game_number", "points_a", "points_b", "games_a", "games_b", "finished_games", "server_side", "last_update", "side_a_player1_name", "side_a_player2_name", "side_a_protected", "side_b_player1_name", "side_b_player2_name", "side_b_protected", "tournament_id", "court_id"]'::jsonb then
+    -- 0027 appended tournament_id and court_id (the checks run after every migration)
     raise exception 'ASSERT FAIL: api.public_competition_live does not have the declared columns (mirror LIVE_VIEW_COLUMNS in src/lib/live-scores/public.ts)';
   end if;
   foreach c in array array['anon', 'authenticated'] loop
@@ -117,9 +118,9 @@ begin
     raise exception 'ASSERT FAIL: api.public_competition_live does not name players through app.competition_entry_faces';
   end if;
 
-  -- the pure replay agrees with the engine on an empty log
+  -- the pure replay agrees with the engine on an empty log (0026 added entries, entryKinds and correctionBefore)
   if app.competition_live_replay('00000000-0000-4000-8000-000000000000', app.competition_default_ruleset())
-     is distinct from '{"lastSeq": 0, "firstServer": null, "rallySides": "", "rallies": 0, "gameNumber": 1, "pointsA": 0, "pointsB": 0, "gamesA": 0, "gamesB": 0, "games": [], "server": null, "matchOver": false, "winnerSide": null, "lastPointAt": null}'::jsonb then
+     is distinct from '{"lastSeq": 0, "firstServer": null, "rallySides": "", "rallies": 0, "gameNumber": 1, "pointsA": 0, "pointsB": 0, "gamesA": 0, "gamesB": 0, "games": [], "server": null, "matchOver": false, "winnerSide": null, "lastPointAt": null, "entries": 0, "entryKinds": "", "correctionBefore": null}'::jsonb then
     raise exception 'ASSERT FAIL: the replay of an empty log is not 0-0 in game 1';
   end if;
 end

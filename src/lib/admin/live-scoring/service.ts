@@ -13,6 +13,7 @@ import {
   type LiveScoringAdminStore,
   type LiveScoringBackend,
   type LiveSidePlayer,
+  type ScoreRecord,
 } from './types';
 
 const PASS_THROUGH: readonly AdminErrorCode[] = ['INVALID', 'NOT_FOUND', 'STALE', 'FORBIDDEN', 'BACKEND_ERROR'];
@@ -63,6 +64,7 @@ function consoleOf(f: LiveMatchFacts, snapshot: LiveSnapshot, actor: Actor | nul
     tournamentName: f.tournamentName,
     label: labelOf(f),
     courtLabel: f.courtLabel,
+    courtId: f.courtId,
     status: f.status,
     revision: f.revision,
     ruleset: f.ruleset,
@@ -118,6 +120,7 @@ export function createLiveScoringService(backend: LiveScoringBackend): LiveScori
             sideB: sideLabel(f.sideB, f.junior, actor),
             status: f.status,
             courtLabel: f.courtLabel,
+            courtId: f.courtId,
             scheduledAt: f.scheduledAt,
           })),
         );
@@ -130,7 +133,11 @@ export function createLiveScoringService(backend: LiveScoringBackend): LiveScori
     liveScoringScore: (actor, input) =>
       guard(async () => {
         const f = await facts(input.matchId);
-        const r = await backend.score(actor, input.matchId, { kind: input.kind, side: input.side, key: input.key, expectedSeq: input.expectedSeq });
+        const record: ScoreRecord =
+          input.kind === 'correction' && input.pointsA !== undefined && input.pointsB !== undefined
+            ? { kind: input.kind, side: input.side, key: input.key, expectedSeq: input.expectedSeq, pointsA: input.pointsA, pointsB: input.pointsB }
+            : { kind: input.kind, side: input.side, key: input.key, expectedSeq: input.expectedSeq };
+        const r = await backend.score(actor, input.matchId, record);
         if (!snapshotAgrees(r.state, f.ruleset)) return failResult('BACKEND_ERROR', { form: SCORE_MISMATCH });
         return okResult({ duplicate: r.duplicate, seq: r.seq, status: r.status, revision: r.revision, snapshot: r.state });
       }),

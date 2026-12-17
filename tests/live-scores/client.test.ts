@@ -229,7 +229,8 @@ describe('polling', () => {
 });
 
 describe('size and safety of the shipped script', () => {
-  it('bundles to well under 4 KB gzip (the page budget is 81,920 bytes)', async () => {
+  // 8 KB since D-131: the Realtime listener and the shared row checks (parseLiveRow, publicSide) came along; still ~10% of the budget
+  it('bundles to well under 8 KB gzip (the page budget is 81,920 bytes)', async () => {
     const out = await build({
       stdin: { contents: "import { startLiveScores } from './client'; startLiveScores();", resolveDir: 'src/components/competition/live', loader: 'ts' },
       bundle: true,
@@ -240,12 +241,24 @@ describe('size and safety of the shipped script', () => {
       logLevel: 'silent',
     });
     const bytes = gzipSync(out.outputFiles[0]!.contents).length;
-    expect(bytes).toBeLessThan(4096);
+    expect(bytes).toBeLessThan(8192);
   });
   it('writes text only and calls nothing but its own endpoint', () => {
     const src = readFileSync('src/components/competition/live/client.ts', 'utf8');
     expect(src).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-    expect(src).toContain("/^\\/api\\/live-scores\\/[0-9a-f-]{36}$/i");
+    expect(src).toContain("/^\\/api\\/live-scores\\/(?:[0-9a-f-]{36}|now)$/i");
     expect(src).toContain("credentials: 'omit'");
+  });
+
+  it('the overlay and the Realtime listener write text only, send nothing but joins and heartbeats, and never hold a secret', () => {
+    for (const f of ['src/components/competition/live/overlay.ts', 'src/lib/live-scores/realtime.ts']) {
+      const src = readFileSync(f, 'utf8');
+      expect(src, f).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
+      expect(src, f).not.toMatch(/secret|service_role|SUPABASE_SECRET/i);
+    }
+    const rt = readFileSync('src/lib/live-scores/realtime.ts', 'utf8');
+    const events = [...rt.matchAll(/send\([^,]+, '([a-z_]+)'/g)].map((m) => m[1]);
+    expect(new Set(events)).toEqual(new Set(['heartbeat', 'phx_join']));
+    expect(readFileSync('src/components/competition/live/overlay.ts', 'utf8')).toContain("credentials: 'omit'");
   });
 });

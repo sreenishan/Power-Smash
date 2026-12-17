@@ -29,6 +29,8 @@ export function liveRow(over: Partial<Record<keyof LiveViewRow, unknown>> = {}):
     side_b_player1_name: 'Demo Bala',
     side_b_player2_name: null,
     side_b_protected: false,
+    tournament_id: '0c000000-0000-4000-8000-0000000000a1',
+    court_id: '0c000000-0000-4000-8000-0000000000c1',
     ...over,
   };
 }

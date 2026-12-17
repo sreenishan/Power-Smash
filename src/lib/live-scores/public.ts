@@ -16,7 +16,7 @@ export const LIVE_VIEW_COLUMNS = [
   'match_id', 'event_id', 'category', 'age_group', 'is_junior', 'round_code', 'match_number', 'group_label', 'court_label', 'status',
   'is_live', 'live_window_seconds', 'game_number', 'points_a', 'points_b', 'games_a', 'games_b', 'finished_games', 'server_side',
   'last_update', 'side_a_player1_name', 'side_a_player2_name', 'side_a_protected', 'side_b_player1_name', 'side_b_player2_name',
-  'side_b_protected',
+  'side_b_protected', 'tournament_id', 'court_id',
 ] as const;
 
 export interface LiveViewRow {
@@ -46,11 +46,16 @@ export interface LiveViewRow {
   side_b_player1_name: string | null;
   side_b_player2_name: string | null;
   side_b_protected: boolean;
+  /** 0027: for the court overlay and the per-court endpoint. */
+  tournament_id: string;
+  court_id: string | null;
 }
 
 /** One match in the endpoint's answer. Every text is ready to show (the page script only sets textContent). */
 export interface LiveMatchJson {
   id: string;
+  /** The court (0027), for the court overlay; null when the match has none. */
+  courtId: string | null;
   /** "Final · Court 2", "Group A · Court to be confirmed". */
   label: string;
   status: 'live' | 'paused';
@@ -74,7 +79,18 @@ export interface LiveMatchJson {
 /** The answer. Switched off: exactly {live: false}. */
 export type LiveScoresResponse =
   | { live: false }
-  | { live: boolean; eventId: string; windowSeconds: number | null; checkedAt: string; checkedAtText: string; matches: LiveMatchJson[] };
+  | {
+      live: boolean;
+      /** The event asked for; for a court or match address, the event of the first match (null when none is live). */
+      eventId: string | null;
+      /** Only for a court or match address (D-131). */
+      scope?: 'court' | 'match' | 'all';
+      key?: string;
+      windowSeconds: number | null;
+      checkedAt: string;
+      checkedAtText: string;
+      matches: LiveMatchJson[];
+    };
 
 const ROUNDS = new Set(['F', 'SF', 'QF', 'R16', 'R32', 'R64', 'R128', '3P', 'group', 'league']);
 const ZONED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$/;
@@ -100,6 +116,7 @@ export function parseLiveRow(raw: unknown): LiveViewRow | null {
   if (!(r.last_update === null || (typeof r.last_update === 'string' && ZONED.test(r.last_update) && !Number.isNaN(Date.parse(r.last_update))))) return null;
   for (const k of ['side_a_player1_name', 'side_a_player2_name', 'side_b_player1_name', 'side_b_player2_name'] as const) if (!textOrNull(r[k])) return null;
   if (!bool(r.side_a_protected) || !bool(r.side_b_protected)) return null;
+  if (!isUuid(r.tournament_id) || !(r.court_id === null || isUuid(r.court_id))) return null;
   return {
     match_id: r.match_id,
     event_id: r.event_id,
@@ -127,6 +144,8 @@ export function parseLiveRow(raw: unknown): LiveViewRow | null {
     side_b_player1_name: r.side_b_player1_name as string | null,
     side_b_player2_name: r.side_b_player2_name as string | null,
     side_b_protected: r.side_b_protected,
+    tournament_id: r.tournament_id,
+    court_id: r.court_id as string | null,
   };
 }
 
@@ -148,6 +167,7 @@ export function toLiveMatchJson(row: LiveViewRow): LiveMatchJson {
   const isLive = row.status === 'live' && row.is_live;
   return {
     id: row.match_id,
+    courtId: row.court_id,
     label: [round, courtText(row.court_label)].filter(Boolean).join(' · '),
     status: row.status,
     isLive,

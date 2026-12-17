@@ -31,7 +31,7 @@ export type DrawStatus = (typeof DRAW_STATUSES)[number];
 export const RESULT_SOURCES = ['admin', 'scorer', 'import'] as const;
 export type ResultSource = (typeof RESULT_SOURCES)[number];
 
-export const SCORE_EVENT_KINDS = ['first_server', 'rally', 'undo'] as const;
+export const SCORE_EVENT_KINDS = ['first_server', 'rally', 'undo', 'correction'] as const;
 export type ScoreEventKind = (typeof SCORE_EVENT_KINDS)[number];
 
 /** Inert until competition_settings.organizer_roles_enabled (off). profiles.role stays owner | editor. */

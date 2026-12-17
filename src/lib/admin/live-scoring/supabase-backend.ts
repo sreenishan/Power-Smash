@@ -6,7 +6,7 @@ import type { AgeStatus } from '../../archive/types';
 import type { Ruleset } from '../../competition/scoring';
 import type { MatchStatus, RoundCode, Side } from '../../competition/types';
 import type { LiveSnapshot } from '../../live-scores/replay';
-import { LiveScoringError, type LiveMatchFacts, type LiveScoringBackend, type LiveScoringSettings, type ScoreRpcResult, type StatusRpcResult } from './types';
+import { LiveScoringError, type LiveMatchFacts, type LiveScoringBackend, type LiveScoringSettings, type ScoreEventKind, type ScoreRpcResult, type StatusRpcResult } from './types';
 
 export interface SupabaseLiveScoringDeps {
   select: <T>(table: string, query: string) => Promise<T[]>;
@@ -24,7 +24,7 @@ export const LIVE_SCORING_COLUMNS = {
   courts: 'id,label',
   event_entries: 'id,player1_id,player2_id,status',
   players: 'id,display_name,age_status',
-  match_score_events: 'seq,kind,side,recorded_at',
+  match_score_events: 'seq,kind,side,recorded_at,points_a,points_b',
   competition_settings: 'live_scores_public,live_window_seconds',
 } as const;
 
@@ -56,7 +56,13 @@ export function parseSnapshot(raw: unknown): LiveSnapshot {
   if (!Array.isArray(s.games) || !s.games.every((g) => isInt((g as { a?: unknown })?.a, 0, 30) && isInt((g as { b?: unknown })?.b, 0, 30))) throw bad();
   if (!isSide(s.server) || typeof s.matchOver !== 'boolean' || !isSide(s.winnerSide)) throw bad();
   if (!(s.lastPointAt === null || (typeof s.lastPointAt === 'string' && !Number.isNaN(Date.parse(s.lastPointAt))))) throw bad();
+  // 0026: what an undo takes back (absent from a pre-0026 answer)
+  const hasEntries = s.entries !== undefined;
+  if (hasEntries && (!isInt(s.entries, 0, 1_000_000) || typeof s.entryKinds !== 'string' || !/^[rc]*$/.test(s.entryKinds) || s.entryKinds.length !== s.entries)) throw bad();
+  if (hasEntries && !(s.correctionBefore === null || (typeof s.correctionBefore === 'string' && /^[AB]*$/.test(s.correctionBefore)))) throw bad();
+  const extra = hasEntries ? { entries: s.entries as number, entryKinds: s.entryKinds as string, correctionBefore: s.correctionBefore as string | null } : {};
   return {
+    ...extra,
     lastSeq: s.lastSeq,
     firstServer: s.firstServer,
     rallySides: s.rallySides,
@@ -132,6 +138,7 @@ export function createSupabaseLiveScoringBackend(deps: SupabaseLiveScoringDeps):
         matchNumber: m.match_number,
         groupLabel: m.group_label,
         courtLabel: courts.find((c) => c.id === m.court_id)?.label ?? null,
+        courtId: m.court_id ?? null,
         scheduledAt: m.scheduled_at,
         status: m.status,
         revision: m.revision,
@@ -158,10 +165,10 @@ export function createSupabaseLiveScoringBackend(deps: SupabaseLiveScoringDeps):
       return (await factsFor(rows))[0] ?? null;
     },
     listScoreEvents: async (matchId) =>
-      (await all<{ seq: number; kind: 'first_server' | 'rally' | 'undo'; side: Side | null; recorded_at: string }>(
+      (await all<{ seq: number; kind: ScoreEventKind; side: Side | null; recorded_at: string; points_a: number | null; points_b: number | null }>(
         'match_score_events',
         `select=${LIVE_SCORING_COLUMNS.match_score_events}&match_id=eq.${enc(matchId)}&order=seq.asc`,
-      )).map((e) => ({ seq: e.seq, kind: e.kind, side: e.side, recordedAt: e.recorded_at })),
+      )).map((e) => ({ seq: e.seq, kind: e.kind, side: e.side, recordedAt: e.recorded_at, pointsA: e.points_a, pointsB: e.points_b })),
     getSettings: async () => {
       const [r] = await select<{ live_scores_public: boolean; live_window_seconds: number }>('competition_settings', `select=${LIVE_SCORING_COLUMNS.competition_settings}&id=eq.1&limit=1`);
       // an unreadable row is read the safe way: off

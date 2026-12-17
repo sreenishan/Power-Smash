@@ -34,6 +34,8 @@ export interface LiveMatchFacts {
   matchNumber: number;
   groupLabel: string | null;
   courtLabel: string | null;
+  /** The court id (D-131: the OBS overlay link for the court); null when the match has no court. */
+  courtId: string | null;
   scheduledAt: string | null;
   status: MatchStatus;
   revision: number;
@@ -60,6 +62,9 @@ export interface ScoreRecord {
   side: Side | null;
   key: string;
   expectedSeq: number;
+  /** A correction's current-game score (0026); absent for every other kind (the RPC refuses unknown fields). */
+  pointsA?: number;
+  pointsB?: number;
 }
 export interface StatusRecord {
   action: LiveAction;
@@ -109,6 +114,8 @@ export interface LiveMatchSummaryDto {
   sideB: string;
   status: MatchStatus;
   courtLabel: string | null;
+  /** The court id (D-131: the OBS overlay link for the court); null when the match has no court. */
+  courtId: string | null;
   scheduledAt: string | null;
 }
 
@@ -117,6 +124,8 @@ export interface LiveConsoleDto {
   tournamentName: string;
   label: string;
   courtLabel: string | null;
+  /** The court id (D-131: the OBS overlay link for the court). */
+  courtId: string | null;
   status: MatchStatus;
   revision: number;
   ruleset: Ruleset;

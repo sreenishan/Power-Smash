@@ -28,6 +28,7 @@ const PROBES: Record<FeatureName, RegExp[]> = {
   organizerAccounts: [/Help run a tournament at our invitation/, /held by our sign-in provider, Supabase/, /including players we do not name on the website/],
   registrations: [/Register a player for an event/, /a UPI PIN/, /Junior events do not take registrations on our website/, /Every player registered on our website must be 18 or over/],
   liveScores: [/While a match is being scored/, /A live score is not a result/],
+  liveRealtime: [/receive each point as it is played/, /Instant scores\./],
   internationalLinks: [/Our International events page lists/, /We do not copy results, draws, rankings or player details/],
   emailNotifications: [/Sign up for email updates/, /one-click unsubscribe/, /an unconfirmed sign-up is never used/],
   siteNotices: [/WhatsApp Channel/],

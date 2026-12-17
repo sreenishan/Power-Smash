@@ -17,7 +17,7 @@ describe('replayScoreEvents', () => {
     const r = replayScoreEvents([], DEFAULT_RULESET);
     expect(r.ok && r.snapshot).toEqual({
       lastSeq: 0, firstServer: null, rallySides: '', rallies: 0, gameNumber: 1, pointsA: 0, pointsB: 0, gamesA: 0, gamesB: 0, games: [],
-      server: null, matchOver: false, winnerSide: null, lastPointAt: null,
+      server: null, matchOver: false, winnerSide: null, lastPointAt: null, entries: 0, entryKinds: '', correctionBefore: null,
     });
   });
 

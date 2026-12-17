@@ -2,8 +2,8 @@
 // event page script and the scoring console) and mirrored in SQL (supabase/migrations/0021_live_scores.sql). Pure: no I/O, no clock.
 // A change here is a change on every side; tests/live-scores/rules.test.ts pins the SQL copies.
 
-/** The kinds of tap in the append-only rally log (public.match_score_events, 0017). */
-export const SCORE_EVENT_KINDS = ['first_server', 'rally', 'undo'] as const;
+/** The kinds of tap in the append-only rally log (public.match_score_events, 0017; 'correction' since 0026). */
+export const SCORE_EVENT_KINDS = ['first_server', 'rally', 'undo', 'correction'] as const;
 export type ScoreEventKind = (typeof SCORE_EVENT_KINDS)[number];
 
 /** A tap's idempotency key: the same rule as the check constraint of match_score_events (0017) and admin_live_score (0021). */

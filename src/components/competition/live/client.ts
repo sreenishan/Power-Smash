@@ -5,8 +5,13 @@
 //   - Writes text only (textContent, createElement): no HTML from the network ever reaches the page. Every word comes ready from the
 //     server (names already masked: "Protected player").
 //   - The one-line summary is aria-live="polite"; the score tables update quietly (a screen reader is not interrupted every minute).
-// No framework, no dependency but the shared constants: it must stay tiny (JS budget 81,920 bytes gzip per page, check:js-budget).
+//   - Instant updates (D-131, only when the page carries data-rt-url): a Realtime connection to the event's public topic brings every
+//     point as the public view row, checked by parseLiveRow and named only through publicSide (the endpoint's own rules). While the
+//     connection is open the endpoint is asked only every few minutes (a resync); while it is down the page asks every minute as above.
+// No framework, no dependency but the shared modules: it must stay tiny (JS budget 81,920 bytes gzip per page, check:js-budget).
 import { LIVE_IDLE_POLL_MS, LIVE_POLL_MS } from '../../../lib/live-scores/rules';
+import { parseLiveRow, toLiveMatchJson } from '../../../lib/live-scores/public';
+import { createRealtime, type RealtimeState, type SocketLike } from '../../../lib/live-scores/realtime';
 
 // ------------------------------------------------------------------ the answer, checked loosely (the server already checked it)
 
@@ -16,6 +21,7 @@ export interface ClientGame {
 }
 export interface ClientMatch {
   id: string;
+  courtId: string | null;
   label: string;
   isLive: boolean;
   statusText: string;
@@ -46,6 +52,7 @@ export function matchesOf(data: unknown): ClientMatch[] {
     const games = (x.games as ClientGame[]).slice(0, 5);
     out.push({
       id: x.id,
+      courtId: str(x.courtId) ? x.courtId : null,
       label: x.label,
       isLive: x.isLive,
       statusText: x.statusText,
@@ -142,7 +149,7 @@ export interface LiveParts {
 }
 
 /** Draws an answer; returns how many matches are shown (0 hides the whole region). */
-export function render(parts: LiveParts, data: unknown, doc: DocLike): number {
+export function render(parts: LiveParts, data: unknown, doc: DocLike, rt: RealtimeState | 'off' = 'off'): number {
   const matches = matchesOf(data);
   if (matches.length === 0) {
     parts.root.hidden = true;
@@ -155,7 +162,13 @@ export function render(parts: LiveParts, data: unknown, doc: DocLike): number {
   // only a real change is announced
   if (parts.summary.textContent !== text) parts.summary.textContent = text;
   const at = (data as { checkedAtText?: unknown }).checkedAtText;
-  parts.checked.textContent = `${str(at) && at ? `Checked at ${at}. ` : ''}Scores refresh about every minute while this page is open. Results count only once the organiser confirms them.`;
+  const pace =
+    rt === 'open'
+      ? 'Scores update as each point is played.'
+      : rt === 'off'
+        ? 'Scores refresh about every minute while this page is open.'
+        : 'Reconnecting. Meanwhile scores refresh about every minute.';
+  parts.checked.textContent = `${str(at) && at && rt !== 'open' ? `Checked at ${at}. ` : ''}${pace} Results count only once the organiser confirms them.`;
   parts.list.replaceChildren(
     ...matches.map((m) => {
       const li = el(doc, 'li');
@@ -164,6 +177,70 @@ export function render(parts: LiveParts, data: unknown, doc: DocLike): number {
     }),
   );
   return matches.length;
+}
+
+// ------------------------------------------------------------------ instant updates (D-131)
+
+/** The answer the page keeps: the endpoint's shape, updated by Realtime messages in between. */
+export interface LiveData {
+  matches: unknown[];
+  checkedAtText?: string;
+}
+
+const idOf = (m: unknown): string | null => {
+  const id = (m as { id?: unknown } | null)?.id;
+  return typeof id === 'string' ? id : null;
+};
+const timeOf = (m: unknown): number => {
+  const t = (m as { lastUpdate?: unknown } | null)?.lastUpdate;
+  const n = typeof t === 'string' ? Date.parse(t) : NaN;
+  return Number.isNaN(n) ? -Infinity : n;
+};
+
+/**
+ * One Realtime message applied to the kept answer. 'score' carries one public view row: checked field by field and named only through
+ * toLiveMatchJson (publicSide), exactly like the endpoint; a row that does not fit is ignored. 'gone' removes the match.
+ * `accept` filters rows by scope (the event page keeps only its event; the court overlay only its court).
+ */
+export function applyMessage(data: LiveData, event: string, payload: unknown, accept: (row: { event_id: string; court_id: string | null; match_id: string }) => boolean): LiveData {
+  if (event === 'gone') {
+    const id = (payload as { match_id?: unknown } | null)?.match_id;
+    return typeof id === 'string' ? { ...data, matches: data.matches.filter((m) => idOf(m) !== id) } : data;
+  }
+  if (event !== 'score') return data;
+  const row = parseLiveRow(payload);
+  if (!row) return data;
+  if (!accept(row)) {
+    // a match that moved to another court or event leaves this page
+    return { ...data, matches: data.matches.filter((m) => idOf(m) !== row.match_id) };
+  }
+  const json = toLiveMatchJson(row);
+  const at = data.matches.findIndex((m) => idOf(m) === json.id);
+  const matches = [...data.matches];
+  if (at >= 0) {
+    if (timeOf(matches[at]) > timeOf(json)) return data; // an older message after a newer one
+    matches[at] = json;
+  } else matches.push(json);
+  return { ...data, matches };
+}
+
+/**
+ * A fresh endpoint answer merged with what Realtime brought: the endpoint is cached for up to about 45 seconds, so a match the page
+ * holds with a newer point keeps the newer score, and a match Realtime added within the last minute is kept even if the cached answer
+ * does not list it yet.
+ */
+export function mergeAnswer(kept: LiveData, fresh: unknown, recent: ReadonlySet<string>): LiveData {
+  const list = (fresh as { matches?: unknown } | null)?.matches;
+  const at = (fresh as { checkedAtText?: unknown } | null)?.checkedAtText;
+  if (!Array.isArray(list)) return kept;
+  const byId = new Map(kept.matches.map((m) => [idOf(m), m] as const));
+  const out: unknown[] = list.map((m) => {
+    const mine = byId.get(idOf(m));
+    return mine !== undefined && timeOf(mine) > timeOf(m) ? mine : m;
+  });
+  const ids = new Set(out.map(idOf));
+  for (const m of kept.matches) if (!ids.has(idOf(m)) && recent.has(idOf(m) ?? '')) out.push(m);
+  return { matches: out, checkedAtText: typeof at === 'string' ? at : kept.checkedAtText };
 }
 
 // ------------------------------------------------------------------ polling
@@ -179,6 +256,8 @@ export interface PollerDeps {
   intervalMs?: number;
   /** How often a visible page looks again while nothing is live (default 5 minutes). */
   idleMs?: number;
+  /** While this says true (an open Realtime connection), the page looks again only every idle period (a resync). */
+  instant?: () => boolean;
 }
 
 export interface Poller {
@@ -188,11 +267,13 @@ export interface Poller {
   visibilityChanged: () => void;
   /** For tests: is a next look planned? */
   planned: () => boolean;
+  /** Look at once (after a Realtime reconnect: catch up on what was missed). */
+  lookNow: () => void;
 }
 
 export function createPoller(d: PollerDeps): Poller {
-  const every = d.intervalMs ?? LIVE_POLL_MS;
   const idle = d.idleMs ?? LIVE_IDLE_POLL_MS;
+  const pace = () => (d.instant?.() ? idle : (d.intervalMs ?? LIVE_POLL_MS));
   let timer: unknown = null;
   let busy = false;
   let active = false;
@@ -222,7 +303,7 @@ export function createPoller(d: PollerDeps): Poller {
       .finally(() => {
         busy = false;
         // every minute while something is live; every few minutes otherwise, so a match that starts later is picked up
-        if (d.visible()) plan(active ? every : idle);
+        if (d.visible()) plan(active ? pace() : idle);
       });
   }
   return {
@@ -232,9 +313,13 @@ export function createPoller(d: PollerDeps): Poller {
         cancel();
         return;
       }
-      if (timer === null && !busy) plan(last + (active ? every : idle) - d.now());
+      if (timer === null && !busy) plan(last + (active ? pace() : idle) - d.now());
     },
     planned: () => timer !== null,
+    lookNow: () => {
+      cancel();
+      look();
+    },
   };
 }
 
@@ -245,20 +330,56 @@ export function startLiveScores(doc: Document = document): void {
   const summary = root?.querySelector<HTMLElement>('[data-live-summary]');
   const checked = root?.querySelector<HTMLElement>('[data-live-checked]');
   const list = root?.querySelector<HTMLElement>('[data-live-list]');
-  if (!root || !summary || !checked || !list || !/^\/api\/live-scores\/[0-9a-f-]{36}$/i.test(endpoint)) return;
+  if (!root || !summary || !checked || !list || !/^\/api\/live-scores\/(?:[0-9a-f-]{36}|now)$/i.test(endpoint)) return;
+  // /api/live-scores/now is the live courts page (every live match, topic live:all); otherwise one event
+  const all = endpoint.endsWith('/now');
+  const eventId = all ? '' : endpoint.slice(-36).toLowerCase();
   const parts = { root, summary, checked, list } as unknown as LiveParts;
+  const rtUrl = root.dataset.rtUrl ?? '';
+  const rtKey = root.dataset.rtKey ?? '';
+  let rt: RealtimeState | 'off' = rtUrl && rtKey ? 'connecting' : 'off';
+  let kept: LiveData = { matches: [] };
+  const recent = new Map<string, number>();
+  const recentIds = () => new Set([...recent].filter(([, t]) => Date.now() - t < 60_000).map(([id]) => id));
+  const draw = () => render(parts, kept, doc as unknown as DocLike, rt);
   const poller = createPoller({
     load: async () => {
       const res = await fetch(endpoint, { headers: { accept: 'application/json' }, credentials: 'omit' });
       if (!res.ok) throw new Error(String(res.status));
       return res.json();
     },
-    draw: (data) => render(parts, data, doc as unknown as DocLike),
+    draw: (data) => {
+      kept = mergeAnswer(kept, data, recentIds());
+      return draw();
+    },
     visible: () => doc.visibilityState === 'visible',
     now: () => Date.now(),
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+    instant: () => rt === 'open',
   });
   doc.addEventListener('visibilitychange', poller.visibilityChanged);
   poller.start();
+  if (rt === 'off' || typeof WebSocket === 'undefined') return;
+  const realtime = createRealtime({
+    supabaseUrl: rtUrl,
+    publishableKey: rtKey,
+    topics: [all ? 'live:all' : `live:event:${eventId}`],
+    onMessage: (event, payload) => {
+      const id = (payload as { match_id?: unknown } | null)?.match_id;
+      if (typeof id === 'string') recent.set(id, Date.now());
+      kept = applyMessage(kept, event, payload, (row) => all || row.event_id === eventId);
+      draw();
+    },
+    onState: (state) => {
+      const was = rt;
+      rt = state;
+      if (state === 'open' && was !== 'open') poller.lookNow(); // catch up on anything missed while connecting
+      else if (kept.matches.length > 0) draw();
+    },
+    open: (url) => new WebSocket(url) as unknown as SocketLike,
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  });
+  realtime.start();
 }

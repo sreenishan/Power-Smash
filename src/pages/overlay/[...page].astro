@@ -1,0 +1,171 @@
+---
+// /overlay/ (D-131): the OBS Browser Source scorebug. A transparent page with no header, footer or navigation; the match or court comes
+// after "#" (/overlay/#court=<id>, /overlay/#match=<id>), so ONE static page serves every match and court and the id never reaches
+// the server. Built only while features.liveScores is on (liveScoresPagePaths: a build with the switch off writes nothing).
+// Always noindex. Instant updates need features.liveRealtime as well (the PUBLIC Supabase URL and PUBLISHABLE key on data-rt-*).
+import type { GetStaticPaths } from 'astro';
+import '../../styles/global.css';
+import { env } from '../../config/env';
+import { liveRealtimeInBuild, liveScoresPagePaths } from '../../lib/live-scores/in-build';
+
+export const getStaticPaths = (() => liveScoresPagePaths()) satisfies GetStaticPaths;
+const rt = liveRealtimeInBuild() && env.supabaseUrl && env.supabasePublishableKey ? { url: env.supabaseUrl, key: env.supabasePublishableKey } : null;
+---
+<!doctype html>
+<html lang="en" class="ob-html">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Power Smash scoreboard overlay</title>
+  </head>
+  <body class="ob-body">
+    <main class="ob-stage">
+      <div class="ob-root" data-overlay data-state="empty" data-pos="bl" data-rt-url={rt?.url} data-rt-key={rt?.key} aria-live="polite"></div>
+      <section class="ob-help" data-overlay-help hidden>
+        <h1>Scoreboard overlay</h1>
+        <p>Add the court or match to the address, for example <code>/overlay/#court=&lt;court id&gt;</code>. Copy the ready link from the admin's Live scoring screen.</p>
+      </section>
+    </main>
+    <script>
+      import { startOverlay } from '../../components/competition/live/overlay';
+      startOverlay();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  /* Transparent for OBS: the site's page background must not show (global.css paints body). */
+  html.ob-html,
+  html.ob-html body.ob-body {
+    background: transparent !important;
+    background-image: none !important;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  html.ob-html[data-backdrop='1'] body.ob-body {
+    background: #3a4a56 !important;
+  }
+  .ob-stage {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+  .ob-root {
+    --ob-scale: 1;
+    position: absolute;
+    transform: scale(var(--ob-scale));
+    transition: opacity 300ms ease;
+    font-family: var(--ps-font-display);
+    color: #ffffff;
+  }
+  .ob-root[data-state='empty'] {
+    opacity: 0;
+  }
+  .ob-root[data-pos='bl'] { left: 48px; bottom: 48px; transform-origin: left bottom; }
+  .ob-root[data-pos='br'] { right: 48px; bottom: 48px; transform-origin: right bottom; }
+  .ob-root[data-pos='tl'] { left: 48px; top: 48px; transform-origin: left top; }
+  .ob-root[data-pos='tr'] { right: 48px; top: 48px; transform-origin: right top; }
+  .ob-root[data-pos='bc'] { left: 50%; bottom: 48px; translate: -50% 0; transform-origin: center bottom; }
+  .ob-root[data-pos='tc'] { left: 50%; top: 48px; translate: -50% 0; transform-origin: center top; }
+
+  .ob-bug {
+    min-width: 420px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgb(30 43 53 / 0.94);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+    border: 1px solid rgb(255 255 255 / 0.12);
+  }
+  .ob-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    background: rgb(11 20 22 / 0.9);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .ob-chip {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #c62a1f;
+    color: #ffffff;
+  }
+  .ob-chip-paused,
+  .ob-chip-starting { background: #5b6b76; }
+  .ob-chip-final { background: #c6f432; color: #0b1416; }
+  .ob-label { color: rgb(255 255 255 / 0.8); white-space: nowrap; }
+  .ob-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .ob-table tr + tr { border-top: 1px solid rgb(255 255 255 / 0.1); }
+  .ob-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    font-size: 24px;
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+    max-width: 520px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ob-name-text { overflow: hidden; text-overflow: ellipsis; }
+  .ob-serve {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: transparent;
+  }
+  .ob-serve-on { background: #c6f432; box-shadow: 0 0 10px rgb(198 244 50 / 0.8); }
+  .ob-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .ob-game {
+    width: 48px;
+    padding: 10px 6px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 600;
+    color: rgb(255 255 255 / 0.6);
+  }
+  .ob-game-won { color: #ffffff; font-weight: 800; }
+  .ob-current {
+    width: 64px;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 30px;
+    font-weight: 800;
+    background: #c6f432;
+    color: #0b1416;
+  }
+  .ob-help {
+    position: absolute;
+    left: 48px;
+    top: 48px;
+    max-width: 640px;
+    padding: 24px;
+    border-radius: 14px;
+    background: #1e2b35;
+    color: #ffffff;
+    pointer-events: auto;
+  }
+  .ob-help h1 { font-size: 28px; margin: 0 0 8px; }
+  .ob-help code { color: #c6f432; }
+  @media (prefers-reduced-motion: reduce) {
+    .ob-root { transition: none; }
+  }
+</style>

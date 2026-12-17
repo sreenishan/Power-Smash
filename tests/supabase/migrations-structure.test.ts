@@ -79,7 +79,10 @@ describe('every migration file follows the D-005 rules', () => {
   it('no migration touches the auth, storage or realtime schemas, and none creates a view in public (M1 has no public read)', () => {
     for (const r of reports) {
       for (const s of statementsOf(r.sql)) {
-        expect(s, `${r.file}: ${s.slice(0, 80)}`).not.toMatch(/\b(?:auth|storage|realtime|vault)\.[a-z_]+/i);
+        // the ONE exception (D-131): 0027 CALLS realtime.send (Broadcast from the database) and looks it up with to_regprocedure; it
+        // creates, alters or grants nothing in the realtime schema
+        const call = r.file.startsWith('0027_') ? s.replace(/realtime\.send\b/g, 'REALTIME_SEND') : s;
+        expect(call, `${r.file}: ${s.slice(0, 80)}`).not.toMatch(/\b(?:auth|storage|realtime|vault)\.[a-z_]+/i);
         // views exist only in the read surface (schema api) and its internal helpers (schema app); never in public, never with `select *`
         if (/^create (?:or replace )?view/i.test(s)) {
           expect(s, `${r.file}: ${s.slice(0, 80)}`).toMatch(/^create (?:or replace )?view (?:api|app)\.[a-z_]+/i);

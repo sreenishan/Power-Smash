@@ -1775,6 +1775,23 @@ Worker notes use overlapping ids (Shell P-1 to P-6 and Legal P-1 to P-5, Forms P
   - Still a local ranking, never an official BWF, BAI or state association ranking (D-110). Publishing rankings still needs a published snapshot and the `rankings_public` switch.
 - **Status.** adopted (owner decision 2026-10-31); the TS record, the dev script and the tests built; the live save is an owner step.
 
+
+## D-130 Score corrections by scorers (live scoring system, owner 2026-12-17: "Yes, start")
+
+- **Context.** The owner's live scoring brief asks for +1, undo and corrections. Until now a wrong score could only be undone rally by rally.
+- **Decision.** A scorer (owner, organizer, or a scorer invited for that tournament) may set the current game's score and the server directly while the match is live or paused. The log stays append-only: a `correction` entry (0026, `points_a`, `points_b`) replaces the current game's rallies in the replay with a synthetic run (level first, then the leader, then the server's last point), so the server rule (the winner of the last rally serves) keeps holding. Undo after a correction restores the score from before it.
+- **Refused:** the match is over; the score would end the game; at 0-0 a server other than the rules' server; a server with 0 points; a score whose point before the server's last would already end the game; no change. The SQL (`app.competition_live_correct`) and the browser preview (`correctedRallies` in `src/lib/live-scores/replay.ts`) share the rules and the messages; an exhaustive sweep in both checks every score up to 30-30.
+- **Consequences.** Every correction is audited (`live_correction`, points only, no names). Earlier finished games cannot be corrected here (the result is confirmed separately, as before).
+
+## D-131 Instant updates through Supabase Realtime, the OBS overlay and the live courts page (amends D-113 "no realtime")
+
+- **Context.** D-113 chose a cached endpoint refreshed about once a minute, with no realtime, to stay inside the free plans. The owner's brief asks for instant updates without polling, an OBS overlay per match or court, and a page of live courts.
+- **Decision.**
+  - **Broadcast from the database (0027):** after each saved point (and when a match's status, court or confirmation changes) a trigger sends the match's row from `api.public_competition_live` (names already masked, no private field) to the public Realtime topics `live:match:<id>`, `live:event:<id>`, `live:court:<id>` and `live:all`, as `score`; a match that leaves the view sends `gone` with ids only. Nothing is sent while the owner's live switch is off or the event is not public. Realtime trouble never blocks scoring (errors are swallowed; pages fall back to the endpoint). Not `postgres_changes`: anonymous visitors must never read base tables.
+  - **Browser:** a small hand-written listener (`src/lib/live-scores/realtime.ts`, Phoenix protocol, publishable key only, heartbeat and backoff) instead of supabase-js, to keep each page inside the 81,920-byte JS budget. Each message is checked by the same `parseLiveRow` and name rule as the endpoint. While connected, the cached endpoint is read less often, as a safety net; while disconnected, about once a minute as before.
+  - **Pages:** `/overlay/#court=<id>` and `/overlay/#match=<id>` (one static, transparent, noindex page for OBS; the id stays after `#`; `pos`, `scale`, `bg` options) and `/scores/` (every live match), both built only while `features.liveScores` is on. Endpoints `/api/live-scores/court/<id>`, `/match/<id>` and `/now`, with the same switches, cache and limits as `/api/live-scores/<event>`. The admin's Live scoring screen shows copyable overlay links.
+  - **Switch:** instant updates need the new legal switch `features.liveRealtime` (privacy paragraph "Instant scores": the browser connects to Supabase, which sees the IP address) on top of `liveScores`. CSP `connect-src` allows `wss://` to the Supabase host.
+- **Consequences.** Free-plan Realtime limits apply (concurrent connections and messages a month; the exact numbers are NOT verified here: check Supabase's pricing page before go-live and record them in VERIFIED_FACTS, spec rule 4). One point sends up to four messages. Before switching on: apply 0026 and 0027 to the live project, allow public Realtime channels in the project's Realtime settings, the lawyer re-reads the paragraph (G1 checklist), owner yes.
 ## M2/M3 proposal id map
 
 Worker notes and reviews for the M2/M3 wave use their own ids; this map shows where each landed. Items marked "not a decision" are build facts or owner inputs.

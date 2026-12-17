@@ -87,6 +87,12 @@ export const privacyFuture = {
     byScorers: ' The score is entered point by point by Power Smash or by a scorer we have invited for that tournament.',
   },
 
+  /** Live scoring system (D-131). Instant score updates through Supabase Realtime. */
+  liveRealtime: {
+    instant:
+      'Instant scores. While live scores are shown, your browser connects directly to our database provider, Supabase, to receive each point as it is played. Supabase sees your device\'s internet (IP) address for that connection, as any website you visit does. The connection only receives scores: we learn nothing about you from it and nothing is stored in your browser.',
+  },
+
   /** Platform wave 5 (D-112). International events listed with one link to the official page. */
   internationalLinks: {
     paragraph: p(
@@ -430,6 +436,7 @@ export function buildPrivacyDoc(f: LegalFeatures = features, facts: LegalFacts =
         ),
         ...ifOn(f.organizerAccounts, fut.organizerAccounts.playersSeen),
         ...ifOn(f.liveScores, p(`${fut.liveScores.nearLive}${f.organizerAccounts ? fut.liveScores.byScorers : ''}`)),
+        ...ifOn(f.liveRealtime, p(fut.liveRealtime.instant)),
         p(
           'A parent or guardian can ask us at any time to hide a child\'s name or to remove a video, a page or a listing. See our ',
           link('/content-removal', 'Content Removal and Takedown Policy'),
