@@ -6,9 +6,11 @@
 import type { GetStaticPaths } from 'astro';
 import '../../styles/global.css';
 import { env } from '../../config/env';
-import { liveRealtimeInBuild, liveScoresPagePaths } from '../../lib/live-scores/in-build';
+import { LIVE_OVERLAY_PATH, liveRealtimeInBuild, liveScoresPagePaths } from '../../lib/live-scores/in-build';
+import { absoluteUrl } from '../../lib/urls';
 
 export const getStaticPaths = (() => liveScoresPagePaths()) satisfies GetStaticPaths;
+const canonical = absoluteUrl(LIVE_OVERLAY_PATH, Astro.site ?? Astro.url);
 const rt = liveRealtimeInBuild() && env.supabaseUrl && env.supabasePublishableKey ? { url: env.supabaseUrl, key: env.supabasePublishableKey } : null;
 ---
 <!doctype html>
@@ -17,6 +19,8 @@ const rt = liveRealtimeInBuild() && env.supabaseUrl && env.supabasePublishableKe
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:url" content={canonical} />
     <title>Power Smash scoreboard overlay</title>
   </head>
   <body class="ob-body">

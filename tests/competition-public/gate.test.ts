@@ -18,8 +18,8 @@ describe('competitionInBuild', () => {
     expect(competitionInBuild({ PS_STRICT: '1' }, { competitionPages: true })).toBe(true);
   });
 
-  it('the switch is off today and documented', () => {
-    expect(features.competitionPages).toBe(false);
+  it('the switch is ON since 2026-12-17 (owner yes, lawyer check, D-131) and documented', () => {
+    expect(features.competitionPages).toBe(true);
     expect(FEATURE_INFO.competitionPages.arrives.trim()).not.toBe('');
     expect(FEATURE_INFO.competitionPages.unlocks).toMatch(/not official BWF/);
   });
@@ -52,14 +52,14 @@ describe('loadCompetitionSite follows the gate', () => {
     resetCompetitionSiteCache();
   });
 
-  it('strict build with the switch off: an empty site (no tournament or event page is generated)', async () => {
+  it('strict build with the switch on: the fixed pages are built, and without the supabase source the site is the seed (which the release gate refuses through its sample notice)', async () => {
     process.env.PS_STRICT = '1';
+    delete process.env.PS_COMPETITION_SOURCE;
     resetCompetitionSiteCache();
     const site = await loadCompetitionSite();
-    expect(site.tournaments).toEqual([]);
-    expect(site.rankings).toEqual([]);
-    // and the fixed pages read the same environment: nothing at all is built under /competitions/
-    expect(competitionFixedPaths()).toEqual([]);
+    expect(site.source).toBe('seed');
+    expect(competitionFixedPaths().map((p) => p.props.which)).toEqual(['index', 'rankings']);
+    // the switch-off case of the same gate (no path, no page) is pinned with explicit flags above
   });
 
   it('developer build: the fictional seed, marked as such', async () => {

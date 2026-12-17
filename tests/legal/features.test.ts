@@ -120,9 +120,12 @@ describe('the pages as rendered now follow the flags in status.ts', () => {
     }
   });
 
-  it('only the build-driven flag may be on today (every other flag is switched by the lead with the feature)', () => {
+  // switched on by the owner after the lawyer's check (2026-12-17, D-131): the competition pages and live scores with instant updates
+  const APPROVED_ON: readonly FeatureName[] = ['competitionPages', 'liveScores', 'liveRealtime'];
+  it('the approved flags are on; every other flag (except the build-driven one) is still off', () => {
+    for (const n of APPROVED_ON) expect(features[n], `${n} should be on (owner approval 2026-12-17)`).toBe(true);
     for (const n of FEATURE_NAMES) {
-      if (n === 'cloudflareWebAnalytics') continue;
+      if (n === 'cloudflareWebAnalytics' || APPROVED_ON.includes(n)) continue;
       expect(features[n], `${n} is on: re-read the page against what is live and update docs/legal/G1_REREAD_CHECKLIST.md`).toBe(false);
     }
   });

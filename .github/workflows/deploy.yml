@@ -105,6 +105,7 @@ jobs:
           # Each one is used only when it is exactly "supabase"; switching one on changes what visitors see (owner's yes, D-101).
           PS_ARCHIVE_SOURCE: ${{ vars.PS_ARCHIVE_SOURCE }}
           PS_LIVE_SOURCE: ${{ vars.PS_LIVE_SOURCE }}
+          PS_COMPETITION_SOURCE: ${{ vars.PS_COMPETITION_SOURCE }}
         run: npm run build:strict
 
       # Fail closed: the strict build must have produced the Build Output API folder. Nothing is uploaded without it.
