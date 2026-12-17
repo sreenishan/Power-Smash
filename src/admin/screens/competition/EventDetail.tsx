@@ -1,8 +1,9 @@
 // One event: its entries, its draw and its matches and results, one tab each (the tab is in the address, so the back button works).
 // What shows depends on the signed-in role (accounts/access.ts competitionUiFor): a scorer sees only the matches, with the result form;
 // an organizer sees the three tabs of the tournaments given to them. The server refuses anything else anyway.
+import { useState } from 'react';
 import type { CompetitionEventDetail } from '../../../lib/admin/competition/types';
-import { Badge, btnCls, Icon, LoadState, cardCls, useAdmin, useAsync } from '../../ui';
+import { Badge, btnCls, Button, Confirm, Icon, LoadState, cardCls, useAdmin, useAsync, useBusy } from '../../ui';
 import { DrawTab } from './Draw';
 import { EntriesTab } from './Entries';
 import { compHash, EVENT_STATUS_LABEL, EVENT_TAB_LABEL, EVENT_TABS, eventTitle, FORMAT_LABEL, rulesetWords, type EventTab } from './logic';
@@ -54,6 +55,7 @@ export function EventDetailView({ detail: d, tab: asked }: { detail: Competition
         <p className="max-w-prose border-l-2 border-line pl-3 text-small text-fg-muted">{rulesetWords(d.event.ruleset)}</p>
         {caps.editEvent ? <p><a href={compHash({ view: 'editEvent', eventId })} className={btnCls('quiet', true)}><Icon name="pencil" size={18} />Change the event details</a></p> : null}
         {caps.updateMatches ? <UpdateMatches detail={d} /> : null}
+        <DeleteEvent detail={d} />
         <PublicSwitchNote />
       </section>
       {tabs.length > 1 ? (
@@ -73,5 +75,35 @@ export function EventDetailView({ detail: d, tab: asked }: { detail: Competition
       {tab === 'draw' ? <DrawTab detail={d} /> : null}
       {tab === 'matches' ? <ResultsTab detail={d} /> : null}
     </>
+  );
+}
+
+/**
+ * Owner only (0028): delete an event added by mistake. Offered only while it has no entries, draw or matches; the database checks again
+ * (registrations too). An event that has started is cancelled instead (Change the event details, status).
+ */
+function DeleteEvent({ detail: d }: { detail: CompetitionEventDetail }) {
+  const { client, actor, notify, check, bump } = useAdmin();
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, run] = useBusy();
+  if (actor.role !== 'owner' || d.entries.length > 0 || d.draw !== null || d.matches.length > 0) return null;
+  const go = async () => {
+    const r = await run(() => client.competitionDeleteEvent(actor, { eventId: d.event.id, reason: 'Event deleted by owner' }));
+    setAsking(false);
+    if (!r) return;
+    if (r.ok) {
+      notify(`Deleted ${eventTitle(d.event)}.`);
+      bump();
+      window.location.hash = compHash({ view: 'home' });
+    } else if (r.errors?.['form']) setError(r.errors['form']);
+    else check(r);
+  };
+  return (
+    <div>
+      <Button small variant="danger" onClick={() => setAsking(true)}>Delete this event</Button>
+      {asking ? <Confirm danger title={`Delete ${eventTitle(d.event)}?`} body="It has no entries yet, so nothing else is lost. This cannot be undone." confirmLabel="Delete event" busy={busy} onConfirm={() => void go()} onCancel={() => setAsking(false)} /> : null}
+      {error ? <p role="alert" className="mt-2 font-semibold text-ps-live">{error}</p> : null}
+    </div>
   );
 }

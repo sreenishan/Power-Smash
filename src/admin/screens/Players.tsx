@@ -62,6 +62,7 @@ function Search() {
 
   return (
     <div className="flex flex-col gap-3">
+      <AddPlayer onAdded={setQuery} />
       <Field label="Search by name" htmlFor="player-search">
         <TextInput id="player-search" value={query} onChange={setQuery} placeholder="Type part of a name" />
       </Field>
@@ -99,8 +100,69 @@ function Search() {
   );
 }
 
+// The owner adds a player by name (0028). A new player starts protected: unknown age, not on the site, "Protected player" in draws,
+// until confirmed as an adult here. The database refuses a name that is already in the list.
+function AddPlayer({ onAdded }: { onAdded: (name: string) => void }) {
+  const { client, actor, notify, check, bump } = useAdmin();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, run] = useBusy();
+  const go = async () => {
+    if (name.trim().length < 2) return setError("Type the player's full name.");
+    const r = await run(() => client.createPlayer(actor, { name: name.trim(), reason: 'Player added by owner' }));
+    if (!r) return;
+    if (r.ok) {
+      notify(`Added ${r.data.displayName}. They show as "Protected player" until you confirm they are an adult.`);
+      setName('');
+      setError(null);
+      setOpen(false);
+      onAdded(r.data.displayName);
+      bump();
+    } else if (r.errors?.['name'] || r.errors?.['form']) setError(r.errors['name'] ?? r.errors['form'] ?? null);
+    else check(r);
+  };
+  if (!open) return <div><Button variant="primary" onClick={() => setOpen(true)}>Add player</Button></div>;
+  return (
+    <form className={`${cardCls} flex flex-col gap-3`} onSubmit={(e) => { e.preventDefault(); void go(); }}>
+      <Field label="New player's full name" htmlFor="add-player-name" hint="Name only: no phone number or email. Search first, so the same person is not added twice.">
+        <TextInput id="add-player-name" value={name} onChange={(v) => { setName(v); setError(null); }} maxLength={100} />
+      </Field>
+      {error ? <p role="alert" className="font-semibold text-ps-live">{error}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" busy={busy}>Add player</Button>
+        <Button onClick={() => { setOpen(false); setError(null); }}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+// Delete only works for a player who is in nothing yet (a mistake or a test). A player in any entry, match, ranking or request is
+// refused by the database: rename or merge them instead.
+function DeletePlayer({ p, onDone }: { p: PlayerSummary; onDone: () => void }) {
+  const { client, actor, notify, check, bump } = useAdmin();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, run] = useBusy();
+  const go = async () => {
+    const r = await run(() => client.deletePlayer(actor, { playerId: p.id, reason: 'Player deleted by owner' }));
+    if (!r) return;
+    if (r.ok) {
+      notify(`Deleted ${p.displayName}.`);
+      bump();
+      onDone();
+    } else if (r.errors?.['form']) setError(r.errors['form']);
+    else check(r);
+  };
+  return (
+    <>
+      <Confirm danger title={`Delete "${p.displayName}"?`} body="This cannot be undone. It only works for a player who is not in any entry, match, ranking or request; otherwise rename or merge them instead." confirmLabel="Delete player" busy={busy} onConfirm={() => void go()} onCancel={onDone} />
+      {error ? <p role="alert" className="mt-2 font-semibold text-ps-live">{error}</p> : null}
+    </>
+  );
+}
+
 function PlayerRowCard({ p, picked, onToggle }: { p: PlayerSummary; picked: boolean; onToggle: () => void }) {
-  const [mode, setMode] = useState<'none' | 'rename' | 'split' | 'profile'>('none');
+  const [mode, setMode] = useState<'none' | 'rename' | 'split' | 'profile' | 'delete'>('none');
   const adult = p.ageStatus === 'adult_confirmed';
   return (
     <li className={cardCls}>
@@ -119,6 +181,7 @@ function PlayerRowCard({ p, picked, onToggle }: { p: PlayerSummary; picked: bool
             <Button small onClick={() => setMode(mode === 'rename' ? 'none' : 'rename')}>Rename</Button>
             <Button small onClick={() => setMode(mode === 'split' ? 'none' : 'split')}>Split into two people</Button>
             {adult ? <Button small onClick={() => setMode(mode === 'profile' ? 'none' : 'profile')}>Profile</Button> : null}
+            <Button small variant="danger" onClick={() => setMode(mode === 'delete' ? 'none' : 'delete')}>Delete</Button>
           </div>
           {adult ? null : <p className="mt-2 text-small text-fg-muted">{PROFILE_ADULT_ONLY}</p>}
         </div>
@@ -126,6 +189,7 @@ function PlayerRowCard({ p, picked, onToggle }: { p: PlayerSummary; picked: bool
       {mode === 'rename' ? <RenameForm p={p} onDone={() => setMode('none')} /> : null}
       {mode === 'split' ? <SplitForm p={p} onDone={() => setMode('none')} /> : null}
       {mode === 'profile' ? <ProfileForm p={p} onDone={() => setMode('none')} /> : null}
+      {mode === 'delete' ? <DeletePlayer p={p} onDone={() => setMode('none')} /> : null}
     </li>
   );
 }

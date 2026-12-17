@@ -6,6 +6,7 @@ import { liveChanges, NO_LIVE, validateLiveEdit, type LiveSettings } from '../li
 import { todayIst } from '../dates';
 import { changedTournamentFields, sameTournamentDetails, validateTournamentEdit, type TournamentDetails } from './tournament-edit';
 import { submissionPreview, type SubmissionPayload, type SubmissionPreview } from './submission-candidate';
+import { NEW_TOURNAMENT_DUPLICATE, newPlayerRecord, newTournamentRecord, type NewTournamentInput } from './owner-setup';
 import { changedPermissionFields, NO_PERMISSION, validatePermission, type FilmingPermission, type PermissionInput } from './filming-permission';
 import { findPossibleDuplicates, pairKey, planMerge, planRename, planSplit, applyMergeUndo, canConfirmAdult, MAX_BULK_CONFIRM, removeRedirectsFor, suppressionsForPlayer, tombstone, addSuppressions, isSuppressed } from '../identity';
 import type { IdAlias, IdPlayer, IdentityState, MergeUndo, Suppression } from '../identity';
@@ -493,6 +494,7 @@ export class MemoryAdminStore implements AdminClient {
   declare readonly competitionApprovePointsTable: CompetitionAdminStore['competitionApprovePointsTable'];
   declare readonly competitionSearchPlayers: CompetitionAdminStore['competitionSearchPlayers'];
   declare readonly competitionCreatePlayer: CompetitionAdminStore['competitionCreatePlayer'];
+  declare readonly competitionDeleteEvent: CompetitionAdminStore['competitionDeleteEvent'];
 
   // ------------------------------------------------------------ helpers
   private audit(actor: Actor, action: string, entity: string, entityId: string | null, reason: string | null): void {
@@ -710,6 +712,22 @@ export class MemoryAdminStore implements AdminClient {
     return okResult({ tournamentId: id, slug: r.slug });
   }
 
+  /** The owner adds a tournament (0028): the same record and checks as the SQL; pending and hidden until Approve. */
+  async createTournament(actor: Actor, input: NewTournamentInput & { reason: string }): Promise<StoreResult<{ tournamentId: string; slug: string }>> {
+    const { reason, ...fields } = input;
+    const slugs = new Set(Object.values(this.state.tournamentSlugs ?? {}));
+    const built = newTournamentRecord(fields, (s) => slugs.has(s));
+    if (!built.ok) return failResult('INVALID', built.errors);
+    const r = built.record;
+    if (this.state.tournaments.some((t) => t.seriesKey === r.seriesKey && t.editionYear === r.editionYear)) return failResult('INVALID', { name: NEW_TOURNAMENT_DUPLICATE });
+    const id = this.newId();
+    this.state.tournaments.push({ id, name: r.name, seriesKey: r.seriesKey, editionYear: r.editionYear, matchCount: 0, region: r.region, isPromoted: false, source: 'admin', visibility: 'hidden', status: 'pending' });
+    (this.state.tournamentDetails ??= {})[id] = { name: r.name, level: null, city: r.city, district: r.district, venue: r.venue, startDate: r.startDate, endDate: r.endDate, categories: [], isFeatured: false, featuredUntil: null, coveredByPowerSmash: false };
+    (this.state.tournamentSlugs ??= {})[id] = r.slug;
+    this.audit(actor, 'tournament.create', 'tournament', id, reason);
+    return okResult({ tournamentId: id, slug: r.slug });
+  }
+
   /** A list entry with its permission status and covered flag, so the screen can show the gap (D-019). */
   private withPermission(t: TournamentCandidate): TournamentCandidate {
     return { ...t, filmingPermission: this.state.filmingPermissions?.[t.id]?.status ?? 'unknown', coveredByPowerSmash: this.state.tournamentDetails?.[t.id]?.coveredByPowerSmash ?? false };
@@ -862,6 +880,41 @@ export class MemoryAdminStore implements AdminClient {
     this.audit(actor, 'player.rename', 'player', input.playerId, input.reason);
     this.markDirty();
     return okResult({ playerId: p.id, slug: p.slug });
+  }
+
+  /** The owner adds a player (0028): the same safe defaults as the database (D-012). */
+  async createPlayer(actor: Actor, input: { name: string; reason: string }): Promise<StoreResult<{ playerId: string; displayName: string }>> {
+    const v = newPlayerRecord(input.name);
+    if (!v.ok) return failResult('INVALID', { name: v.error });
+    if (this.state.identity.players.some((p) => p.mergedInto === null && normalizeName(p.displayName) === v.record.nameNormalized)) {
+      return failResult('INVALID', { name: 'A player with this name is already in the list; find them under Find players.' });
+    }
+    const id = this.newId();
+    this.state.identity.players.push({
+      id, slug: `p-${id.replace(/[^0-9a-f]/gi, '').slice(-16).padStart(16, '0').toLowerCase()}`, displayName: v.record.name, ageStatus: 'unknown', ageSignals: [],
+      nameKey: null, latinKey: null, provisional: true, consentStatus: 'unknown', visibility: 'hidden', mergedInto: null,
+    });
+    this.audit(actor, 'player.create', 'player', id, input.reason);
+    return okResult({ playerId: id, displayName: v.record.name });
+  }
+
+  /** The owner deletes a player who is in nothing (0028): the same refusal as the database's RESTRICT links. */
+  async deletePlayer(actor: Actor, input: { playerId: string; reason: string }): Promise<StoreResult<{ playerId: string }>> {
+    const id = input.playerId;
+    if (!this.state.identity.players.some((p) => p.id === id)) return failResult('NOT_FOUND');
+    const comp = this.state.competition;
+    const used =
+      this.state.participants.some((x) => x.playerId === id) ||
+      this.state.profileRequests.some((x) => x.playerId === id) ||
+      this.state.identity.players.some((p) => p.mergedInto === id) ||
+      (comp?.entries.some((e) => e.players.includes(id)) ?? false) ||
+      (comp?.snapshots.some((s) => s.entries.some((e) => e.playerId === id)) ?? false);
+    if (used) return failResult('INVALID', { form: 'This player is in entries, matches, rankings or requests, so they cannot be deleted. Rename or merge them instead.' });
+    this.state.identity.players = this.state.identity.players.filter((p) => p.id !== id);
+    this.state.identity.aliases = this.state.identity.aliases.filter((a) => a.playerId !== id);
+    this.audit(actor, 'player.delete', 'player', id, input.reason);
+    this.markDirty();
+    return okResult({ playerId: id });
   }
 
   async getPlayerProfile(opts: { playerId: string }) {

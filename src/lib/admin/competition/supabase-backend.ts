@@ -179,6 +179,7 @@ export function createSupabaseCompetitionBackend(deps: SupabaseCompetitionDeps):
     },
 
     saveEvent: (a, id, record, reason) => rpc('admin_save_event', { p_actor: a.userId, p_id: id, p_record: record, p_reason: reason }),
+    deleteEvent: (a, eventId, reason) => rpc('admin_delete_event', { p_actor: a.userId, p_event: eventId, p_reason: reason }),
     addEntry: (a, eventId, record, reason) => rpc('admin_add_entry', { p_actor: a.userId, p_event: eventId, p_record: record, p_reason: reason }),
     withdrawEntry: (a, entryId, reason) => rpc('admin_withdraw_entry', { p_actor: a.userId, p_entry: entryId, p_reason: reason }),
     setEntry: (a, entryId, record, reason) => rpc('admin_set_entry', { p_actor: a.userId, p_entry: entryId, p_record: record, p_reason: reason }),

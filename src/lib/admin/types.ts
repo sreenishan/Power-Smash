@@ -1,6 +1,7 @@
 // Admin data contract (D-006, D-007). The ONLY way admin code reads or writes data is the `AdminStore` interface below.
 // Three implementations: memory-store.ts (tests and the no-backend preview, fictional seed), supabase-store.ts (Worker, calls
 // the SECURITY DEFINER RPCs from src/lib/archive/types.ts `AdminRpcArgs`), http-store.ts (the browser app, calls /api/admin/*).
+import type { NewTournamentInput } from './owner-setup';
 import type { AgeStatus, ArchiveSettingKey, ProtectedMatchMode, SuppressionKind } from '../archive/types';
 import type { InboxLead } from '../inbox/lead';
 import type { LeadStatus } from '../inbox/status';
@@ -352,6 +353,10 @@ export interface AdminStore
   mergePlayers(actor: Actor, input: MergeInput): Promise<StoreResult<WithUndo<{ keepId: string; dropId: string }>>>;
   splitPlayer(actor: Actor, input: SplitInput): Promise<StoreResult<{ newPlayerId: string }>>;
   renamePlayer(actor: Actor, input: RenameInput): Promise<StoreResult<{ playerId: string; slug: string }>>;
+  /** The owner adds a player by name (0028): unknown age, hidden, "Protected player" until confirmed an adult. */
+  createPlayer(actor: Actor, input: { name: string; reason: string }): Promise<StoreResult<{ playerId: string; displayName: string }>>;
+  /** The owner deletes a player who is in nothing (0028); a player in any entry, match, request or ranking is refused. */
+  deletePlayer(actor: Actor, input: { playerId: string; reason: string }): Promise<StoreResult<{ playerId: string }>>;
   /** null = the player is not adult_confirmed, so there is no profile (D-012): a protected player's fields never leave the store. */
   getPlayerProfile(opts: { playerId: string }): Promise<StoreResult<PlayerProfileFields | null>>;
   updatePlayerProfile(actor: Actor, input: PlayerProfileInput): Promise<StoreResult<{ playerId: string; fields: string[] }>>;
@@ -368,6 +373,8 @@ export interface AdminStore
   previewSubmission(opts: { leadId: string }): Promise<StoreResult<SubmissionPreview>>;
   /** Adds the submission as a pending, hidden "Submitted by organizers" candidate. Computed again here, never taken from the browser. */
   addSubmission(actor: Actor, input: { leadId: string; reason: string }): Promise<StoreResult<{ tournamentId: string; slug: string }>>;
+  /** The owner adds a tournament straight from the admin (0028): pending and hidden until Approve, like a submission. */
+  createTournament(actor: Actor, input: NewTournamentInput & { reason: string }): Promise<StoreResult<{ tournamentId: string; slug: string }>>;
   /** The filming-permission record (D-019, D-105); no record = unknown. Private: holds the granting person's name. */
   getFilmingPermission(opts: { tournamentId: string }): Promise<StoreResult<FilmingPermission>>;
   /** Audits the status and scope only, never the name, role or proof reference. */

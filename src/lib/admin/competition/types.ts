@@ -266,6 +266,8 @@ export interface CompetitionBackend {
   eventNamedPlayerIds(actor: Actor, eventId: string): Promise<string[]>;
 
   saveEvent(actor: Actor, id: string | null, record: SaveEventRecord, reason: string): Promise<{ id: string; created: boolean; fields: string[] }>;
+  /** Owner only (0028): an event with nothing yet (no entry, draw, match or registration); anything else is refused. */
+  deleteEvent(actor: Actor, eventId: string, reason: string): Promise<{ id: string; tournamentId: string }>;
   addEntry(actor: Actor, eventId: string, record: AddEntryRecord, reason: string): Promise<{ id: string; status: string }>;
   withdrawEntry(actor: Actor, entryId: string, reason: string): Promise<{ id: string; status: 'withdrawn'; inPublishedDraw: boolean }>;
   setEntry(actor: Actor, entryId: string, record: SetEntryRecord, reason: string): Promise<{ id: string; status: string; seed: number | null; draftDrawCleared: boolean }>;
@@ -597,6 +599,8 @@ export interface CompetitionAdminStore {
   competitionSearchPlayers(actor: Actor, input: SearchPlayersInput): Promise<StoreResult<OrganizerPlayerPage>>;
   /** Add a NEW provisional, hidden, unknown-age player when nobody matches. Never edits an existing player. */
   competitionCreatePlayer(actor: Actor, input: CreatePlayerInput): Promise<StoreResult<OrganizerPlayerDto>>;
+  /** Owner only (0028): delete an event that has nothing yet; with entries, a draw or matches it is cancelled instead. */
+  competitionDeleteEvent(actor: Actor, input: { eventId: string; reason: string }): Promise<StoreResult<{ id: string; tournamentId: string }>>;
 }
 
 /** Every competition method name, for the stores that delegate to the service. */
@@ -625,4 +629,5 @@ export const COMPETITION_STORE_METHODS = [
   'competitionApprovePointsTable',
   'competitionSearchPlayers',
   'competitionCreatePlayer',
+  'competitionDeleteEvent',
 ] as const satisfies readonly (keyof CompetitionAdminStore)[];

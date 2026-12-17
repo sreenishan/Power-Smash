@@ -226,6 +226,19 @@ export function createMemoryCompetitionBackend(d: MemoryCompetitionDeps): Compet
       return { id, created: false, fields };
     },
 
+    async deleteEvent(actor, eventId, reason) {
+      reasonOk(reason);
+      const e = event(eventId);
+      // the same refusal as the SQL (0028): every reference to an event is ON DELETE RESTRICT
+      if (st().entries.some((x) => x.eventId === eventId) || drawOf(eventId) || st().matches.some((m) => m.eventId === eventId)) {
+        invalid('this event already has entries, a draw, matches or registrations, so it cannot be deleted. Change its status to Cancelled instead');
+      }
+      st().events = st().events.filter((x) => x.id !== eventId);
+      d.audit(actor, 'competition.delete_event', 'tournament_events', eventId, reason);
+      if (e.status !== 'draft') d.markDirty();
+      return { id: eventId, tournamentId: e.tournamentId };
+    },
+
     async addEntry(actor, eventId, r, reason) {
       reasonOk(reason);
       const e = event(eventId);

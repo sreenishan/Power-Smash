@@ -68,6 +68,7 @@ export const OWNER_ONLY_COMPETITION_ACTIONS = [
   'competition.approvePointsTable',
   'competition.liveSettings',
   'competition.saveLiveSettings',
+  'competition.deleteEvent',
 ] as const;
 
 /**

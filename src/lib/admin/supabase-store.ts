@@ -12,6 +12,7 @@ import { todayIst } from '../dates';
 import { CATEGORIES, type Category } from '../parser/types';
 import { changedTournamentFields, sameTournamentDetails, validateTournamentEdit, type TournamentDetails } from './tournament-edit';
 import { slugOptionsFor, submissionPreview, type SubmissionPayload, type SubmissionPreview } from './submission-candidate';
+import { NEW_TOURNAMENT_DUPLICATE, newPlayerRecord, newTournamentRecord, newTournamentSlugOptions } from './owner-setup';
 import { changedPermissionFields, NO_PERMISSION, validatePermission, type FilmingPermission, type PermissionStatus } from './filming-permission';
 import type { PlayerRow, SuppressionKind, VideoRow, AdminRpcArgs, EmergencyHideResult } from '../archive/types';
 import { findPossibleDuplicates, canConfirmAdult, MAX_BULK_CONFIRM, planMerge, type IdAlias, type IdPlayer } from '../identity';
@@ -108,6 +109,8 @@ const COMPETITION_DETAIL_RPCS = new Set<string>([
   ...NOTICES_DETAIL_RPCS,
   // 0025 keep-for periods (D-028): its owner RPCs raise only our own sentences
   ...RETENTION_RPCS,
+  // 0028 the owner's tournament setup: only our own sentences ("this event already has entries ...")
+  'admin_create_tournament', 'admin_create_player', 'admin_delete_player', 'admin_delete_event',
 ]);
 const DETAIL_PREFIX = /^(INVALID|STALE|NOT_FOUND): (.{1,300})/;
 
@@ -214,6 +217,16 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
       return await fn();
     } catch (e) {
       return failResult(e instanceof BackendError ? e.code : 'BACKEND_ERROR');
+    }
+  };
+
+  /** guard, keeping the database's own refusal sentence (the RPCs on the COMPETITION_DETAIL_RPCS list) for the form. */
+  const guardDetail = async <T>(fn: () => Promise<StoreResult<T>>): Promise<StoreResult<T>> => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof BackendError) return failResult(e.code, e.detail ? { form: e.detail } : undefined);
+      return failResult('BACKEND_ERROR');
     }
   };
 
@@ -737,6 +750,21 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
         return okResult({ playerId: input.playerId, slug: slug ?? row.slug });
       }),
 
+    // The owner adds or deletes a player (0028); the database refuses a duplicate name and a player still in use
+    createPlayer: (actor, input) =>
+      guardDetail(async () => {
+        const v = newPlayerRecord(input.name);
+        if (!v.ok) return failResult('INVALID', { name: v.error });
+        const out = await rpc<{ id: string; displayName: string }>('admin_create_player', { p_actor: actor.userId, p_record: v.record, p_reason: input.reason });
+        return okResult({ playerId: out.id, displayName: out.displayName });
+      }),
+
+    deletePlayer: (actor, input) =>
+      guardDetail(async () => {
+        await rpc('admin_delete_player', { p_actor: actor.userId, p_player: input.playerId, p_reason: input.reason });
+        return okResult({ playerId: input.playerId });
+      }),
+
     // Adult players' profile (0012, D-100): read only for adult_confirmed rows, so a protected player's fields never leave the store
     getPlayerProfile: (o) =>
       guard(async () => {
@@ -825,6 +853,21 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
         const r = p.data.record;
         if (!r || p.data.problem) return failResult('INVALID', { form: p.data.problem ?? 'This submission cannot be added.' });
         const out = await rpc<{ id: string; slug: string }>('admin_add_submitted_tournament', { p_actor: actor.userId, p_lead: input.leadId, p_record: r, p_reason: input.reason });
+        return okResult({ tournamentId: out.id, slug: out.slug });
+      }),
+
+    // The owner adds a tournament (0028): the record is built here by the submission rule, never taken from the browser
+    createTournament: (actor, input) =>
+      guardDetail(async () => {
+        const { reason, ...fields } = input;
+        const options = newTournamentSlugOptions(fields);
+        const taken = new Set(options.length === 0 ? [] : (await select<{ slug: string }>('tournaments', `select=slug&slug=in.(${options.map(enc).join(',')})&limit=20`)).map((r) => r.slug));
+        const built = newTournamentRecord(fields, (s) => taken.has(s));
+        if (!built.ok) return failResult('INVALID', built.errors);
+        const r = built.record;
+        const year = r.editionYear === null ? 'is.null' : `eq.${r.editionYear}`;
+        if ((await select<{ id: string }>('tournaments', `select=id&series_key=eq.${enc(r.seriesKey)}&edition_year=${year}&limit=1`)).length > 0) return failResult('INVALID', { name: NEW_TOURNAMENT_DUPLICATE });
+        const out = await rpc<{ id: string; slug: string }>('admin_create_tournament', { p_actor: actor.userId, p_record: r, p_reason: reason });
         return okResult({ tournamentId: out.id, slug: out.slug });
       }),
 

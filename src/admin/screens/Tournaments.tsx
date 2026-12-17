@@ -15,7 +15,7 @@ const LEVEL_LABEL: Record<(typeof TOURNAMENT_LEVELS)[number], string> = {
   district: 'District', state: 'State', zonal: 'Zonal', national: 'National', open: 'Open', corporate: 'Corporate', veterans: 'Veterans', school_college: 'School or college', other: 'Other',
 };
 
-type Tab = 'submitted' | 'found' | 'approved';
+type Tab = 'submitted' | 'added' | 'found' | 'approved';
 const VISIBILITY = { public: 'Shown on the site', listed_no_player_pages: 'Listed only', hidden: 'Hidden' } as const;
 
 // What a details save really changes today (D-102): the tournament pages built from the videos are not published yet
@@ -29,19 +29,26 @@ export function Tournaments() {
   const q = useAsync(() => client.listTournamentCandidates(), []);
   const approvedQ = useAsync(() => client.listApprovedTournaments(), []);
   const [tab, setTab] = useState<Tab>('submitted');
+  const [adding, setAdding] = useState(false);
   // the memory store lists every tournament as a candidate; the database store lists pending ones only. Waiting = not approved yet.
   const waiting = (q.data ?? []).filter((t) => t.status === 'pending');
   const submitted = waiting.filter((t) => t.source === 'submitted');
-  const found = waiting.filter((t) => t.source !== 'submitted');
+  const added = waiting.filter((t) => t.source === 'admin');
+  const found = waiting.filter((t) => t.source === 'parsed');
   const approved = approvedQ.data ?? [];
-  const list = tab === 'submitted' ? submitted : tab === 'found' ? found : approved;
+  const list = tab === 'submitted' ? submitted : tab === 'added' ? added : tab === 'found' ? found : approved;
   const TABS: readonly (readonly [Tab, string])[] = [
     ['submitted', `Submitted by organizers (${submitted.length})`],
+    ['added', `Added by you (${added.length})`],
     ['found', `Found in video titles (${found.length})`],
     ['approved', `Approved (${approved.length})`],
   ];
   return (
     <div className="flex flex-col gap-4">
+      <div>
+        <Button variant="primary" onClick={() => setAdding(!adding)}>{adding ? 'Close new tournament' : 'New tournament'}</Button>
+      </div>
+      {adding ? <NewTournamentForm onDone={() => { setAdding(false); setTab('added'); }} /> : null}
       <div role="tablist" aria-label="Tournament lists" className="flex flex-wrap gap-2">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-tap rounded-md border px-3 text-small font-bold ${tab === k ? 'border-ps-court bg-ps-court text-ps-white' : 'border-line-strong bg-surface text-fg'}`}>{label}</button>
@@ -50,6 +57,8 @@ export function Tournaments() {
       <p className="text-fg-muted">
         {tab === 'submitted'
           ? 'Organizers send these through the website. Check the organizer is real before you approve.'
+          : tab === 'added'
+            ? 'Tournaments you added with "New tournament". Approve one to show it on the site; then add its events under Competitions.'
           : tab === 'found'
             ? 'Found in video titles. A tournament page needs 3 or more matches, or your approval.'
             : 'Tournaments you approved. Press "Details" to correct the name, place or dates, or to feature one.'}{' '}
@@ -57,9 +66,74 @@ export function Tournaments() {
       </p>
       {/* while a list reloads after a save, keep showing it, so other open Details forms keep what was typed */}
       <LoadState loading={tab === 'approved' ? approvedQ.loading && !approvedQ.data : q.loading && !q.data} error={tab === 'approved' ? approvedQ.error : q.error}>
-        {list.length > 0 ? list.map((t) => <Candidate key={t.id} t={t} approved={tab === 'approved'} />) : <Empty>{tab === 'submitted' ? 'No organizer submissions waiting.' : tab === 'found' ? 'No tournaments waiting for a decision.' : 'No approved tournaments yet.'}</Empty>}
+        {list.length > 0 ? list.map((t) => <Candidate key={t.id} t={t} approved={tab === 'approved'} />) : <Empty>{tab === 'submitted' ? 'No organizer submissions waiting.' : tab === 'added' ? 'Nothing you added is waiting. Press "New tournament" to add one.' : tab === 'found' ? 'No tournaments waiting for a decision.' : 'No approved tournaments yet.'}</Empty>}
       </LoadState>
     </div>
+  );
+}
+
+// The owner adds a tournament (0028). The address, year and region are worked out on the server by the same rule as an organizer
+// submission; it waits under "Added by you" until Approve, like every other tournament.
+type NewForm = { name: string; startDate: string; endDate: string; venue: string; city: string; district: string };
+const EMPTY_NEW: NewForm = { name: '', startDate: '', endDate: '', venue: '', city: '', district: '' };
+
+function NewTournamentForm({ onDone }: { onDone: () => void }) {
+  const { client, actor, notify, check, bump } = useAdmin();
+  const [f, setF] = useState<NewForm>(EMPTY_NEW);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, run] = useBusy();
+  const set = (k: keyof NewForm, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const err = (k: string) => (errors[k] ? <p role="alert" className="font-semibold text-ps-live">{errors[k]}</p> : null);
+  const opt = (v: string) => (v.trim() === '' ? null : v.trim());
+  const save = async () => {
+    const local: Record<string, string> = {};
+    if (f.name.trim().length < 2) local['name'] = 'Type the tournament name.';
+    if (f.startDate === '') local['startDate'] = 'Choose the first day.';
+    if (f.endDate !== '' && f.startDate !== '' && f.endDate < f.startDate) local['endDate'] = 'The last day must be on or after the first day.';
+    setErrors(local);
+    if (Object.keys(local).length > 0) return;
+    const r = await run(() =>
+      client.createTournament(actor, { name: f.name.trim(), startDate: f.startDate, endDate: opt(f.endDate), venue: opt(f.venue), city: opt(f.city), district: opt(f.district), reason: 'Tournament added by owner' }),
+    );
+    if (!r) return;
+    if (check(r)) {
+      notify('Added. It is waiting under "Added by you": approve it to show it on the site.');
+      setF(EMPTY_NEW);
+      bump();
+      onDone();
+    } else setErrors(r.errors ?? {});
+  };
+  return (
+    <form className={`${cardCls} flex flex-col gap-3`} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <p className="text-body font-bold">New tournament</p>
+      <p className="text-small text-fg-muted">It stays hidden until you approve it. After that, add its events (Men's singles and so on) under Competitions.</p>
+      <Field label="Name" htmlFor="nt-name" hint="For example Coimbatore District Open. The year is added from the first day.">
+        <TextInput id="nt-name" value={f.name} onChange={(v) => set('name', v)} maxLength={TOURNAMENT_LIMITS.name + 20} />
+      </Field>
+      {err('name')}
+      <Field label="First day" htmlFor="nt-start">
+        <TextInput id="nt-start" type="date" value={f.startDate} onChange={(v) => set('startDate', v)} />
+      </Field>
+      {err('startDate')}
+      <Field label="Last day" htmlFor="nt-end" hint="Leave empty for a one-day tournament.">
+        <TextInput id="nt-end" type="date" value={f.endDate} onChange={(v) => set('endDate', v)} />
+      </Field>
+      {err('endDate')}
+      <Field label="Venue" htmlFor="nt-venue" hint="Optional.">
+        <TextInput id="nt-venue" value={f.venue} onChange={(v) => set('venue', v)} maxLength={TOURNAMENT_LIMITS.venue + 20} />
+      </Field>
+      {err('venue')}
+      <Field label="City" htmlFor="nt-city" hint="Optional.">
+        <TextInput id="nt-city" value={f.city} onChange={(v) => set('city', v)} maxLength={TOURNAMENT_LIMITS.city + 20} />
+      </Field>
+      {err('city')}
+      <Field label="District" htmlFor="nt-district" hint="Optional. A Tamil Nadu district marks it as Tamil Nadu.">
+        <TextInput id="nt-district" value={f.district} onChange={(v) => set('district', v)} maxLength={TOURNAMENT_LIMITS.district + 20} />
+      </Field>
+      {err('district')}
+      {err('form')}
+      <div><Button type="submit" variant="primary" busy={busy}>Add tournament</Button></div>
+    </form>
   );
 }
 
@@ -99,6 +173,7 @@ function Candidate({ t, approved }: { t: TournamentCandidate; approved: boolean 
         <Badge>{REGION[t.region]}</Badge>
         <Badge>{t.matchCount} {t.matchCount === 1 ? 'match' : 'matches'}</Badge>
         {t.source === 'submitted' ? <Badge tone="warn">Submitted by organizer</Badge> : null}
+        {t.source === 'admin' ? <Badge>Added by you</Badge> : null}
         {t.isPromoted ? <Badge tone="good">Approved</Badge> : null}
         {approved ? <Badge tone={t.filmingPermission === 'granted' ? 'good' : 'warn'}>{`Filming permission: ${STATUS_LABEL[t.filmingPermission ?? 'unknown']}`}</Badge> : null}
         {approved ? <Badge tone={t.visibility === 'hidden' ? 'warn' : 'neutral'}>{VISIBILITY[t.visibility]}</Badge> : null}

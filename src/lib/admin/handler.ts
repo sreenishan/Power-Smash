@@ -76,6 +76,7 @@ const COMPETITION_SCHEMAS = {
     .strict(),
   'competition.addEntry': z.object({ eventId: uuid, players: z.array(uuid).min(1).max(2), seed: smallInt(1, 256).nullable(), status: z.enum(['pending', 'confirmed', 'waitlisted']), reason }).strict(),
   'competition.withdrawEntry': z.object({ entryId: uuid, reason }).strict(),
+  'competition.deleteEvent': z.object({ eventId: uuid, reason }).strict(),
   'competition.setEntry': z.object({ entryId: uuid, status: z.enum(['pending', 'confirmed', 'waitlisted', 'rejected']), seed: smallInt(1, 256).nullable(), reason }).strict(),
   'competition.generateDraw': z
     .object({ eventId: uuid, seed: smallInt(0, 4294967295).nullable().optional(), separateClubs: z.boolean(), seeds: smallInt(0, 64), groupCount: smallInt(1, 26).nullable().optional(), advancePerGroup: smallInt(1, 64).nullable().optional(), reason })
@@ -173,6 +174,8 @@ const SCHEMAS: Record<AdminActionName, z.ZodType> = {
   'players.getProfile': z.object({ playerId: uuid }).strict(),
   // generous bounds here; the exact limits (60/120/600 after trimming) are checked by validatePlayerProfile and by the SQL
   'players.updateProfile': z.object({ playerId: uuid, district: z.string().max(200).nullable(), academy: z.string().max(400).nullable(), bio: z.string().max(2000).nullable(), reason }).strict(),
+  'players.create': z.object({ name: z.string().max(200), reason }).strict(),
+  'players.delete': z.object({ playerId: uuid, reason }).strict(),
   'players.rename': z.object({ playerId: uuid, newDisplayName: z.string().trim().min(1).max(120), keepOldAsAlias: z.boolean().optional(), reason }).strict(),
   'players.confirmAdult': z.object({ playerIds: z.array(uuid).min(1).max(200), evidence: z.string().trim().min(3).max(500), reason }).strict(),
   'profileRequests.list': empty,
@@ -182,6 +185,10 @@ const SCHEMAS: Record<AdminActionName, z.ZodType> = {
   'tournaments.approved': empty,
   'tournaments.previewSubmission': z.object({ leadId: uuid }).strict(),
   'tournaments.addSubmission': z.object({ leadId: uuid, reason }).strict(),
+  // generous bounds here; the exact rules (the submission's rule, a real first day) are in newTournamentRecord and the SQL (0028)
+  'tournaments.create': z
+    .object({ name: z.string().max(200), startDate: isoDate, endDate: isoDate.nullable().optional(), venue: z.string().max(300).nullable().optional(), city: z.string().max(200).nullable().optional(), district: z.string().max(200).nullable().optional(), reason })
+    .strict(),
   'tournaments.permission': z.object({ tournamentId: uuid }).strict(),
   // generous bounds here; the exact rules (statuses, granted is complete, lengths, a past date) are in validatePermission
   'tournaments.setPermission': z
@@ -456,6 +463,8 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'players.merge': return fromStore(await s.mergePlayers(actor, input), cors);
     case 'players.split': return fromStore(await s.splitPlayer(actor, input), cors);
     case 'players.rename': return fromStore(await s.renamePlayer(actor, input), cors);
+    case 'players.create': return fromStore(await s.createPlayer(actor, input), cors);
+    case 'players.delete': return fromStore(await s.deletePlayer(actor, input), cors);
     case 'players.getProfile': return fromStore(await s.getPlayerProfile(input), cors);
     case 'players.updateProfile': return fromStore(await s.updatePlayerProfile(actor, input), cors);
     case 'players.confirmAdult': return fromStore(await s.confirmAdultBulk(actor, input), cors);
@@ -480,6 +489,7 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'tournaments.approved': return fromStore(await s.listApprovedTournaments(), cors);
     case 'tournaments.previewSubmission': return fromStore(await s.previewSubmission(input), cors);
     case 'tournaments.addSubmission': return fromStore(await s.addSubmission(actor, input), cors);
+    case 'tournaments.create': return fromStore(await s.createTournament(actor, input), cors);
     case 'tournaments.permission': return fromStore(await s.getFilmingPermission(input), cors);
     case 'tournaments.setPermission': return fromStore(await s.setFilmingPermission(actor, input), cors);
     case 'tournaments.details': return fromStore(await s.getTournamentDetails(input), cors);
@@ -496,6 +506,7 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'competition.ranking': return fromStore(await s.competitionRanking(input, actor), cors);
     case 'competition.settings': return fromStore(await s.competitionSettings(), cors);
     case 'competition.saveEvent': return fromStore(await s.competitionSaveEvent(actor, input), cors);
+    case 'competition.deleteEvent': return fromStore(await s.competitionDeleteEvent(actor, input), cors);
     case 'competition.addEntry': return fromStore(await s.competitionAddEntry(actor, input), cors);
     case 'competition.withdrawEntry': return fromStore(await s.competitionWithdrawEntry(actor, input), cors);
     case 'competition.setEntry': return fromStore(await s.competitionSetEntry(actor, input), cors);

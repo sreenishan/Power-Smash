@@ -60,6 +60,7 @@ export const METHOD_ACTION = {
   competitionApprovePointsTable: 'competition.approvePointsTable',
   competitionSearchPlayers: 'competition.searchPlayers',
   competitionCreatePlayer: 'competition.createPlayer',
+  competitionDeleteEvent: 'competition.deleteEvent',
 } as const satisfies Record<keyof CompetitionAdminStore, string>;
 
 export interface ScopeTarget {
@@ -249,6 +250,7 @@ export function createScopedCompetitionStore(inner: CompetitionAdminStore, actor
     competitionApprovePointsTable: (_a, input) => gate('competitionApprovePointsTable', o(input), () => inner.competitionApprovePointsTable(asActor, input)),
     competitionSearchPlayers: (_a, input) => gate('competitionSearchPlayers', o(input), () => inner.competitionSearchPlayers(asActor, input)),
     competitionCreatePlayer: (_a, input) => gate('competitionCreatePlayer', o(input), () => inner.competitionCreatePlayer(asActor, input)),
+    competitionDeleteEvent: (_a, input) => gate('competitionDeleteEvent', o(input), () => inner.competitionDeleteEvent(asActor, input)),
   };
 }
 

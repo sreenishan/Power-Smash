@@ -271,6 +271,8 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         return okResult(await b.saveEvent(actor, id, record, reason));
       }),
 
+    competitionDeleteEvent: (actor, input) => guard(async () => okResult(await b.deleteEvent(actor, input.eventId, input.reason))),
+
     competitionAddEntry: (actor, input) =>
       guard(async () => {
         const event = await loadEvent(input.eventId);
