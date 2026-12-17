@@ -117,7 +117,7 @@ function PlacementForm({ sponsors, onDone }: { sponsors: { id: string; name: str
         </Field>
       ) : null}
       {err('scopeKey')}
-      <Field label="Image file name (already uploaded to the images bucket)" htmlFor="pl-img"><TextInput id="pl-img" value={f.creativeDesktopPath} onChange={set('creativeDesktopPath')} placeholder="creatives/shop-banner.png" /></Field>
+      <Field label="Image file name (already uploaded to the creatives bucket in Supabase Storage)" htmlFor="pl-img" hint="Just the file name as uploaded, for example shop-logo.png. Do not type creatives/ in front."><TextInput id="pl-img" value={f.creativeDesktopPath} onChange={set('creativeDesktopPath')} placeholder="shop-logo.png" /></Field>
       <Field label="Phone-size image (optional)" htmlFor="pl-img2"><TextInput id="pl-img2" value={f.creativeMobilePath} onChange={set('creativeMobilePath')} /></Field>
       {err('creative')}
       <Field label="Describe the image in a few words" htmlFor="pl-alt"><TextInput id="pl-alt" value={f.alt} onChange={set('alt')} /></Field>

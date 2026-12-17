@@ -1151,3 +1151,15 @@
     forced-color-adjust: none;
   }
 }
+
+/* The admin's partner strips (PlacementSlot) on the home page and in the footer: room around the logos once they are drawn; an empty
+   strip collapses to nothing (PlacementSlot sets data-state). */
+@layer components {
+  .ps-home-slot .ps-slot[data-state='filled'],
+  .ps-footer-slot .ps-slot[data-state='filled'] {
+    padding-block: 2rem;
+  }
+  .ps-footer-slot .ps-slot[data-state='filled'] {
+    border-bottom: 1px solid var(--ps-line);
+  }
+}

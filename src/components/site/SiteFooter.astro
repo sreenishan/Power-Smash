@@ -10,6 +10,8 @@ import { path } from '../../lib/urls';
 import OwnerSection from './OwnerSection.astro';
 import Todo from './Todo.astro';
 import SponsorStrip from './SponsorStrip.astro';
+import PlacementSlot from './PlacementSlot.astro';
+import { footerSlotPage } from '../../lib/placements/footer-page';
 import WhatsAppButton from './WhatsAppButton.astro';
 import { whatsappTextForPath } from './whatsappText';
 import CirclePlay from '@lucide/astro/icons/circle-play';
@@ -24,9 +26,16 @@ const contactIncomplete = !site.legalName || !site.postalAddress || !site.phone 
 const telHref = site.phone ? `tel:${site.phone.replace(/[^\d+]/g, '')}` : null;
 
 const linkClass = 'ps-footer-link';
+// The admin's "Footer partner strip" (More, Sponsors): only on the pages footerSlotPage allows; drawn from /api/placements, no deploy.
+const footerSlot = footerSlotPage(Astro.url.pathname);
 ---
 <footer class="ps-surface-dark ps-footer">
   {!isHome && <SponsorStrip name="footer-partners-strip" class="border-b border-line" />}
+  {footerSlot && (
+    <div class="ps-container ps-footer-slot">
+      <PlacementSlot slot="footer_partner_strip" page={footerSlot} />
+    </div>
+  )}
 
   <div class="ps-container grid gap-12 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16 lg:py-20">
     <div class="flex flex-col gap-5">

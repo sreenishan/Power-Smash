@@ -14,6 +14,7 @@ import StatCounter from '../components/ui/StatCounter.astro';
 import PackageCard from '../components/ui/PackageCard.astro';
 import { cardGridClass } from '../components/ui/card-grid';
 import SponsorStrip from '../components/site/SponsorStrip.astro';
+import PlacementSlot from '../components/site/PlacementSlot.astro';
 import TournamentCard from '../components/site/TournamentCard.astro';
 import OwnerSection from '../components/site/OwnerSection.astro';
 import YouTubeVideos from '../components/site/YouTubeVideos.astro';
@@ -201,6 +202,10 @@ const routes = [
   <YouTubeVideos />
 
   <SponsorStrip name="home-partners-strip" />
+  {/* The admin's "Home partner strip" (More, Sponsors): drawn from /api/placements on each visit, no deploy; collapses when empty. */}
+  <div class="ps-container ps-home-slot">
+    <PlacementSlot slot="home_partner_strip" page={{ kind: 'home', isProtected: false, hasIndependentContent: true }} />
+  </div>
 
   <Section tone="court" pattern labelledBy="community-title">
     <SectionHeading id="community-title" title="Follow Power Smash" />
