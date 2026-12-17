@@ -9,13 +9,15 @@ interface Props {
   eventId: string | 'all';
   /** The region's heading (default "Live scores"). */
   heading?: string;
+  /** Open the Realtime connection only once a live match is found (the home page: most visitors never need one, VF-RT1). */
+  lazyRealtime?: boolean;
 }
-const { eventId, heading = 'Live scores' } = Astro.props;
+const { eventId, heading = 'Live scores', lazyRealtime = false } = Astro.props;
 const endpoint = eventId === 'all' ? '/api/live-scores/now' : `/api/live-scores/${eventId.toLowerCase()}`;
 // Instant updates (D-131): the PUBLIC Supabase URL and PUBLISHABLE key, only when features.liveRealtime is on.
 const rt = liveRealtimeInBuild() && env.supabaseUrl && env.supabasePublishableKey ? { url: env.supabaseUrl, key: env.supabasePublishableKey } : null;
 ---
-<section class="py-8" aria-labelledby="live-scores-title" data-live-scores data-endpoint={endpoint} data-rt-url={rt?.url} data-rt-key={rt?.key} hidden>
+<section class="py-8" aria-labelledby="live-scores-title" data-live-scores data-endpoint={endpoint} data-rt-url={rt?.url} data-rt-key={rt?.key} data-rt-lazy={lazyRealtime && rt ? 'true' : undefined} hidden>
   <div class="ps-container">
     <h2 id="live-scores-title" class="text-h3">{heading}</h2>
     <p class="mt-2 font-bold" aria-live="polite" data-live-summary></p>

@@ -57,6 +57,8 @@ export interface ResultView {
   games: GameScore[];
   round: RoundCode;
   court: string | null;
+  /** When the match row last changed (the confirmed result's time on the public view): orders the home page's latest results. */
+  updatedAt: string;
 }
 
 export interface GroupView {
@@ -233,6 +235,7 @@ function buildEventParts(ctx: EventContext) {
       games: gamesOf(m.id, false),
       round: m.round_code,
       court: m.court_label,
+      updatedAt: m.updated_at,
     }));
 
   const awaitingCount = ctx.matches.filter((m) => m.status === 'awaiting_result').length;
@@ -243,6 +246,34 @@ function slotView(slot: Slot, faces: Map<string, { face: SideFace; seed: number 
   if (slot.kind === 'bye') return { kind: 'bye' };
   if (slot.kind === 'tbd') return { kind: 'tbd' };
   return { kind: 'entry', players: playersOf(slot.entryId), seed: faces.get(slot.entryId)?.seed ?? null };
+}
+
+/** One confirmed result with where it was played: the home page's "Latest results" (newest first). */
+export interface LatestResult {
+  result: ResultView;
+  tournamentName: string;
+  eventTitle: string;
+  /** The event page (/competitions/<tournament>/<event>/). */
+  eventPath: string;
+}
+
+/**
+ * The newest confirmed results across every public tournament (by the match row's update time, newest first; ties by id so the order
+ * is stable). Only what the event pages already show: confirmed results, names already protected (Protected player).
+ */
+export function latestResults(site: Pick<CompetitionSite, 'tournaments'>, limit = 6): LatestResult[] {
+  const all: LatestResult[] = [];
+  for (const t of site.tournaments) {
+    for (const e of t.events) {
+      for (const r of e.results) all.push({ result: r, tournamentName: t.name, eventTitle: e.title, eventPath: e.path });
+    }
+  }
+  const time = (x: LatestResult) => {
+    const n = Date.parse(x.result.updatedAt);
+    return Number.isFinite(n) ? n : 0;
+  };
+  all.sort((x, y) => time(y) - time(x) || (x.result.id < y.result.id ? -1 : x.result.id > y.result.id ? 1 : 0));
+  return all.slice(0, Math.max(0, Math.floor(limit)));
 }
 
 /** The full knockout tree from the published draw lines; confirmed results advance winners. Null when the lines are not a bracket. */

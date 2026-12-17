@@ -337,7 +337,13 @@ export function startLiveScores(doc: Document = document): void {
   const parts = { root, summary, checked, list } as unknown as LiveParts;
   const rtUrl = root.dataset.rtUrl ?? '';
   const rtKey = root.dataset.rtKey ?? '';
-  let rt: RealtimeState | 'off' = rtUrl && rtKey ? 'connecting' : 'off';
+  // data-rt-lazy (the home page): open the Realtime connection only once the endpoint shows a live or paused match, so a visitor who
+  // just passes by never holds one of the plan's concurrent connections (VF-RT1: 200 on Free).
+  const lazy = root.dataset.rtLazy === 'true';
+  const rtWanted = Boolean(rtUrl && rtKey) && typeof WebSocket !== 'undefined';
+  let rt: RealtimeState | 'off' = rtWanted && !lazy ? 'connecting' : 'off';
+  let rtStarted = false;
+  let startRealtime: () => void = () => undefined;
   let kept: LiveData = { matches: [] };
   const recent = new Map<string, number>();
   const recentIds = () => new Set([...recent].filter(([, t]) => Date.now() - t < 60_000).map(([id]) => id));
@@ -350,7 +356,9 @@ export function startLiveScores(doc: Document = document): void {
     },
     draw: (data) => {
       kept = mergeAnswer(kept, data, recentIds());
-      return draw();
+      const shown = draw();
+      if (shown > 0) startRealtime();
+      return shown;
     },
     visible: () => doc.visibilityState === 'visible',
     now: () => Date.now(),
@@ -360,7 +368,7 @@ export function startLiveScores(doc: Document = document): void {
   });
   doc.addEventListener('visibilitychange', poller.visibilityChanged);
   poller.start();
-  if (rt === 'off' || typeof WebSocket === 'undefined') return;
+  if (!rtWanted) return;
   const realtime = createRealtime({
     supabaseUrl: rtUrl,
     publishableKey: rtKey,
@@ -381,5 +389,11 @@ export function startLiveScores(doc: Document = document): void {
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   });
-  realtime.start();
+  startRealtime = () => {
+    if (rtStarted) return;
+    rtStarted = true;
+    if (rt === 'off') rt = 'connecting';
+    realtime.start();
+  };
+  if (!lazy) startRealtime();
 }

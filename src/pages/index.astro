@@ -23,7 +23,13 @@ import { sponsorPackages } from '../content/sponsor-packages';
 import { tournaments, assertValidTournaments, splitTournaments } from '../content/tournaments';
 import { todayIst } from '../lib/dates';
 import { PAGE_META } from '../lib/seo';
-import { PLAYERS_SECTION, ROUTES } from '../lib/urls';
+import { COMPETITION_ROUTES, PLAYERS_SECTION, ROUTES, path } from '../lib/urls';
+import LiveScoresRegion from '../components/competition/live/LiveScoresRegion.astro';
+import MatchScoreboard from '../components/competition/MatchScoreboard.astro';
+import CompetitionSampleNotice from './competitions/_parts/CompetitionSampleNotice.astro';
+import { liveScoresInBuild } from '../lib/live-scores/in-build';
+import { loadCompetitionSite } from '../lib/competition/public/load';
+import { latestResults } from '../lib/competition/public/model';
 
 assertValidTournaments();
 const { upcoming } = splitTournaments(tournaments, todayIst());
@@ -35,6 +41,14 @@ const teaser = [
   ...products.filter((p) => p.suggestedLead),
   ...sponsorPackages.filter((p) => p.suggestedLead),
 ].slice(0, 3);
+
+// "On court now" (D-131): the live region of /scores/, hidden until a match is being scored; Realtime opens only once one is (lazy).
+const showLive = liveScoresInBuild();
+// "Latest results": the newest confirmed results of the competition pages (one snapshot per build, like /competitions/). Hidden
+// until there is one. Seed data carries the sample notice (and its release-gate Todo), exactly as on the competition pages.
+const competition = await loadCompetitionSite();
+const latest = latestResults(competition, 6);
+const resultsNow = new Date(competition.generatedAt);
 
 const h1 = site.tagline ?? 'Tamil Nadu badminton, on camera.';
 const meta = PAGE_META.home;
@@ -98,6 +112,8 @@ const routes = [
     </div>
   </section>
 
+  {showLive && <LiveScoresRegion eventId="all" heading="On court now" lazyRealtime />}
+
   <Section labelledBy="routes-title">
     <SectionHeading id="routes-title" title="How can we help?" />
     <ul class={`mt-8 ${cardGridClass(routes.length)}`}>
@@ -133,6 +149,26 @@ const routes = [
     </div>
     </div>
   </Section>
+
+  {latest.length > 0 && (
+    <Section tone="surface" labelledBy="results-title">
+      <CompetitionSampleNotice source={competition.source} />
+      <SectionHeading id="results-title" title="Latest results" lead="Confirmed results from tournaments that publish their draws on Power Smash." />
+      <ul class="mt-8 grid gap-6 lg:grid-cols-2" role="list">
+        {latest.map((x) => (
+          <li class="flex flex-col gap-2">
+            <p class="text-small font-semibold text-fg-muted">
+              <a href={path(x.eventPath)}>{x.tournamentName}: {x.eventTitle}</a>
+            </p>
+            <MatchScoreboard a={x.result.a} b={x.result.b} status={x.result.status} games={x.result.games} winner={x.result.winner} round={x.result.round} court={x.result.court} now={resultsNow} />
+          </li>
+        ))}
+      </ul>
+      <div class="mt-8">
+        <Button href={COMPETITION_ROUTES.index} variant="primary">See all draws and results</Button>
+      </div>
+    </Section>
+  )}
 
   <Section labelledBy="tournaments-title">
     {teaserTournaments.length > 0 ? (

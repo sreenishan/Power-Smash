@@ -33,14 +33,18 @@ export function loadCompetitionSite(): Promise<CompetitionSite> {
       if (!competitionInBuild()) return emptyCompetitionSite();
       const provider = selectCompetitionProvider();
       let data;
+      let source = provider.id;
       try {
         data = await provider.load();
       } catch (err) {
-        // Network failure (paused Supabase project, DNS error, timeout): warn and use seed data so the build completes.
+        // Network failure (paused Supabase project, DNS error, timeout): warn and use seed data so the build completes. The site is
+        // then marked as the SEED, so every page shows the sample notice and the strict release build refuses it (never fictional
+        // tournaments published as real ones, nor on the home page's latest results).
         console.warn(`competitions: provider "${provider.id}" failed (${(err as Error).message}); falling back to seed data.`);
         data = await competitionSeedProvider.load();
+        source = competitionSeedProvider.id;
       }
-      const site = buildCompetitionSite(data, { source: provider.id });
+      const site = buildCompetitionSite(data, { source });
       const d = site.dropped;
       if (d.tournaments + d.events + d.rankingSnapshots > 0) {
         console.warn(
