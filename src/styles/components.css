@@ -837,8 +837,9 @@
     }
   }
 
-  /* Compact nav for the narrow desktop range (1024–1280px) where all items + buttons must fit in one row */
-  @media (min-width: 64rem) and (max-width: 79.9375rem) {
+  /* Compact nav for the desktop range 1440–1919px where all items + buttons must fit in one row (full size from 1920px); below 1440px the header
+     uses the Menu button (SiteHeader min-[90rem] classes), since Draws & results and Live scores joined the row (D-115, D-131). */
+  @media (min-width: 90rem) and (max-width: 119.9375rem) {
     .ps-header-bar { gap: 0.75rem; }
     .ps-nav-link { padding-inline: 0.5rem; font-size: 1rem; letter-spacing: 0.03em; white-space: nowrap; }
     .ps-site-header .ps-btn-sm { padding-inline: 0.75rem; font-size: 1rem; white-space: nowrap; }

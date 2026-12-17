@@ -1,10 +1,13 @@
 // Navigation data for the header and footer (spec 6.2, limited to pages that EXIST in M1).
-// No Matches, Players, search, Live, Alerts or Send-your-video links until those pages exist (M2/M3).
+// No Matches, Players, search, Live, Alerts or Send-your-video links until those pages exist (M2/M3). Draws & results and Live
+// scores join through headerNavFor/footerGroupsFor only while this build carries /competitions/ and /scores/.
 // Audience entry points (D-024, D-025): organizers, sponsors, players and parents.
 // Every href is written through path() (src/lib/urls.ts, R-LINKS): internal pages end with a slash ("/services/").
 
 import { features as siteFeatures } from '../../content/legal/status';
-import { ARCHIVE_ROUTES, PLAYERS_SECTION, ROUTES, path } from '../../lib/urls';
+import { competitionInBuild } from '../../lib/competition/in-build';
+import { LIVE_COURTS_PATH, liveScoresInBuild } from '../../lib/live-scores/in-build';
+import { ARCHIVE_ROUTES, COMPETITION_ROUTES, PLAYERS_SECTION, ROUTES, path } from '../../lib/urls';
 
 export interface NavLink {
   readonly label: string;
@@ -27,10 +30,33 @@ export const headerNav: readonly NavLink[] = [
 /** Archive links (Matches, Players). Shown ONLY when features.archivePages is true (D-012 wording approved); see headerNavFor(). */
 export const archiveHeaderLinks: readonly NavLink[] = [link('Matches', ARCHIVE_ROUTES.matches), link('Players', ARCHIVE_ROUTES.players)];
 
-/** The header navigation for a feature set. With archivePages off it is exactly `headerNav`. */
-export function headerNavFor(flags: { readonly archivePages: boolean } = siteFeatures): readonly NavLink[] {
-  if (flags.archivePages !== true) return headerNav;
-  return [...headerNav.slice(0, 3), ...archiveHeaderLinks, ...headerNav.slice(3)];
+/** Draws and results (/competitions/) and the live courts page (/scores/). Shown only while this build carries those pages. */
+export const drawsLink: NavLink = link('Draws & results', COMPETITION_ROUTES.index);
+export const liveScoresLink: NavLink = link('Live scores', LIVE_COURTS_PATH);
+
+/**
+ * Which optional sections this build carries. `competitionPages` and `liveScores` mean "the page is in THIS build" (not just the
+ * legal switch): the competition pages also need the strict-build rule of competitionInBuild. Missing = off.
+ */
+export interface NavFlags {
+  readonly archivePages: boolean;
+  readonly competitionPages?: boolean;
+  readonly liveScores?: boolean;
+}
+
+/** What the shipped build carries (the defaults of headerNavFor and footerGroupsFor). */
+export function shippedNavFlags(): NavFlags {
+  return { archivePages: siteFeatures.archivePages, competitionPages: competitionInBuild(), liveScores: liveScoresInBuild() };
+}
+
+const extraLinks = (flags: NavFlags): NavLink[] => [...(flags.competitionPages === true ? [drawsLink] : []), ...(flags.liveScores === true ? [liveScoresLink] : [])];
+
+/** The header navigation for a feature set. With every optional section off it is exactly `headerNav`. */
+export function headerNavFor(flags: NavFlags = shippedNavFlags()): readonly NavLink[] {
+  const extra = extraLinks(flags);
+  if (flags.archivePages !== true && extra.length === 0) return headerNav;
+  const archive = flags.archivePages === true ? archiveHeaderLinks : [];
+  return [...headerNav.slice(0, 3), ...archive, ...headerNav.slice(3), ...extra];
 }
 
 export const bookCoverageLink: NavLink = link('Book coverage', ROUTES.book);
@@ -68,10 +94,19 @@ export const footerGroups: readonly FooterGroup[] = [
   },
 ];
 
-/** The footer groups for a feature set. With archivePages off it is exactly `footerGroups`; on, the archive links join "Players & parents". */
-export function footerGroupsFor(flags: { readonly archivePages: boolean } = siteFeatures): readonly FooterGroup[] {
-  if (flags.archivePages !== true) return footerGroups;
-  return footerGroups.map((g) => (g.title === 'Players & parents' ? { ...g, links: [...archiveHeaderLinks.map((l) => (l.label === 'Matches' ? link('Match videos', ARCHIVE_ROUTES.matches) : link('Player profiles', ARCHIVE_ROUTES.players))), ...g.links] } : g));
+/**
+ * The footer groups for a feature set. With every optional section off it is exactly `footerGroups`; the archive links join
+ * "Players & parents" at the front, Draws & results and Live scores after its Tournaments link.
+ */
+export function footerGroupsFor(flags: NavFlags = shippedNavFlags()): readonly FooterGroup[] {
+  const extra = extraLinks(flags);
+  if (flags.archivePages !== true && extra.length === 0) return footerGroups;
+  const archive = flags.archivePages === true ? archiveHeaderLinks.map((l) => (l.label === 'Matches' ? link('Match videos', ARCHIVE_ROUTES.matches) : link('Player profiles', ARCHIVE_ROUTES.players))) : [];
+  return footerGroups.map((g) => {
+    if (g.title !== 'Players & parents') return g;
+    const at = g.links.findIndex((l) => l.href === path(ROUTES.tournaments)) + 1;
+    return { ...g, links: [...archive, ...g.links.slice(0, at), ...extra, ...g.links.slice(at)] };
+  });
 }
 
 export const legalLinks: readonly NavLink[] = [
