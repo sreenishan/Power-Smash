@@ -147,11 +147,11 @@ describe('knockout draw', () => {
 
   it('confirmed results advance winners; a stored match with swapped sides is turned round to the draw order', () => {
     const qf3 = cols[0]!.matches[2]!;
-    expect(bracketMatchSummary(qf3)).toBe('Demo Vetri K versus Mock Siva P, winner Mock Siva P, walkover');
+    expect(bracketMatchSummary(qf3)).toBe('Demo Vetri K versus Mock Siva P, winner Mock Siva P, walkover, Sat, 7 Nov, 9:30 am, Court 2');
     const sf = cols[1]!.matches.map(bracketMatchSummary);
-    expect(sf[0]).toBe('[1] Demo Karthik R versus Protected player, winner [1] Demo Karthik R, score 21-12, 21-15');
+    expect(sf[0]).toBe('[1] Demo Karthik R versus Protected player, winner [1] Demo Karthik R, score 21-12, 21-15, Sat, 7 Nov, 3:00 pm, Court 1');
     // the second semi-final waits for its result to be confirmed: no winner, no score
-    expect(sf[1]).toBe('Mock Siva P versus [2] Mock Bala S, completed');
+    expect(sf[1]).toBe('Mock Siva P versus [2] Mock Bala S, completed, Sat, 7 Nov, 3:00 pm, Court 2');
     expect(bracketMatchSummary(cols[2]!.matches[0]!)).toBe('[1] Demo Karthik R versus To be decided, scheduled');
   });
 
@@ -172,7 +172,7 @@ describe('knockout draw', () => {
     const cols = bracketColumns(e.bracket ?? []);
     // as stored: two quarter-finals, two semi-finals, one final (no derived bye lines)
     expect(cols.map((c) => c.matches.length)).toEqual([2, 2, 1]);
-    expect(bracketMatchSummary(cols[1]!.matches[0]!)).toBe('Demo Karthik R versus Sample Arul T, winner Demo Karthik R, score 21-12, 21-15');
+    expect(bracketMatchSummary(cols[1]!.matches[0]!)).toBe('Demo Karthik R versus Sample Arul T, winner Demo Karthik R, score 21-12, 21-15, Sat, 7 Nov, 3:00 pm, Court 1');
     // the draw and the results list agree
     const r = e.results.find((x) => x.id === 'cm-ms-sf1')!;
     expect(r.winner).toBe('A');

@@ -127,6 +127,24 @@ export function formatShortInstantIst(iso: string): string {
   return shortInstantFormat.format(d);
 }
 
+let matchSlotFormat: Intl.DateTimeFormat | null = null;
+
+/** "Sat, 26 Sept, 4:05 pm" style (India time, weekday, no year), for the time under a match in a draw. Throws on an unreadable instant. */
+export function formatMatchSlotIst(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) throw new RangeError('Not an instant');
+  matchSlotFormat ??= new Intl.DateTimeFormat('en-IN', {
+    timeZone: TIME_ZONE,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return matchSlotFormat.format(d);
+}
+
 // ----------------------------------------------------------------------------- India time for forms (UTC+05:30 all year: India has no daylight saving)
 
 const IST_OFFSET = '+05:30';

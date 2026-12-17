@@ -328,6 +328,10 @@ function engineBracket(
     const hit = lookup(bm.a, bm.b, bm.round);
     if (hit && (bm.state === 'decided' || bm.state === 'abandoned')) applied.add(hit.m.id);
     const view: BracketMatchView = { id: bm.id, a: slotView(bm.a, faces, playersOf), b: slotView(bm.b, faces, playersOf) };
+    if (hit) {
+      view.startsAt = hit.m.scheduled_at;
+      view.court = hit.m.court_label;
+    }
     if (bm.state === 'decided' || bm.state === 'abandoned') {
       view.status = (bm.result?.status ?? 'completed') as MatchStatus;
       view.winner = bm.state === 'decided' && bm.winner ? (bm.a.kind === 'entry' && bm.a.entryId === bm.winner ? 'A' : 'B') : null;
@@ -361,6 +365,8 @@ function storedBracket(
       status: displayStatus(m.status),
       winner: confirmed && DECIDED.includes(m.status) ? m.winner_side : null,
       games: confirmed ? gamesOf(m.id, false) : [],
+      startsAt: m.scheduled_at,
+      court: m.court_label,
     };
     const list = rounds.get(m.round_code);
     if (list) list.push(view);

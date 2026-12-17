@@ -11,7 +11,7 @@
 // - Rankings are local and unofficial: the ranking label below is always shown, with the snapshot date, and a ranking stays
 //   marked as a draft until the owner approves publication (`ownerApproved` exactly true).
 // - Times are shown in India time (Asia/Kolkata) through src/lib/dates.ts (formatTimeIst, istDateOf; D-030).
-import { formatDate, formatTimeIst, isIsoDate, isZonedInstant, istDateOf } from '../../lib/dates';
+import { formatDate, formatTimeIst, isIsoDate, isZonedInstant, istDateOf, formatMatchSlotIst } from '../../lib/dates';
 import { categoryLabel, roundLabel as archiveRoundLabel, ROUND_ORDER } from '../../lib/archive/labels';
 import type { GameScore, MatchStatus, RoundCode, Side } from '../../lib/competition/types';
 
@@ -279,6 +279,10 @@ export interface BracketMatchView {
   status?: MatchStatus | null;
   winner?: Side | null;
   games?: readonly GameScore[] | null;
+  /** When the match is (or was) on court: an ISO instant with a zone; anything else is ignored. */
+  startsAt?: string | null;
+  /** Court label as stored ("1", "Centre court"); shown only when set. */
+  court?: string | number | null;
 }
 
 export interface BracketRoundView {
@@ -302,6 +306,21 @@ export function bracketColumns(rounds: readonly BracketRoundView[] | null | unde
 }
 
 /** A bye line: one side real, the other a bye. Shown as "advances without a match", never with a score or a winner mark. */
+/** "Sat, 26 Sept, 4:05 pm · Court 1" under a bracket match: only what is known (time, court, both or neither = ''). */
+export function bracketWhenWhere(m: Pick<BracketMatchView, 'startsAt' | 'court'>): string {
+  const parts: string[] = [];
+  if (isZonedInstant(m.startsAt)) {
+    try {
+      parts.push(formatMatchSlotIst(m.startsAt));
+    } catch {
+      // unreadable: leave the time out
+    }
+  }
+  const hasCourt = (typeof m.court === 'number' && Number.isFinite(m.court)) || (typeof m.court === 'string' && m.court.trim() !== '');
+  if (hasCourt) parts.push(courtText(m.court));
+  return parts.join(' · ');
+}
+
 export function isByeMatch(m: BracketMatchView): boolean {
   return m.a.kind === 'bye' || m.b.kind === 'bye';
 }
@@ -321,6 +340,8 @@ export function bracketMatchSummary(m: BracketMatchView): string {
   const score = gamesText(m.games);
   if (score) parts.push(`score ${score}`);
   if (!winA && !winB && !note) parts.push(statusText(m.status ?? 'scheduled').toLowerCase());
+  const where = bracketWhenWhere(m);
+  if (where) parts.push(where.replace(' · ', ', '));
   return parts.join(', ');
 }
 
