@@ -1,0 +1,415 @@
+/*
+ * Power Smash liquid glass design system (2026-12-18, branch design/liquid-glass, D-135).
+ *
+ * One file, loaded LAST by global.css, so it re-skins the whole site and the admin without touching any page logic. It sets:
+ *   1. the colour roles: near-black charcoal page, translucent dark glass surfaces, white and muted grey text, electric lime
+ *      accent, and green / amber / red status colours;
+ *   2. the glass recipes every component reads (cards, notes, bands, buttons, inputs, chips, header, menu, bottom bar, footer).
+ *
+ * Rules (performance and accessibility):
+ *   - Real blur (backdrop-filter) ONLY on floating layers: the header, the phone menu, the bottom bar, dialogs and toasts.
+ *     Cards and bands are translucent gradients without blur: on a dark page they look the same and cost nothing on a low-end
+ *     phone. Browsers without backdrop-filter, and visitors who ask for reduced transparency, get solid dark surfaces.
+ *   - Every former white surface (.ps-surface-light, .ps-card, .ps-note, .ps-hero-light) is now dark glass with light text, so
+ *     the old "white card needs dark text" rebinding is replaced by one dark text set here (contrast pairs at the end).
+ *   - Printable posters, the OBS overlay and the authenticator QR code keep their own white backgrounds on purpose.
+ */
+
+/* ------------------------------------------------------------------ 1. colour roles (all three theme selectors, so the old
+   light / dark-mode blocks in tokens.css cannot win) */
+:root,
+:root:not([data-theme="light"]),
+:root[data-theme="dark"],
+:root[data-theme="light"] {
+  color-scheme: dark;
+
+  /* palette */
+  --ps-charcoal: #0b1013; /* near-black page */
+  --ps-night: #0b1013;
+  --ps-glass-solid: #141c20; /* the fallback for glass when blur or transparency is off */
+  --ps-amber: #f5b942; /* status: waiting, check this */
+  --ps-amber-tint: rgb(245 185 66 / 0.14);
+
+  /* glass recipe parts */
+  --ps-glass-fill: linear-gradient(155deg, rgb(255 255 255 / 0.085) 0%, rgb(255 255 255 / 0.03) 55%, rgb(255 255 255 / 0.02) 100%);
+  --ps-glass-tint: rgb(18 26 30 / 0.62);
+  --ps-glass-edge: rgb(255 255 255 / 0.11);
+  --ps-glass-edge-strong: rgb(255 255 255 / 0.2);
+  --ps-glass-shine: inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 0 0 1px rgb(255 255 255 / 0.015);
+  --ps-glass-float: rgb(13 19 22 / 0.72); /* header, bottom bar, menu: blurred */
+  --ps-glass-blur: blur(18px) saturate(150%);
+
+  /* semantic roles */
+  --ps-bg: var(--ps-charcoal);
+  --ps-surface: var(--ps-glass-tint);
+  --ps-surface-hover: rgb(255 255 255 / 0.07);
+  --ps-fg: var(--ps-fog);
+  --ps-fg-muted: var(--ps-mist);
+  --ps-heading: var(--ps-white);
+  --ps-line: rgb(255 255 255 / 0.1);
+  --ps-line-strong: var(--ps-steel); /* input and outline-button edges: 3:1 or better (WCAG 1.4.11) */
+  --ps-link: var(--ps-volt);
+  --ps-link-hover: var(--ps-volt-hover);
+  --ps-focus: var(--ps-volt);
+  --ps-court-tint: rgb(95 211 165 / 0.13);
+  --ps-live-tint: rgb(255 120 108 / 0.14);
+  --ps-ink-text: var(--ps-fog);
+  --ps-ink-line: var(--ps-mist);
+  --ps-court-text: var(--ps-court-bright);
+  --ps-court-deep-text: var(--ps-court-bright-hover);
+  --ps-live-text: var(--ps-live-bright);
+  --ps-lines-on-light: url("/brand/court-lines.svg");
+  --ps-lines-on-light-opacity: 0.05;
+
+  /* depth: soft and low, so glass reads as layers, not slabs */
+  --ps-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 30px rgb(0 0 0 / 0.28);
+  --ps-shadow-raised: 0 2px 6px rgb(0 0 0 / 0.35), 0 20px 44px rgb(0 0 0 / 0.38);
+  --ps-shadow-overlay: 0 12px 28px rgb(0 0 0 / 0.5), 0 32px 64px rgb(0 0 0 / 0.45);
+
+  /* the page: near black with two soft lights (lime top right, court green bottom left) and a faint top sheen */
+  --ps-body-gradient:
+    radial-gradient(60rem 36rem at 100% -10%, rgb(198 244 50 / 0.1), transparent 60%),
+    radial-gradient(56rem 40rem at -10% 110%, rgb(11 110 79 / 0.22), transparent 62%),
+    radial-gradient(40rem 22rem at 50% -8%, rgb(255 255 255 / 0.04), transparent 70%);
+}
+
+@layer components {
+  /* ---------------------------------------------------------------- 2. every former white surface is dark glass */
+  .ps-surface-light,
+  .ps-card,
+  .ps-hero-light,
+  .ps-note {
+    color-scheme: dark;
+    --ps-bg: transparent;
+    --ps-surface: var(--ps-glass-tint);
+    --ps-fg: var(--ps-fog);
+    --ps-fg-muted: var(--ps-mist);
+    --ps-heading: var(--ps-white);
+    --ps-line: rgb(255 255 255 / 0.1);
+    --ps-line-strong: var(--ps-steel);
+    --ps-link: var(--ps-volt);
+    --ps-link-hover: var(--ps-volt-hover);
+    --ps-focus: var(--ps-volt);
+    --ps-court-tint: rgb(95 211 165 / 0.13);
+    --ps-live-tint: rgb(255 120 108 / 0.14);
+    --ps-ink-text: var(--ps-fog);
+    --ps-ink-line: var(--ps-mist);
+    --ps-court-text: var(--ps-court-bright);
+    --ps-court-deep-text: var(--ps-court-bright-hover);
+    --ps-live-text: var(--ps-live-bright);
+    --ps-surface-hover: rgb(255 255 255 / 0.07);
+    --ps-lines-on-light: url("/brand/court-lines.svg");
+    --ps-lines-on-light-opacity: 0.05;
+    color: var(--ps-fg);
+  }
+
+  /* a full-width "surface" band: a faint glass stripe, not a white slab */
+  .ps-surface-light:not(.ps-card):not(.ps-note) {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.015));
+    border-color: rgb(255 255 255 / 0.07);
+  }
+
+  /* ---------------------------------------------------------------- glass card (and every card inside a dark band) */
+  .ps-card,
+  .ps-surface-dark .ps-card,
+  .ps-surface-court .ps-card {
+    border: 1px solid var(--ps-glass-edge);
+    background: var(--ps-glass-fill), var(--ps-glass-tint);
+    box-shadow: var(--ps-glass-shine), var(--ps-shadow-card);
+    backdrop-filter: none;
+  }
+  .ps-card-hover:hover,
+  .ps-surface-dark .ps-card-hover:hover,
+  .ps-surface-court .ps-card-hover:hover {
+    transform: translateY(-3px);
+    border-color: var(--ps-glass-edge-strong);
+    background: linear-gradient(155deg, rgb(255 255 255 / 0.12) 0%, rgb(255 255 255 / 0.04) 60%), var(--ps-glass-tint);
+    box-shadow: var(--ps-glass-shine), var(--ps-shadow-raised), 0 0 0 1px rgb(198 244 50 / 0.08);
+  }
+  .ps-card-accent::before {
+    background: var(--ps-volt);
+    box-shadow: 0 0 12px rgb(198 244 50 / 0.45);
+  }
+
+  /* ---------------------------------------------------------------- hero bands */
+  .ps-hero-light {
+    background: transparent;
+  }
+  .ps-surface-dark {
+    --ps-bg: rgb(5 9 11 / 0.55);
+    --ps-surface: var(--ps-glass-tint);
+    --ps-line: rgb(255 255 255 / 0.1);
+    --ps-surface-hover: rgb(255 255 255 / 0.07);
+    background-color: var(--ps-bg);
+  }
+  .ps-surface-court {
+    --ps-bg: #07261c;
+    --ps-surface: rgb(11 110 79 / 0.35);
+    --ps-line: rgb(255 255 255 / 0.14);
+  }
+
+  /* ---------------------------------------------------------------- info note: glass with a lime edge */
+  .ps-note {
+    border: 1px solid var(--ps-glass-edge);
+    border-left: 3px solid var(--ps-volt);
+    background: var(--ps-glass-fill), var(--ps-glass-tint);
+    box-shadow: var(--ps-glass-shine), var(--ps-shadow-card);
+  }
+  .ps-note-icon {
+    color: var(--ps-volt);
+  }
+  .ps-note-band {
+    background: rgb(198 244 50 / 0.06);
+    border-bottom-color: rgb(198 244 50 / 0.16);
+  }
+
+  /* ---------------------------------------------------------------- buttons: lime gel, glass outline, glass quiet */
+  .ps-btn {
+    border-width: 1px;
+    border-radius: var(--ps-radius-pill);
+    letter-spacing: 0.015em;
+  }
+  .ps-btn:hover {
+    transform: translateY(-2px);
+  }
+  .ps-btn:active {
+    transform: translateY(1px) scale(0.985);
+  }
+  .ps-btn-volt,
+  .ps-btn-primary {
+    border-color: rgb(255 255 255 / 0.35);
+    background: linear-gradient(180deg, #dcff6a 0%, var(--ps-volt) 55%, #b2dc22 100%);
+    color: var(--ps-ink);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.55),
+      inset 0 -1px 0 rgb(0 0 0 / 0.12),
+      0 6px 18px rgb(198 244 50 / 0.22),
+      0 1px 2px rgb(0 0 0 / 0.4);
+  }
+  .ps-btn-volt:hover,
+  .ps-btn-primary:hover {
+    background: linear-gradient(180deg, #e6ff8c 0%, var(--ps-volt-hover) 55%, #c0e83a 100%);
+    color: var(--ps-ink);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.6),
+      inset 0 -1px 0 rgb(0 0 0 / 0.1),
+      0 10px 28px rgb(198 244 50 / 0.3),
+      0 1px 2px rgb(0 0 0 / 0.4);
+  }
+  .ps-btn-volt:active,
+  .ps-btn-primary:active {
+    box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.2), 0 2px 8px rgb(198 244 50 / 0.18);
+  }
+  .ps-btn-secondary {
+    border-color: rgb(198 244 50 / 0.55);
+    background: linear-gradient(180deg, rgb(198 244 50 / 0.1), rgb(198 244 50 / 0.03)), var(--ps-glass-tint);
+    color: var(--ps-volt);
+    box-shadow: var(--ps-glass-shine), 0 4px 14px rgb(0 0 0 / 0.25);
+  }
+  .ps-btn-secondary:hover {
+    border-color: var(--ps-volt);
+    background: linear-gradient(180deg, rgb(198 244 50 / 0.18), rgb(198 244 50 / 0.06)), var(--ps-glass-tint);
+    color: var(--ps-volt-hover);
+    box-shadow: var(--ps-glass-shine), 0 8px 22px rgb(198 244 50 / 0.12);
+  }
+  .ps-btn-quiet {
+    border-color: var(--ps-line-strong);
+    background: rgb(255 255 255 / 0.04);
+    color: var(--ps-fg);
+    box-shadow: var(--ps-glass-shine);
+  }
+  .ps-btn-quiet:hover {
+    border-color: var(--ps-fog);
+    background: rgb(255 255 255 / 0.09);
+    color: var(--ps-white);
+    box-shadow: var(--ps-glass-shine), 0 6px 18px rgb(0 0 0 / 0.25);
+  }
+  .ps-jump-link:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+
+  /* ---------------------------------------------------------------- chips and icon tiles */
+  .ps-chip {
+    border: 1px solid var(--ps-glass-edge);
+    background: rgb(255 255 255 / 0.06);
+    color: var(--ps-fg);
+    backdrop-filter: none;
+  }
+  .ps-chip-court {
+    border-color: rgb(95 211 165 / 0.35);
+    background: var(--ps-court-tint);
+    color: var(--ps-court-bright);
+  }
+  .ps-chip-live {
+    border-color: rgb(255 120 108 / 0.4);
+  }
+  .ps-icon-tile {
+    border: 1px solid rgb(198 244 50 / 0.22);
+    background: linear-gradient(155deg, rgb(198 244 50 / 0.16), rgb(198 244 50 / 0.04));
+    color: var(--ps-volt);
+    box-shadow: var(--ps-glass-shine);
+  }
+
+  /* ---------------------------------------------------------------- scoreboard: a glass panel with a lime rim */
+  .ps-scoreboard {
+    border: 1px solid var(--ps-glass-edge);
+    background: var(--ps-glass-fill), rgb(8 13 15 / 0.7);
+    box-shadow: var(--ps-glass-shine), var(--ps-shadow-card);
+    backdrop-filter: none; /* blur only on floating layers */
+  }
+
+  /* ---------------------------------------------------------------- floating header: a glass bar that sits off the edges */
+  .ps-site-header {
+    background: var(--ps-glass-float);
+    backdrop-filter: var(--ps-glass-blur);
+    border-bottom: 1px solid var(--ps-glass-edge);
+    box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.03), 0 8px 30px rgb(0 0 0 / 0.35);
+  }
+  .ps-site-header::after {
+    background: linear-gradient(90deg, transparent 0, rgb(198 244 50 / 0.7) 20%, rgb(198 244 50 / 0.15) 60%, transparent 100%);
+    height: 1px;
+  }
+  .ps-nav-link {
+    border-radius: var(--ps-radius-pill);
+  }
+  .ps-nav-link:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+  .ps-nav-link[aria-current="page"] {
+    background: rgb(198 244 50 / 0.1);
+    box-shadow: inset 0 0 0 1px rgb(198 244 50 / 0.25);
+  }
+  .ps-nav-link[aria-current="page"]::after {
+    display: none;
+  }
+  .ps-menu-button {
+    border: 1px solid var(--ps-glass-edge-strong);
+    border-radius: var(--ps-radius-pill);
+    background: rgb(255 255 255 / 0.05);
+    box-shadow: var(--ps-glass-shine);
+  }
+  .ps-menu-button:hover {
+    border-color: var(--ps-volt);
+    background: rgb(255 255 255 / 0.1);
+  }
+  .ps-menu-panel {
+    background: rgb(9 14 16 / 0.94);
+    backdrop-filter: var(--ps-glass-blur);
+    border-top: 1px solid var(--ps-glass-edge);
+  }
+  .ps-menu-panel .ps-nav-link {
+    border-radius: 0;
+  }
+  .ps-menu-panel .ps-nav-link[aria-current="page"] {
+    background: transparent;
+    box-shadow: none;
+  }
+  .ps-menu-panel .ps-nav-link[aria-current="page"]::after {
+    display: block;
+    background: var(--ps-volt);
+  }
+
+  /* ---------------------------------------------------------------- phone bottom bar: a floating glass dock */
+  .ps-bottom-nav {
+    inset-inline: 0.5rem;
+    bottom: 0.5rem;
+    border: 1px solid var(--ps-glass-edge);
+    border-radius: 1.375rem;
+    background: var(--ps-glass-float);
+    backdrop-filter: var(--ps-glass-blur);
+    box-shadow: var(--ps-glass-shine), 0 12px 32px rgb(0 0 0 / 0.5);
+    overflow: hidden;
+    padding-bottom: 0;
+    margin-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .ps-bottom-nav-cta {
+    border: 1px solid rgb(255 255 255 / 0.35);
+    background: linear-gradient(180deg, #dcff6a 0%, var(--ps-volt) 60%, #b2dc22 100%);
+    border-radius: 1rem;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 4px 14px rgb(198 244 50 / 0.25);
+  }
+
+  /* ---------------------------------------------------------------- footer: a deep glass slab */
+  .ps-footer {
+    border-top: 1px solid var(--ps-glass-edge);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.01)), #070b0d;
+    box-shadow: var(--ps-glass-shine);
+  }
+  .ps-social-link {
+    border: 1px solid var(--ps-glass-edge);
+    background: rgb(255 255 255 / 0.05);
+  }
+  .ps-social-link:hover {
+    border-color: var(--ps-volt);
+  }
+
+  /* ---------------------------------------------------------------- lime fills always carry dark ink text */
+  .bg-ps-volt,
+  .bg-ps-volt-hover {
+    --ps-ink-text: var(--ps-ink);
+    --ps-ink-line: var(--ps-ink);
+  }
+
+  /* ---------------------------------------------------------------- forms: glass fields, panel and buttons (src/components/forms) */
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+    color-scheme: dark;
+  }
+  .ps-glass-field {
+    background-color: rgb(0 0 0 / 0.25);
+  }
+  .ps-glass-field:hover {
+    border-color: var(--ps-fog);
+  }
+  .ps-glass-panel {
+    background: var(--ps-glass-fill), var(--ps-glass-tint);
+    border-color: var(--ps-glass-edge);
+    box-shadow: var(--ps-glass-shine), var(--ps-shadow-raised);
+  }
+  .ps-glass-btn-primary {
+    border: 1px solid rgb(255 255 255 / 0.35);
+    background: linear-gradient(180deg, #dcff6a 0%, var(--ps-volt) 55%, #b2dc22 100%);
+    color: var(--ps-ink);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 6px 18px rgb(198 244 50 / 0.22), 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+  .ps-glass-btn-primary:hover {
+    background: linear-gradient(180deg, #e6ff8c 0%, var(--ps-volt-hover) 55%, #c0e83a 100%);
+    color: var(--ps-ink);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 10px 26px rgb(198 244 50 / 0.3), 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+  .ps-glass-btn-quiet {
+    background: rgb(255 255 255 / 0.04);
+    box-shadow: var(--ps-glass-shine);
+  }
+  .ps-glass-btn-quiet:hover {
+    border-color: var(--ps-fog);
+    background: rgb(255 255 255 / 0.09);
+  }
+}
+
+/* ------------------------------------------------------------------ 3. fallbacks: no blur support, or reduced transparency
+   Write only the standard backdrop-filter property: the build adds the -webkit- copy for Safari. Writing both made the minifier
+   keep only the prefixed one, which Chrome ignores (the header was never blurred in Chrome before this change). */
+@supports not (backdrop-filter: blur(1px)) {
+  .ps-site-header,
+  .ps-bottom-nav,
+  .ps-menu-panel {
+    background: var(--ps-glass-solid);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --ps-glass-tint: var(--ps-glass-solid);
+    --ps-glass-float: var(--ps-glass-solid);
+    --ps-glass-fill: linear-gradient(var(--ps-glass-solid), var(--ps-glass-solid));
+  }
+  .ps-site-header,
+  .ps-bottom-nav,
+  .ps-menu-panel {
+    backdrop-filter: none;
+  }
+}
+
+/* Contrast, measured 2026-12-18 on the effective glass colours over the #0b1013 page (brightest corner #232a2d, hovered #2c3235;
+   WCAG AA needs 4.5:1 for text, 3:1 for control edges). Brightest corner / hovered:
+   fog 12.4 / 11.1, mist 7.0 / 6.2, volt 11.4 / 10.2, court-bright 7.9 / 7.0, live-bright 7.2 / 6.4, amber 8.3 / 7.4, white 14.6 / 13.0,
+   steel edge 3.7 / 3.3. Ink on the lime button 11.7 to 16.5. Court-bright on its tint 6.0, live-bright on its tint 5.8. */

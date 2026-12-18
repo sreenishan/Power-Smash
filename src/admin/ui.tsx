@@ -18,8 +18,8 @@ export function btnCls(variant: 'primary' | 'quiet' | 'danger' = 'quiet', small 
   return cx(
     'inline-flex items-center justify-center gap-2 rounded-md px-4 font-semibold no-underline ps-transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60',
     small ? 'min-h-tap text-small' : 'min-h-[3rem] text-body',
-    variant === 'primary' && 'bg-ps-court text-ps-white shadow-card hover:bg-ps-court-deep',
-    variant === 'quiet' && 'border border-line-strong bg-surface text-fg hover:border-ps-ink hover:bg-ps-court-tint',
+    variant === 'primary' && 'ps-admin-btn-primary',
+    variant === 'quiet' && 'ps-admin-btn-quiet border border-line-strong text-fg',
     variant === 'danger' && 'bg-ps-live text-ps-white shadow-card hover:opacity-90',
   );
 }

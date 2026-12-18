@@ -46,10 +46,10 @@ const { text, tone } = Astro.props;
     background: var(--ps-court-tint);
     color: var(--ps-court-text, var(--ps-court));
   }
-  /* ink: solid, the page's foreground as the fill and its background as the text, so it inverts on a dark surface */
+  /* ink: solid, the page's foreground (light on glass) as the fill and solid ink as the text */
   .ps-comp-badge-ink {
     background: var(--ps-fg);
-    color: var(--ps-bg);
+    color: var(--ps-ink);
   }
   .ps-comp-badge-live {
     background: var(--ps-live);

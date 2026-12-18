@@ -151,6 +151,7 @@ const hasStatus = rows.some((r) => r.statusText !== '');
     font-weight: 700;
   }
   .ps-schedule-match {
+    min-width: 16rem; /* the other columns never wrap; without this the names stack into very tall rows (the table scrolls sideways) */
     font-weight: 600;
   }
   .ps-schedule-vs {

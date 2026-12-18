@@ -21,7 +21,7 @@ export function StepIndicator({ current, titles }: StepIndicatorProps) {
         {titles.map((title, i) => (
           <div
             key={title}
-            className={`h-2 flex-1 -skew-x-12 rounded-sm ps-transition ${i < current ? 'bg-ps-court' : i === current ? 'bg-ps-court shadow-[0_0_0_2px_var(--ps-court-tint)]' : 'bg-line'}`}
+            className={`h-2 flex-1 -skew-x-12 rounded-sm ps-transition ${i < current ? 'bg-ps-volt' : i === current ? 'bg-ps-volt shadow-[0_0_0_2px_rgb(198_244_50/0.25)]' : 'bg-line'}`}
           />
         ))}
       </div>

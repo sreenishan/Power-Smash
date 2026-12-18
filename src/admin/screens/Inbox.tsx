@@ -31,7 +31,7 @@ export function Inbox() {
       <p className="text-fg-muted">Enquiries from the website. Contact details are visible only here, to you.</p>
       <div role="group" aria-label="Filter by stage" className="flex flex-wrap gap-2">
         {(['open', ...LEAD_STATUSES] as const).map((s) => (
-          <button key={s} aria-pressed={filter === s} onClick={() => setFilter(s)} className={cx('min-h-tap rounded-md border px-3 text-small font-bold', filter === s ? 'border-ps-court bg-ps-court text-ps-white' : 'border-line-strong bg-surface text-fg')}>
+          <button key={s} aria-pressed={filter === s} onClick={() => setFilter(s)} className={cx('min-h-tap rounded-md border px-3 text-small font-bold', filter === s ? 'border-ps-volt bg-ps-volt text-ps-ink' : 'border-line-strong bg-surface text-fg')}>
             {s === 'open' ? 'Open' : STATUS_LABELS[s]} {s === 'open' ? '' : `(${counts[s]})`}
           </button>
         ))}

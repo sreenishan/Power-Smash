@@ -15,7 +15,7 @@ interface Props {
 const { block } = Astro.props;
 const routes = block.k === 'routes' ? resolveContactRoutes(site, legalFacts.removalFormPath) : null;
 const buttonClass =
-  'inline-flex min-h-tap items-center rounded-md bg-ps-court px-4 py-2 font-semibold text-ps-white no-underline hover:bg-ps-court-deep';
+  'inline-flex min-h-tap items-center rounded-md ps-glass-btn-primary px-4 py-2 font-semibold no-underline';
 ---
 {block.k === 'p' && <p><LegalInline items={block.c} /></p>}
 {block.k === 'note' && <p class="ps-legal-note"><LegalInline items={block.c} /></p>}

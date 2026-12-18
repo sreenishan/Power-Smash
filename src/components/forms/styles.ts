@@ -3,7 +3,7 @@
 // never the decorative --ps-border), visible focus comes from the global :focus-visible rule in tokens.css.
 
 export const inputClass =
-  'block w-full min-h-[3.25rem] rounded-md border-2 border-line-strong bg-surface px-4 py-3 text-body text-fg shadow-[inset_0_1px_2px_rgb(11_20_22/0.06)] placeholder:text-fg-muted ps-transition hover:border-ps-ink focus-visible:border-ps-court focus-visible:shadow-[0_0_0_3px_var(--ps-court-tint)] disabled:opacity-60';
+  'block w-full min-h-[3.25rem] rounded-md border-2 border-line-strong bg-surface px-4 py-3 text-body text-fg shadow-[inset_0_1px_2px_rgb(11_20_22/0.06)] placeholder:text-fg-muted ps-transition hover:border-ps-ink ps-glass-field focus-visible:border-ps-volt focus-visible:shadow-[0_0_0_3px_rgb(198_244_50/0.18)] disabled:opacity-60';
 export const inputErrorClass = 'border-ps-live bg-ps-live-tint/40 hover:border-ps-live focus-visible:border-ps-live';
 
 export const labelClass = 'block text-body font-bold tracking-wide text-fg';
@@ -16,8 +16,8 @@ export const stackClass = 'flex flex-col gap-6';
 
 export const buttonBase =
   'inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-md px-6 py-2 font-[family-name:var(--ps-font-display)] text-[1.125rem] font-bold uppercase tracking-wider shadow-card ps-transition active:translate-y-px aria-disabled:cursor-wait aria-disabled:opacity-70 disabled:cursor-wait';
-export const buttonPrimary = `${buttonBase} bg-ps-court text-ps-white hover:bg-ps-court-deep hover:shadow-raised`;
-export const buttonQuiet = `${buttonBase} border-2 border-line-strong bg-surface text-fg hover:bg-ps-court-tint`;
+export const buttonPrimary = `${buttonBase} ps-glass-btn-primary`;
+export const buttonQuiet = `${buttonBase} ps-glass-btn-quiet border-2 border-line-strong text-fg`;
 
-export const panelClass = 'rounded-lg border border-line border-t-4 border-t-ps-court bg-surface p-5 shadow-raised sm:p-8';
+export const panelClass = 'rounded-lg border border-line border-t-4 border-t-ps-volt ps-glass-panel p-5 shadow-raised sm:p-8';
 export const alertPanelClass = 'rounded-lg border-2 border-ps-live border-l-8 bg-ps-live-tint p-5 text-ps-ink';

@@ -21,7 +21,7 @@ export function Videos() {
     <div className="flex flex-col gap-4">
       <div role="tablist" aria-label="Video tools" className="flex gap-2">
         {([['queue', 'Videos to check'], ['title', 'Title check']] as const).map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-tap rounded-md border px-3 text-small font-bold ${tab === k ? 'border-ps-court bg-ps-court text-ps-white' : 'border-line-strong bg-surface text-fg'}`}>{label}</button>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-tap rounded-md border px-3 text-small font-bold ${tab === k ? 'border-ps-volt bg-ps-volt text-ps-ink' : 'border-line-strong bg-surface text-fg'}`}>{label}</button>
         ))}
       </div>
       {tab === 'queue' ? <ReviewQueue /> : <Suspense fallback={<p className="text-fg-muted">Loading...</p>}><TitleCheck /></Suspense>}
