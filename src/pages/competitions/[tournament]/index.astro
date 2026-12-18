@@ -1,12 +1,19 @@
 ---
-// /competitions/<tournament-slug>/: the public events of one tournament, each linking to its own page. Static, no client JavaScript.
-// Names never appear on this page. SportsEvent structured data only for real data (never for the fictional seed).
+// /competitions/<tournament-slug>/: one tournament's hub (tournament platform phase 1): key figures, the champions of every decided
+// event, the events (each linking to its own page) and a link to every match by day. Static, no client JavaScript.
+// Names appear only in the champions list, through the page model (protect.ts; a junior event has no podium at all). SportsEvent structured data only for real data (never for the fictional seed).
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PageHero from '../../../components/ui/PageHero.astro';
 import Section from '../../../components/ui/Section.astro';
 import ChevronRight from '@lucide/astro/icons/chevron-right';
 import Users from '@lucide/astro/icons/users';
+import CalendarDays from '@lucide/astro/icons/calendar-days';
+import Trophy from '@lucide/astro/icons/trophy';
+import StatusBadge from '../../../components/competition/StatusBadge.astro';
+import TournamentFigures from '../../../components/competition/TournamentFigures.astro';
+import { sideName } from '../../../components/competition/helpers';
+import { PHASE_TITLE } from '../../../lib/competition/public/overview';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
 import { loadCompetitionSite } from '../../../lib/competition/public/load';
@@ -31,6 +38,8 @@ const updated = updatedText(generatedAt);
 const when = tournamentWhen(t);
 const place = tournamentPlace(t);
 const jsonLd = competitionTournamentJsonLd(t, source, Astro.site ?? Astro.url) ?? undefined;
+const champions = t.events.filter((e) => e.podium !== null);
+const players = (name: string): string[] => name.split(' / ');
 ---
 <BaseLayout
   title={titleWithBrand(`${t.name}: draws and results`)}
@@ -40,7 +49,49 @@ const jsonLd = competitionTournamentJsonLd(t, source, Astro.site ?? Astro.url) ?
   jsonLd={jsonLd}
 >
   <CompetitionSampleNotice source={source} />
-  <PageHero tone="dark" title={t.name} lead={place ? `${when} · ${place}` : when} crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name }]} />
+  <PageHero tone="dark" title={t.name} lead={place ? `${when} · ${place}` : when} crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name }]}>
+    <a class="ps-btn ps-btn-volt ps-btn-lg" href={t.matchesPath} data-all-matches-link>
+      <CalendarDays size={20} aria-hidden="true" />All matches by day
+    </a>
+  </PageHero>
+
+  <Section labelledBy="overview-title" compact>
+    <div class="flex flex-wrap items-center gap-3">
+      <h2 id="overview-title" class="text-h3">At a glance</h2>
+      <StatusBadge text={PHASE_TITLE[t.phase]} tone={t.phase === 'on_now' ? 'court' : 'neutral'} />
+    </div>
+    <div class="mt-6">
+      <TournamentFigures figures={t.figures} label={`${t.name} in figures`} />
+    </div>
+  </Section>
+
+  {champions.length > 0 && (
+    <Section labelledBy="champions-title" tone="surface">
+      <SectionHeading id="champions-title" title="Champions" />
+      <ul class="mt-8 grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3" data-champions>
+        {champions.map((e) => (
+          <li>
+            <article class="ps-card ps-card-hover group flex h-full items-start gap-4 p-5">
+              <span class="ps-icon-tile shrink-0"><Trophy size={22} aria-hidden="true" /></span>
+              <div class="min-w-0 [overflow-wrap:anywhere]">
+                <h3 class="text-small font-bold uppercase tracking-wider text-fg-muted">
+                  <a href={e.path} class="text-fg-muted no-underline after:absolute after:inset-0 hover:underline">{e.title}</a>
+                </h3>
+                <p class="mt-1 font-[family-name:var(--ps-font-display)] text-h4 font-extrabold leading-tight text-heading">
+                  {players(sideName(e.podium!.winner)).map((p, i, all) => <span class="sm:whitespace-nowrap">{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}
+                </p>
+                {e.podium!.runnerUp && (
+                  <p class="mt-1 text-small text-fg-muted">
+                    Runner-up: {players(sideName(e.podium!.runnerUp)).map((p, i, all) => <span class="sm:whitespace-nowrap">{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}
+                  </p>
+                )}
+              </div>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )}
 
   <Section labelledBy="events-title">
     <SectionHeading id="events-title" title="Events" />

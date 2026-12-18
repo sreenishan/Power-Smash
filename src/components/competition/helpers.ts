@@ -357,6 +357,8 @@ export interface ScheduleItem {
   /** Category code (MS, WD ...) or the event's own name. */
   event?: string | null;
   round?: string | null;
+  /** The organiser's match number within the event. */
+  matchNumber?: number | null;
   a: readonly PlayerRef[];
   b: readonly PlayerRef[];
   status?: MatchStatus | null;
@@ -364,6 +366,8 @@ export interface ScheduleItem {
 
 export interface ScheduleRow {
   id: string;
+  /** "7" for match 7; empty when there is no valid number. */
+  numberText: string;
   dateIso: string | null;
   dateText: string;
   timeText: string;
@@ -375,6 +379,11 @@ export interface ScheduleRow {
   statusText: string;
   /** Tone of the status chip (matchStatusTone); neutral when there is no status. */
   statusTone: BadgeTone;
+}
+
+/** "7" for match number 7; empty for a missing or invalid number. */
+export function matchNumberText(n: number | null | undefined): string {
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? String(n) : '';
 }
 
 /** "Court 3" for 3 or "3"; free text such as "Centre court" is kept; nothing -> "Court to be confirmed". */
@@ -413,6 +422,7 @@ export function scheduleRows(items: readonly ScheduleItem[] | null | undefined):
   });
   return decorated.map(({ it, ms, dateIso }) => ({
     id: it.id,
+    numberText: matchNumberText(it.matchNumber),
     dateIso,
     dateText: (dateIso && formatDateIst(dateIso)) || DATE_TBC_LABEL,
     timeText: (ms !== null && formatTimeIst(it.startsAt)) || TIME_TBC_LABEL,

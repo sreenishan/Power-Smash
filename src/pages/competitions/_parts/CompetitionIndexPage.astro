@@ -3,6 +3,8 @@
 // platform wave 3). Rendered by ../[...page].astro, which builds it only when competitionFixedPaths() says this build carries the
 // competition pages (never in the strict release build while features.competitionPages is off).
 // Static, no client JavaScript. Data through loadCompetitionSite() (one snapshot per build); names never appear on this page.
+// Tournaments are listed in three sections, On now, Upcoming and Completed (tournamentPhase in lib/competition/public/overview.ts,
+// as of the snapshot), with jump links in the hero; an empty section is left out.
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PageHero from '../../../components/ui/PageHero.astro';
 import Section from '../../../components/ui/Section.astro';
@@ -14,12 +16,22 @@ import Trophy from '@lucide/astro/icons/trophy';
 import StatusBadge from '../../../components/competition/StatusBadge.astro';
 import { tournamentStatusChip } from '../../../components/competition/helpers';
 import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
+import JumpNav from '../../../components/ui/JumpNav.astro';
+import { PHASE_ORDER, PHASE_TITLE } from '../../../lib/competition/public/overview';
 import { loadCompetitionSite } from '../../../lib/competition/public/load';
 import { eventCountText, tournamentPlace, tournamentWhen } from '../../../lib/competition/public/model';
 import { COMPETITION_ROUTES } from '../../../lib/urls';
 import { titleWithBrand } from '../../../lib/seo';
 
 const site = await loadCompetitionSite();
+const sections = PHASE_ORDER.map((phase) => ({
+  phase,
+  id: `tournaments-${phase.replace('_', '-')}`,
+  title: PHASE_TITLE[phase],
+  // upcoming soonest first; on now and completed most recent first (the model's order)
+  items: phase === 'upcoming' ? site.tournaments.filter((t) => t.phase === phase).reverse() : site.tournaments.filter((t) => t.phase === phase),
+})).filter((x) => x.items.length > 0);
+const jumpItems = sections.map((x) => ({ label: `${x.title} (${x.items.length})`, href: `#${x.id}` }));
 ---
 <BaseLayout
   title={titleWithBrand('Draws and results')}
@@ -28,7 +40,9 @@ const site = await loadCompetitionSite();
   noindex={site.source === 'seed'}
 >
   <CompetitionSampleNotice source={site.source} />
-  <PageHero tone="dark" title="Draws and results" lead="Entry lists, draws, order of play and results, as entered by the organisers." crumbs={[{ name: 'Draws and results' }]} />
+  <PageHero tone="dark" title="Draws and results" lead="Entry lists, draws, order of play and results, as entered by the organisers." crumbs={[{ name: 'Draws and results' }]}>
+    {jumpItems.length > 1 && <JumpNav slot="jump" items={jumpItems} label="Tournament sections" />}
+  </PageHero>
 
   <Section labelledBy="competitions-title">
     <SectionHeading id="competitions-title" title="Tournaments" />
@@ -37,37 +51,45 @@ const site = await loadCompetitionSite();
         <p>Draws and results appear here once an organiser publishes them.</p>
       </EmptyState>
     ) : (
-      <ul class="mt-8 grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3" data-competition-list>
-        {site.tournaments.map((t) => {
-          const chip = tournamentStatusChip(t.status);
-          const place = tournamentPlace(t);
-          return (
-            <li>
-              <article class="ps-card ps-card-hover ps-card-accent ps-comp-card group flex h-full flex-col p-5 pt-6">
-                <div class="pb-5">
-                  <p class="ps-eyebrow ps-num">{tournamentWhen(t)}</p>
-                  <h3 class="mt-2 text-h4">
-                    <a href={t.path} class="text-heading no-underline after:absolute after:inset-0 hover:underline">{t.name}</a>
-                  </h3>
-                  {place && (
-                    <p class="mt-2 flex items-start gap-2 text-fg-muted">
-                      <MapPin size={18} aria-hidden="true" class="mt-0.5 shrink-0 text-link" />
-                      <span>{place}</span>
-                    </p>
-                  )}
-                </div>
-                <div class="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
-                  <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-small">
-                    {chip && <StatusBadge text={chip.text} tone={chip.tone} />}
-                    <span class="ps-num font-semibold">{eventCountText(t.events.length)}</span>
-                  </p>
-                  <ChevronRight size={20} aria-hidden="true" class="shrink-0 text-link ps-transition group-hover:translate-x-0.5" />
-                </div>
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+      <div data-competition-list>
+        {sections.map((section) => (
+          <section aria-labelledby={section.id} class="mt-10 first:mt-8" data-phase={section.phase}>
+            <h3 id={section.id} class="text-h4 scroll-mt-24">{section.title} <span class="ps-num font-normal text-fg-muted">({section.items.length})</span></h3>
+            <ul class="mt-5 grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {section.items.map((t) => {
+                // while a tournament is on, say so rather than repeating the organiser's earlier "Scheduled"
+                const chip = t.phase === 'on_now' ? { text: PHASE_TITLE.on_now, tone: 'court' as const } : tournamentStatusChip(t.status);
+                const place = tournamentPlace(t);
+                return (
+                  <li>
+                    <article class="ps-card ps-card-hover ps-card-accent ps-comp-card group flex h-full flex-col p-5 pt-6">
+                      <div class="pb-5">
+                        <p class="ps-eyebrow ps-num">{tournamentWhen(t)}</p>
+                        <h4 class="mt-2 text-h4">
+                          <a href={t.path} class="text-heading no-underline after:absolute after:inset-0 hover:underline">{t.name}</a>
+                        </h4>
+                        {place && (
+                          <p class="mt-2 flex items-start gap-2 text-fg-muted">
+                            <MapPin size={18} aria-hidden="true" class="mt-0.5 shrink-0 text-link" />
+                            <span>{place}</span>
+                          </p>
+                        )}
+                      </div>
+                      <div class="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
+                        <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-small">
+                          {chip && <StatusBadge text={chip.text} tone={chip.tone} />}
+                          <span class="ps-num font-semibold">{eventCountText(t.events.length)}</span>
+                        </p>
+                        <ChevronRight size={20} aria-hidden="true" class="shrink-0 text-link ps-transition group-hover:translate-x-0.5" />
+                      </div>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
     )}
     {site.rankings.length > 0 && (
       <div class="ps-card ps-card-hover group mt-10 flex items-center gap-4 p-4 sm:p-5">

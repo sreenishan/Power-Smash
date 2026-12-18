@@ -36,6 +36,10 @@ const comp = (over: Partial<CompetitionTournamentPage> = {}): CompetitionTournam
   venue: 'Test Arena',
   status: 'published',
   events: [{ title: "Men's singles" }, { title: "Men's singles" }, { title: "Women's doubles" }] as unknown as CompetitionTournamentPage['events'],
+  matchesPath: '/competitions/demo-cup-2026/matches/',
+  phase: 'upcoming',
+  figures: { events: 3, entries: 0, played: 0, toPlay: 0, courts: 0 },
+  matches: [],
   ...over,
 });
 

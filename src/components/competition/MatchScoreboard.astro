@@ -23,6 +23,7 @@ import {
   freshnessWindowText,
   gamesWon,
   isWinner,
+  matchNumberText,
   outcomeNote,
   roundLabel,
   sideName,
@@ -40,6 +41,8 @@ interface Props {
   event?: string | null;
   round?: string | null;
   court?: string | number | null;
+  /** The organiser's match number within the event ("Match 7" in the context line). */
+  matchNumber?: number | null;
   /** The caller's claim that the match is live; shown only with a fresh lastUpdate. */
   live?: boolean;
   /** ISO instant (with zone) of the last score update. */
@@ -49,7 +52,7 @@ interface Props {
   freshnessMs?: number;
   headingLevel?: 2 | 3 | 4;
 }
-const { a, b, status, games, winner, event, round, court, live, lastUpdate, now, freshnessMs = LIVE_FRESHNESS_MS_DEFAULT, headingLevel = 3 } = Astro.props;
+const { a, b, status, games, winner, event, round, court, matchNumber, live, lastUpdate, now, freshnessMs = LIVE_FRESHNESS_MS_DEFAULT, headingLevel = 3 } = Astro.props;
 const Tag = headingLevel === 2 ? 'h2' : headingLevel === 4 ? 'h4' : 'h3';
 const badge = statusBadge({ live, status, lastUpdate, now, freshnessMs });
 const rows = displayGames(games);
@@ -59,7 +62,7 @@ const nameB = sideName(b);
 const winA = isWinner('A', winner, status);
 const winB = isWinner('B', winner, status);
 const note = outcomeNote(status);
-const context = [eventLabel(event), roundLabel(round), court != null && court !== '' ? courtText(court).replace(/ /g, '\u00a0') : ''].filter(Boolean).join(' · ');
+const context = [matchNumberText(matchNumber) ? `Match\u00a0${matchNumberText(matchNumber)}` : '', eventLabel(event), roundLabel(round), court != null && court !== '' ? courtText(court).replace(/ /g, '\u00a0') : ''].filter(Boolean).join(' · ');
 const updatedText = lastUpdate ? [formatDateIst(lastUpdate), formatTimeIst(lastUpdate)].filter(Boolean).join(', ') : '';
 const caption = `Game scores: ${nameA} versus ${nameB}`;
 // A doubles pair prints one player per line; the slash stays in the text (glued to the first name by a no-break space) so it

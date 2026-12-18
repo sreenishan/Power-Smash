@@ -22,7 +22,7 @@
 //    ties, no gaps), so a missing number never hints that a hidden player stands between two shown ones.
 //  - Freshness: the pages are a once-per-build snapshot, so they print when it was taken (updatedText).
 import { ageGroupLabel } from '../../archive/labels';
-import { formatDateRange, formatInstantIst, isIsoDate } from '../../dates';
+import { formatDateRange, formatInstantIst, isIsoDate, istDateOf } from '../../dates';
 import { absoluteUrl } from '../../urls';
 import { sportsEventJsonLd } from '../../jsonld';
 import { BYE, applyResult, createBracket, type Bracket, type Slot } from '../brackets';
@@ -44,8 +44,11 @@ import {
   type ScheduleItem,
   type SlotView,
 } from '../../../components/competition/helpers';
-import { competitionEventPath, competitionTournamentPath, eventCode, isCompetitionTournamentSlug } from './paths';
+import { competitionEventPath, competitionMatchesPath, competitionTournamentPath, eventCode, isCompetitionTournamentSlug } from './paths';
+import { tournamentFigures, tournamentPhase, type TournamentFigures, type TournamentPhase } from './overview';
 import { eventIsJunior, publicSide, rankingIsShowable, rankingRowIsShowable, type ProtectEvent, type SideFace } from './protect';
+import { computeStandings, type StandingResult, type StandingRow } from './standings';
+import { knockoutPodium, roundRobinPodium, type Podium } from './podium';
 import type { CompetitionEventRow, CompetitionSource, CompetitionTournamentRow, RawCompetitionData } from './provider';
 
 export interface ResultView {
@@ -57,13 +60,44 @@ export interface ResultView {
   games: GameScore[];
   round: RoundCode;
   court: string | null;
+  /** The organiser's match number within the event. */
+  matchNumber: number;
   /** When the match row last changed (the confirmed result's time on the public view): orders the home page's latest results. */
   updatedAt: string;
+}
+
+export interface GroupStandingRow extends StandingRow {
+  players: PlayerRef[];
+  seed: number | null;
 }
 
 export interface GroupView {
   label: string;
   entries: EntryItem[];
+  /** Standings from the group's confirmed results (./standings.ts); every entry has a row, played or not. */
+  standings: GroupStandingRow[];
+  /** Every match of the group is decided: the positions are final. */
+  complete: boolean;
+}
+
+/** One match of a tournament for its Matches page: every event, every round, played or not. */
+export interface TournamentMatchItem {
+  id: string;
+  matchNumber: number;
+  eventCode: string;
+  eventTitle: string;
+  eventPath: string;
+  round: RoundCode;
+  group: string | null;
+  startsAt: string | null;
+  court: string | null;
+  a: PlayerRef[];
+  b: PlayerRef[];
+  status: MatchStatus;
+  winner: Side | null;
+  games: GameScore[];
+  /** A confirmed result: winner and games are shown. */
+  confirmed: boolean;
 }
 
 export interface CompetitionEventPage {
@@ -90,6 +124,10 @@ export interface CompetitionEventPage {
   results: ResultView[];
   /** Finished matches whose result is not confirmed yet (shown with no winner and no score). */
   awaitingCount: number;
+  /** Winner, runner-up and third places once settled (./podium.ts); null before that, and always for a junior event. */
+  podium: Podium | null;
+  /** Every match of the event (for the tournament's Matches page). */
+  matches: Omit<TournamentMatchItem, 'eventCode' | 'eventTitle' | 'eventPath'>[];
 }
 
 export interface CompetitionTournamentPage {
@@ -103,6 +141,13 @@ export interface CompetitionTournamentPage {
   venue: string | null;
   status: string | null;
   events: CompetitionEventPage[];
+  /** /competitions/<slug>/matches/ */
+  matchesPath: string;
+  /** On now, Upcoming or Completed, as of the snapshot (./overview.ts). */
+  phase: TournamentPhase;
+  figures: TournamentFigures;
+  /** Every match of every event, for the Matches page (in event order; the page groups them by day). */
+  matches: TournamentMatchItem[];
 }
 
 export interface RankingPageItem {
@@ -186,7 +231,16 @@ function buildEventParts(ctx: EventContext) {
   const drawn = ctx.slots.filter((s) => s.entry_id !== null && s.is_bye !== true);
   const entries = drawn.map(entryItem);
 
-  // groups
+  // groups, each with its standings from the confirmed group results
+  const groupResults: StandingResult[] = ctx.matches
+    .filter((m) => (m.round_code === 'group' || m.round_code === 'league') && isConfirmedResult(m) && m.side_a_entry && m.side_b_entry)
+    .map((m) => ({
+      a: m.side_a_entry as string,
+      b: m.side_b_entry as string,
+      status: m.status,
+      winner: m.winner_side === 'A' || m.winner_side === 'B' ? m.winner_side : null,
+      games: (ctx.gamesByMatch.get(m.id) ?? []).map((g) => ({ a: g.points_a, b: g.points_b, finished: g.finished })),
+    }));
   const groups: GroupView[] = [];
   if (ctx.event.format !== 'knockout') {
     const byLabel = new Map<string, EntryItem[]>();
@@ -197,7 +251,14 @@ function buildEventParts(ctx: EventContext) {
       else byLabel.set(label, [entryItem(s)]);
     }
     for (const [label, list] of [...byLabel.entries()].sort((x, y) => x[0].localeCompare(y[0], 'en-IN', { numeric: true }))) {
-      groups.push({ label: label === '' ? 'Group' : /^group\b/i.test(label) ? label : `Group ${label}`, entries: list });
+      const table = computeStandings(list.map((e) => e.id), groupResults);
+      const byId = new Map(list.map((e) => [e.id, e]));
+      groups.push({
+        label: label === '' ? 'Group' : /^group\b/i.test(label) ? label : `Group ${label}`,
+        entries: list,
+        standings: table.rows.map((r) => ({ ...r, players: [...(byId.get(r.entryId)?.players ?? [])], seed: byId.get(r.entryId)?.seed ?? null })),
+        complete: table.complete,
+      });
     }
   }
 
@@ -218,6 +279,7 @@ function buildEventParts(ctx: EventContext) {
       startsAt: m.scheduled_at,
       court: m.court_label,
       round: m.round_code,
+      matchNumber: m.match_number,
       a: m.side_a_entry ? playersOf(m.side_a_entry) : [],
       b: m.side_b_entry ? playersOf(m.side_b_entry) : [],
       status: displayStatus(m.status),
@@ -235,11 +297,46 @@ function buildEventParts(ctx: EventContext) {
       games: gamesOf(m.id, false),
       round: m.round_code,
       court: m.court_label,
+      matchNumber: m.match_number,
       updatedAt: m.updated_at,
     }));
 
   const awaitingCount = ctx.matches.filter((m) => m.status === 'awaiting_result').length;
-  return { entries, groups, bracket, schedule, results, awaitingCount };
+
+  // winners: never for a junior event (nobody is named there)
+  let podium: Podium | null = null;
+  if (!eventIsJunior(ev)) {
+    if (ctx.event.format === 'round_robin') {
+      if (groups.length === 1) {
+        const only = groups[0]!;
+        const byId = new Map(only.entries.map((e) => [e.id, e.players]));
+        podium = roundRobinPodium({ rows: only.standings, complete: only.complete }, (id) => byId.get(id) ?? []);
+      }
+    } else {
+      podium = knockoutPodium(bracket);
+    }
+  }
+
+  const matches = [...ctx.matches]
+    .sort((x, y) => x.match_number - y.match_number)
+    .map((m) => {
+      const confirmed = isConfirmedResult(m);
+      return {
+        id: m.id,
+        matchNumber: m.match_number,
+        round: m.round_code,
+        group: m.group_label && m.group_label.trim() !== '' ? m.group_label.trim() : null,
+        startsAt: m.scheduled_at,
+        court: m.court_label,
+        a: m.side_a_entry ? playersOf(m.side_a_entry) : [],
+        b: m.side_b_entry ? playersOf(m.side_b_entry) : [],
+        status: displayStatus(m.status),
+        winner: confirmed && DECIDED.includes(m.status) && (m.winner_side === 'A' || m.winner_side === 'B') ? m.winner_side : null,
+        games: confirmed ? gamesOf(m.id, false) : [],
+        confirmed,
+      };
+    });
+  return { entries, groups, bracket, schedule, results, awaitingCount, podium, matches };
 }
 
 function slotView(slot: Slot, faces: Map<string, { face: SideFace; seed: number | null }>, playersOf: (id: string | null) => PlayerRef[]): SlotView {
@@ -420,6 +517,10 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
         venue: t.venue,
         status: t.status,
         events: [],
+        matchesPath: competitionMatchesPath(t.slug),
+        phase: 'upcoming',
+        figures: { events: 0, entries: 0, played: 0, toPlay: 0, courts: 0 },
+        matches: [],
       };
       pages.set(t.id, page);
     }
@@ -446,6 +547,23 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
       drawPublished: draw !== undefined,
       ...parts,
     });
+  }
+
+  // overview: every match of the tournament, its figures and its phase as of the snapshot
+  const today = istDateOf(raw.generatedAt);
+  const rawStatuses = groupBy(raw.matches, (m) => m.event_id);
+  for (const page of pages.values()) {
+    page.matches = page.events.flatMap((e) => e.matches.map((m) => ({ ...m, eventCode: e.code, eventTitle: e.title, eventPath: e.path })));
+    page.figures = tournamentFigures(page.events);
+    page.phase = tournamentPhase(
+      {
+        status: page.status,
+        startDate: page.startDate,
+        endDate: page.endDate,
+        matchStatuses: page.events.flatMap((e) => (rawStatuses.get(e.id) ?? []).map((m) => m.status)),
+      },
+      today,
+    );
   }
 
   const tournaments = [...pages.values()].sort(

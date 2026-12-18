@@ -51,6 +51,15 @@ const { text, tone } = Astro.props;
     background: var(--ps-fg);
     color: var(--ps-bg);
   }
+  /* A white card rebinds the text colour to ink but not the page background, so the inverted text must be white there; a dark
+     glass card (inside a dark or court band) has light text again, so the inverted text goes back to ink. */
+  :global(.ps-card) .ps-comp-badge-ink {
+    color: var(--ps-white);
+  }
+  :global(.ps-surface-dark .ps-card) .ps-comp-badge-ink,
+  :global(.ps-surface-court .ps-card) .ps-comp-badge-ink {
+    color: var(--ps-ink);
+  }
   .ps-comp-badge-live {
     background: var(--ps-live);
     color: var(--ps-white);

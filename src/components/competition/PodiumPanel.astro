@@ -1,0 +1,130 @@
+---
+// Winners of one event (tournament platform phase 1): winner, runner-up, and third place or the semi-finalists. Server-rendered.
+// Only rendered once the model has a settled podium (src/lib/competition/public/podium.ts). Places are words and a number, never
+// colour or a medal picture alone. Names through ./helpers.ts ("Protected player" stays so, D-012).
+// Surfaces use the shared ps-card class (white card, dark text, in light and dark mode alike; never var(--ps-surface) alone,
+// which is white in light mode while the section text stays light).
+import Trophy from '@lucide/astro/icons/trophy';
+import Medal from '@lucide/astro/icons/medal';
+import { sideName, type PlayerRef } from './helpers';
+
+interface Props {
+  winner: readonly PlayerRef[];
+  runnerUp: readonly PlayerRef[] | null;
+  third: readonly PlayerRef[] | null;
+  semiFinalists: ReadonlyArray<readonly PlayerRef[]>;
+  /** Heading id for aria-labelledby on the caller's section. */
+  headingId: string;
+  title?: string;
+}
+const { winner, runnerUp, third, semiFinalists, headingId, title = 'Winners' } = Astro.props;
+const places: Array<{ label: string; name: string; key: string }> = [
+  ...(runnerUp ? [{ label: 'Runner-up', name: sideName(runnerUp), key: 'runner-up' }] : []),
+  ...(third ? [{ label: 'Third place', name: sideName(third), key: 'third' }] : []),
+  ...semiFinalists.map((s, i) => ({ label: 'Semi-finalist', name: sideName(s), key: `semi-${i}` })),
+];
+const players = (name: string): string[] => name.split(' / ');
+---
+<div class="ps-podium" data-podium>
+  <h2 id={headingId} class="sr-only">{title}</h2>
+  <div class="ps-card ps-podium-winner">
+    <span class="ps-podium-icon"><Trophy size={28} aria-hidden="true" /></span>
+    <p>
+      <span class="ps-podium-label">Winner</span>
+      <span class="ps-podium-name">{players(sideName(winner)).map((p, i, all) => <span class="ps-podium-nw">{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}</span>
+    </p>
+  </div>
+  {places.length > 0 && (
+    <ul class="ps-podium-places">
+      {places.map((p) => (
+        <li class="ps-card ps-podium-place" data-podium-place={p.key}>
+          <Medal size={20} aria-hidden="true" class="ps-podium-medal" />
+          <p>
+            <span class="ps-podium-label">{p.label}</span>
+            <span class="ps-podium-place-name">{players(p.name).map((n, i, all) => <span class="ps-podium-nw">{n}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}</span>
+          </p>
+        </li>
+      ))}
+    </ul>
+  )}
+</div>
+
+<style>
+  .ps-podium {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+  @media (min-width: 48rem) {
+    .ps-podium {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      align-items: stretch;
+    }
+  }
+  .ps-podium-winner {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-radius: var(--ps-radius-lg);
+    box-shadow: inset 4px 0 0 var(--ps-volt), var(--ps-shadow-card);
+  }
+  .ps-podium-icon {
+    display: inline-flex;
+    flex: none;
+    width: 3.25rem;
+    height: 3.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--ps-volt);
+    color: var(--ps-ink);
+  }
+  .ps-podium-label {
+    display: block;
+    font-size: var(--ps-text-caption);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ps-fg-muted);
+  }
+  .ps-podium-name {
+    display: block;
+    margin-top: 0.125rem;
+    font-family: var(--ps-font-display);
+    font-size: var(--ps-text-h3);
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--ps-heading);
+  }
+  .ps-podium-winner > p,
+  .ps-podium-places p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 30rem) {
+    .ps-podium-nw {
+      white-space: nowrap;
+    }
+  }
+  .ps-podium-places {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .ps-podium-place {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--ps-radius-md);
+  }
+  .ps-podium-medal {
+    flex: none;
+    color: var(--ps-link);
+  }
+  .ps-podium-place-name {
+    display: block;
+    font-weight: 700;
+    color: var(--ps-heading);
+  }
+</style>

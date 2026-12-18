@@ -1,0 +1,59 @@
+---
+// A tournament's key figures as a row of tiles (tournament platform phase 1): events, entries, matches played, matches to play,
+// courts. Server-rendered. A figure of zero courts is left out (no courts set yet says nothing useful). Numbers are text with
+// their words, so they read the same to a screen reader.
+// Surfaces use the shared ps-card class (white card, dark text, in light and dark mode alike; never var(--ps-surface) alone,
+// which is white in light mode while the section text stays light).
+import type { TournamentFigures } from '../../lib/competition/public/overview';
+
+interface Props {
+  figures: TournamentFigures;
+  label: string;
+}
+const { figures, label } = Astro.props;
+const tiles = [
+  { n: figures.events, one: 'event', many: 'events' },
+  { n: figures.entries, one: 'entry', many: 'entries' },
+  { n: figures.played, one: 'match played', many: 'matches played' },
+  { n: figures.toPlay, one: 'match to play', many: 'matches to play' },
+  ...(figures.courts > 0 ? [{ n: figures.courts, one: 'court', many: 'courts' }] : []),
+];
+---
+<ul class="ps-figures" aria-label={label} data-tournament-figures>
+  {tiles.map((t) => (
+    <li class="ps-card ps-figure">
+      <span class="ps-figure-n ps-score">{t.n}</span>
+      <span class="ps-figure-label">{t.n === 1 ? t.one : t.many}</span>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .ps-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  @media (min-width: 40rem) {
+    .ps-figures {
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    }
+  }
+  .ps-figure {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 1rem 1.125rem;
+    border-radius: var(--ps-radius-lg);
+  }
+  .ps-figure-n {
+    font-size: clamp(2rem, 1.6rem + 1.5vw, 2.75rem);
+    line-height: 1;
+    color: var(--ps-heading);
+  }
+  .ps-figure-label {
+    font-size: var(--ps-text-small);
+    font-weight: 600;
+    color: var(--ps-fg-muted);
+  }
+</style>

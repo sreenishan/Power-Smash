@@ -23,6 +23,7 @@ const rows = scheduleRows(items);
 const hasEvent = rows.some((r) => r.eventText !== '');
 const hasRound = rows.some((r) => r.roundText !== '');
 const hasStatus = rows.some((r) => r.statusText !== '');
+const hasNumber = rows.some((r) => r.numberText !== '');
 ---
 <div class="ps-schedule" data-schedule>
   {rows.length === 0 ? (
@@ -36,6 +37,7 @@ const hasStatus = rows.some((r) => r.statusText !== '');
           <caption>{caption} <span class="font-normal text-fg-muted">(times in India time, IST)</span></caption>
           <thead>
             <tr>
+              {hasNumber && <th scope="col" class="ps-schedule-nocol"><abbr title="Match number">No.</abbr></th>}
               <th scope="col">Date</th>
               <th scope="col">Time</th>
               <th scope="col">Court</th>
@@ -48,6 +50,7 @@ const hasStatus = rows.some((r) => r.statusText !== '');
           <tbody>
             {rows.map((r) => (
               <tr data-schedule-row={r.id}>
+                {hasNumber && <td class="ps-num ps-schedule-no">{r.numberText || '–'}</td>}
                 <td class="ps-num ps-schedule-nowrap">{r.dateText}</td>
                 <td class="ps-num ps-schedule-nowrap ps-schedule-time">{r.timeText}</td>
                 <td class="ps-schedule-nowrap">{r.courtText}</td>
@@ -78,6 +81,7 @@ const hasStatus = rows.some((r) => r.statusText !== '');
               <p class="ps-schedule-card-match">{r.sideA} <span class="ps-schedule-vs">versus</span> {r.sideB}</p>
               <dl class="ps-schedule-facts">
                 <div><dt class="sr-only">Court</dt><dd><MapPin size={16} aria-hidden="true" />{r.courtText}</dd></div>
+                {r.numberText && <div><dt class="sr-only">Match number</dt><dd class="ps-num">Match {r.numberText}</dd></div>}
                 {r.roundText && <div><dt class="sr-only">Round</dt><dd>{r.roundText}</dd></div>}
                 {r.eventText && <div><dt class="sr-only">Event</dt><dd>{r.eventText}</dd></div>}
               </dl>
@@ -109,6 +113,16 @@ const hasStatus = rows.some((r) => r.statusText !== '');
   .ps-schedule-table {
     width: 100%;
     border-collapse: collapse;
+  }
+  .ps-schedule-table .ps-schedule-nocol,
+  .ps-schedule-table .ps-schedule-no {
+    width: 3.5rem;
+    padding-right: 0;
+    font-weight: 700;
+    color: var(--ps-fg-muted);
+  }
+  .ps-schedule-nocol abbr {
+    text-decoration: none;
   }
   .ps-schedule-table caption {
     padding: 0.875rem 1rem 0.75rem;
@@ -151,6 +165,7 @@ const hasStatus = rows.some((r) => r.statusText !== '');
     font-weight: 700;
   }
   .ps-schedule-match {
+    min-width: 16rem; /* the other columns never wrap; without this the names stack into very tall rows (the table scrolls sideways) */
     font-weight: 600;
   }
   .ps-schedule-vs {

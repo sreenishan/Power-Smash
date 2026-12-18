@@ -27,8 +27,8 @@ const pages = [
 const read = (f: string): string => readFileSync(f, 'utf8');
 
 describe('competition page sources', () => {
-  it('has the three routes, the two fixed page bodies and the notice', () => {
-    expect(routes.map((f) => relative(DIR, f).split('\\').join('/')).sort()).toEqual(['[...page].astro', '[tournament]/[event].astro', '[tournament]/index.astro']);
+  it('has the four routes, the two fixed page bodies and the notice', () => {
+    expect(routes.map((f) => relative(DIR, f).split('\\').join('/')).sort()).toEqual(['[...page].astro', '[tournament]/[event].astro', '[tournament]/index.astro', '[tournament]/matches.astro']);
     for (const p of pages) expect(files).toContain(p);
     expect(files.some((f) => f.endsWith('CompetitionSampleNotice.astro'))).toBe(true);
   });
@@ -42,8 +42,8 @@ describe('competition page sources', () => {
     expect(routes.some((f) => ['index.astro', 'rankings.astro'].includes(relative(DIR, f)))).toBe(false);
   });
 
-  it('the event and tournament pages say when the snapshot was taken', () => {
-    for (const f of [join(DIR, '[tournament]', '[event].astro'), join(DIR, '[tournament]', 'index.astro')]) {
+  it('the event, tournament and matches pages say when the snapshot was taken', () => {
+    for (const f of [join(DIR, '[tournament]', '[event].astro'), join(DIR, '[tournament]', 'index.astro'), join(DIR, '[tournament]', 'matches.astro')]) {
       const src = read(f);
       expect(src).toContain('updatedText(generatedAt)');
       expect(src).toContain('data-updated-note');

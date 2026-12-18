@@ -1,0 +1,68 @@
+---
+// /competitions/<tournament-slug>/matches/: every match of one tournament by day, across all its events (tournament platform
+// phase 1). Static list from the page model (src/lib/competition/public/model.ts, TournamentMatchItem); the MatchList component
+// adds filters for event, court, player name and finished / to play. A static route, so it wins over the [event] route; an event
+// code is always a category code ("ms", "xd-open"), never "matches" (paths.ts).
+// Names only through the page model and ./helpers.ts ("Protected player", D-012). A static page never says a match is in play
+// now: in-progress matches read "In progress", and the page prints when its snapshot was taken.
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import Section from '../../../components/ui/Section.astro';
+import EmptyState from '../../../components/ui/EmptyState.astro';
+import MatchList from '../../../components/competition/MatchList.astro';
+import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
+import { loadCompetitionSite } from '../../../lib/competition/public/load';
+import { tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import { matchDays } from '../../../lib/competition/public/overview';
+import type { CompetitionSource } from '../../../lib/competition/public/provider';
+import { COMPETITION_ROUTES } from '../../../lib/urls';
+import { titleWithBrand } from '../../../lib/seo';
+
+export const getStaticPaths = (async () => {
+  const site = await loadCompetitionSite();
+  return site.tournaments.map((t) => ({ params: { tournament: t.slug }, props: { t, source: site.source, generatedAt: site.generatedAt } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  t: CompetitionTournamentPage;
+  source: CompetitionSource;
+  generatedAt: string;
+}
+const { t, source, generatedAt } = Astro.props;
+const updated = updatedText(generatedAt);
+const place = tournamentPlace(t);
+const days = matchDays(t.matches);
+const events = t.events.map((e) => ({ code: e.code, title: e.title }));
+---
+<BaseLayout
+  title={titleWithBrand(`Matches: ${t.name}`)}
+  description={`Every match of ${t.name} by day: times, courts, events and results.`}
+  canonicalPath={t.matchesPath}
+  noindex={source === 'seed'}
+>
+  <CompetitionSampleNotice source={source} />
+  <PageHero
+    tone="dark"
+    eyebrow={t.name}
+    title="Matches"
+    lead={place ? `${tournamentWhen(t)} · ${place}` : tournamentWhen(t)}
+    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.path }, { name: 'Matches' }]}
+  />
+
+  <Section labelledBy="matches-title">
+    <h2 id="matches-title" class="sr-only">Matches by day</h2>
+    {updated && (
+      <p class="mb-6 max-w-2xl text-small text-fg-muted ps-num" data-updated-note>
+        {updated}. Times are India time (IST). Times, courts and matches shown as in progress may have changed since then.
+      </p>
+    )}
+    {t.matches.length === 0 ? (
+      <EmptyState title="No matches yet" level={3}>
+        <p>Matches appear here once the organiser publishes the draws and the order of play.</p>
+      </EmptyState>
+    ) : (
+      <MatchList days={days} events={events} label={`Matches of ${t.name}`} />
+    )}
+  </Section>
+</BaseLayout>

@@ -427,7 +427,7 @@ describe('component sources (markup only, safe)', () => {
     expect(src).not.toContain('TODO(owner)');
   });
   it('tables have captions and header cells', () => {
-    for (const file of ['ScheduleTable.astro', 'MatchScoreboard.astro', 'RankingTable.astro', 'EntryList.astro']) {
+    for (const file of ['ScheduleTable.astro', 'MatchScoreboard.astro', 'RankingTable.astro', 'EntryList.astro', 'StandingsTable.astro']) {
       const src = readFileSync(join(dir, file), 'utf8');
       expect(src, file).toMatch(/<caption/);
       expect(src, file).toMatch(/<th scope="col"/);

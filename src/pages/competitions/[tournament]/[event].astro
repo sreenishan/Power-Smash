@@ -8,7 +8,8 @@
 // nothing and the page has no client JavaScript; with it on, a small script fills its own region, and the word "Live" appears only
 // there, only for a point younger than the owner's window.
 // Registration (D-111): a link to /register/<tournament>/<event>/ shows only when this build carries that page (registrationInBuild).
-// Group events show the entries once, in their group tables (no second flat list). The draw band is a plain wrapper: BracketView
+// Group events show the entries once, in their standings tables (no second flat list). Winners (PodiumPanel) appear at the top once
+// the model has a settled podium (src/lib/competition/public/podium.ts); never for a junior event. The draw band is a plain wrapper: BracketView
 // names its own section, so there is no second, nested "Draw" region.
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
@@ -17,12 +18,15 @@ import Section from '../../../components/ui/Section.astro';
 import ClipboardPen from '@lucide/astro/icons/clipboard-pen';
 import Hourglass from '@lucide/astro/icons/hourglass';
 import ShieldCheck from '@lucide/astro/icons/shield-check';
+import CalendarDays from '@lucide/astro/icons/calendar-days';
 import EmptyState from '../../../components/ui/EmptyState.astro';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import BracketView from '../../../components/competition/BracketView.astro';
 import EntryList from '../../../components/competition/EntryList.astro';
 import MatchScoreboard from '../../../components/competition/MatchScoreboard.astro';
 import ScheduleTable from '../../../components/competition/ScheduleTable.astro';
+import StandingsTable from '../../../components/competition/StandingsTable.astro';
+import PodiumPanel from '../../../components/competition/PodiumPanel.astro';
 import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
 import LiveScores from '../../../components/competition/live/LiveScores.astro';
 import { loadCompetitionSite } from '../../../lib/competition/public/load';
@@ -72,7 +76,16 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
         <ClipboardPen size={20} aria-hidden="true" />Register for this event
       </a>
     )}
+    <a class="ps-btn ps-btn-quiet ps-btn-lg" href={t.matchesPath} data-all-matches-link>
+      <CalendarDays size={20} aria-hidden="true" />All matches of {t.name}
+    </a>
   </PageHero>
+
+  {e.podium && (
+    <Section labelledBy="winners-title" compact>
+      <PodiumPanel {...e.podium} headingId="winners-title" />
+    </Section>
+  )}
 
   {showFlatEntries && (
     <Section labelledBy="entries-title">
@@ -103,9 +116,13 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
           <span>This is a junior event. To protect young players, no player is named on this page.</span>
         </p>
       )}
-      <SectionHeading id="groups-title" title="Groups" />
-      <div class="mt-8 grid items-start gap-6 md:grid-cols-2">
-        {e.groups.map((g) => <EntryList caption={g.label} items={g.entries} />)}
+      <SectionHeading id="groups-title" title={e.groups.length === 1 ? 'Standings' : 'Group standings'} />
+      <p class="mt-4 max-w-2xl text-small text-fg-muted">
+        Ordered by matches won, then the match between two players level on wins, then game difference and point difference.
+        Only confirmed results count.
+      </p>
+      <div class="mt-8 grid max-w-4xl gap-6">
+        {e.groups.map((g) => <StandingsTable caption={g.label} rows={g.standings} complete={g.complete} />)}
       </div>
     </Section>
   )}
@@ -148,7 +165,7 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
       <ul class="mt-8 grid gap-4 sm:gap-6 lg:grid-cols-2">
         {e.results.map((r) => (
           <li>
-            <MatchScoreboard a={r.a} b={r.b} status={r.status} games={r.games} winner={r.winner} round={r.round} court={r.court} live={false} now={now} />
+            <MatchScoreboard a={r.a} b={r.b} status={r.status} games={r.games} winner={r.winner} round={r.round} court={r.court} matchNumber={r.matchNumber} live={false} now={now} />
           </li>
         ))}
       </ul>
