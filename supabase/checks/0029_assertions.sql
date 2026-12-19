@@ -73,7 +73,9 @@ begin
       raise exception 'ASSERT FAIL: moved to Tamil Nadu, an approved tournament is not public';
     end if;
     if (select count(*) from public.audit_log) <> n_audit + 1 then raise exception 'ASSERT FAIL: setting the region did not write exactly one audit row'; end if;
+    execute 'reset role';  -- the app schema is not readable by service_role
     if not exists (select 1 from app.public_tournament_ids where id = t) then raise exception 'ASSERT FAIL: the tournament is not in the public list after the move'; end if;
+    execute 'set local role service_role';
     perform public.admin_set_tournament_region(v_actor, t, 'unknown', r);
     if not exists (select 1 from public.tournaments where id = t and region = 'unknown' and visibility = 'listed_no_player_pages') then
       raise exception 'ASSERT FAIL: moved back, the tournament is not listed_no_player_pages';
