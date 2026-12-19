@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PG_BIN, PG_HOST, PG_PORT, ROOT, apply, binariesPresent, dropDb, isUp, psql, psqlFile } from './pg-local.mjs';
+import { PG_BIN, PG_HOST, PG_PORT, ROOT, apply, binariesPresent, dropDb, hasSupabaseStorage, isUp, needsSupabaseStorage, psql, psqlFile } from './pg-local.mjs';
 import { isMain } from './lib/is-main.mjs';
 
 export const SRC_DB = 'psdrill_src';
@@ -138,7 +138,10 @@ export function runDrill({ log = console.log, withAge = findAge() } = {}) {
     step('RLS on and no anon or authenticated grants after the restore');
 
     const checksDir = join(ROOT, 'supabase', 'checks');
+    // A check that reads Supabase Storage (for example 0030) runs only where Storage exists; the local PostgreSQL has none.
+    const storage = hasSupabaseStorage(DST_DB);
     for (const f of readdirSync(checksDir).filter((x) => x.endsWith('.sql')).sort()) {
+      if (!storage && needsSupabaseStorage(join(checksDir, f))) continue;
       const r = psqlFile(DST_DB, join(checksDir, f), { quiet: true });
       if (r.status !== 0 || !/assertions passed/i.test(r.stdout)) throw new Error(`check ${f} failed on the restored database: ${r.stderr || r.stdout}`);
     }
