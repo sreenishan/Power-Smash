@@ -8,14 +8,14 @@
 //   status   print whether the server is up
 //   reset    drop and re-create the database `psdev`
 //   apply    reset-free: create `psdev` if missing, run roles.sql, then every supabase/migrations/*.sql in order
-//   check    run every supabase/checks/*.sql against `psdev` (each must print an "ok" row)
+//   check    run every supabase/checks/*.sql against `psdev` (each must print an "ok" row; checks that read Supabase Storage are skipped)
 //   proposed apply roles, migrations AND supabase/proposed/*.sql in a fresh scratch database `psscratch`, then run the checks
 //   all      start, reset, apply, check, proposed (leaves the server running; use `stop` afterwards)
 //
 // The binaries are the official PostgreSQL 17 Windows zip from EnterpriseDB (tools/pg/pgsql/, git-ignored). The cluster has NO
 // password and listens on 127.0.0.1 only; it holds fictional test data and nothing else. Port 54329.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -147,10 +147,29 @@ export function apply(name = DEV_DB, { withProposed = false, quiet = false } = {
   }
 }
 
-/** Runs every check file; each ends with a select that returns an "ok: ..." row. Returns the list of ok lines. */
+/** True when the database has Supabase's Storage tables (a hosted project does; this plain local PostgreSQL does not). */
+export function hasSupabaseStorage(name) {
+  return psql(name, "select to_regclass('storage.buckets') is not null").stdout.trim() === 't';
+}
+
+/** True when a check file reads Supabase's Storage tables (`storage.*`), so it can run only where they exist. */
+export function needsSupabaseStorage(file) {
+  return /\bstorage\.\w+/.test(readFileSync(file, 'utf8'));
+}
+
+/**
+ * Runs every check file; each ends with a select that returns an "ok: ..." row. Returns the list of ok lines.
+ * A check that reads Supabase's Storage tables (`storage.*`, for example 0030) can only run on a Supabase project: it is
+ * skipped, with a "skipped" line, when the database has no `storage.buckets`. It still runs wherever Storage exists.
+ */
 export function check(name = DEV_DB) {
   const lines = [];
+  const storage = hasSupabaseStorage(name);
   for (const file of sqlFiles('supabase/checks')) {
+    if (!storage && needsSupabaseStorage(file)) {
+      console.log(`check ${name}: ${file.slice(ROOT.length + 1)} -> skipped (needs Supabase Storage, not in this local PostgreSQL)`);
+      continue;
+    }
     const res = psqlFile(name, file, { quiet: true });
     if (res.status !== 0) throw new Error(`check failed: ${file}\n${res.stderr}`);
     const ok = res.stdout.split(/\r?\n/).find((l) => /\bok\b/i.test(l) && /assertions passed/i.test(l));
