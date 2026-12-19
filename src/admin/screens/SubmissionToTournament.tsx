@@ -38,8 +38,22 @@ function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, run] = useBusy();
   const r = p.record;
-  const approved = p.addedAs !== null && (lead.status === 'won' || lead.status === 'completed');
-  const rejected = lead.status === 'lost';
+  // from the tournament as stored: approved = published or completed; where it is = its stored region (D-138), else what was typed
+  const approved = p.addedAs !== null && (p.addedAs.status === 'published' || p.addedAs.status === 'completed' || (p.addedAs.status === undefined && (lead.status === 'won' || lead.status === 'completed')));
+  const rejected = lead.status === 'lost' && !approved;
+  const inTamilNadu = (p.addedAs?.region ?? r?.region) === 'tamil_nadu';
+
+  const markTamilNadu = async () => {
+    if (!p.addedAs) return;
+    setErrors({});
+    const res = await run(() => client.setTournamentRegion(actor, { id: p.addedAs!.tournamentId, region: 'tamil_nadu', reason: `Organizer submission ${p.refCode}: owner confirmed the place is in Tamil Nadu` }));
+    if (!res) return;
+    if (check(res)) {
+      const deploy = (res.data as { deploy?: string }).deploy;
+      notify(deploy === 'requested' ? 'Done. The website is updating: it shows on the tournament list in about 3 minutes.' : 'Done. It shows on the tournament list after the next website update (press "Update the website").');
+      bump();
+    } else setErrors(res.errors ?? { form: 'That did not work. If it keeps failing, the database change 0029 is not applied yet.' });
+  };
 
   const decide = async (decision: SubmissionDecision) => {
     setErrors({});
@@ -53,11 +67,21 @@ function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
 
   if (approved) {
     return (
-      <p className="flex flex-wrap items-center gap-2">
-        <Badge tone="good">Approved</Badge>
-        <span className="text-small">On the tournament list.</span>
-        <a href={hashFor('tournaments')} className="text-small font-semibold">Open Tournaments</a>
-      </p>
+      <div className="flex flex-col gap-1">
+        <p className="flex flex-wrap items-center gap-2">
+          <Badge tone="good">Approved</Badge>
+          <span className="text-small">{inTamilNadu ? 'On the tournament list.' : 'Approved, but off the website: the place is not recognised as Tamil Nadu.'}</span>
+          <a href={hashFor('tournaments')} className="text-small font-semibold">Open Tournaments</a>
+        </p>
+        {r ? <p className="break-words text-small text-fg-muted">{r.name} · {when(r.startDate, r.endDate)} · {[r.venue, r.city, r.district].filter(Boolean).join(', ') || 'Place not given'}</p> : null}
+        {!inTamilNadu ? (
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <Button small variant="primary" busy={busy} onClick={() => void markTamilNadu()}>It is in Tamil Nadu</Button>
+            <span className="text-small text-fg-muted">Puts it on the website.</span>
+          </div>
+        ) : null}
+        {errors.form ? <p role="alert" className="font-semibold text-ps-live">{errors.form}</p> : null}
+      </div>
     );
   }
   return (

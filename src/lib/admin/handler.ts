@@ -186,6 +186,7 @@ const SCHEMAS: Record<AdminActionName, z.ZodType> = {
   'tournaments.previewSubmission': z.object({ leadId: uuid }).strict(),
   'tournaments.addSubmission': z.object({ leadId: uuid, reason }).strict(),
   'tournaments.decideSubmission': z.object({ leadId: uuid, decision: z.enum(['approve', 'reject']) }).strict(),
+  'tournaments.setRegion': z.object({ id: uuid, region: z.enum(['tamil_nadu', 'unknown']), reason }).strict(),
   // generous bounds here; the exact rules (the submission's rule, a real first day) are in newTournamentRecord and the SQL (0028)
   'tournaments.create': z
     .object({ name: z.string().max(200), startDate: isoDate, endDate: isoDate.nullable().optional(), venue: z.string().max(300).nullable().optional(), city: z.string().max(200).nullable().optional(), district: z.string().max(200).nullable().optional(), reason })
@@ -490,6 +491,14 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'tournaments.approved': return fromStore(await s.listApprovedTournaments(), cors);
     case 'tournaments.previewSubmission': return fromStore(await s.previewSubmission(input), cors);
     case 'tournaments.addSubmission': return fromStore(await s.addSubmission(actor, input), cors);
+    case 'tournaments.setRegion': {
+      const r = await s.setTournamentRegion(actor, input);
+      if (!r.ok || r.data.visibility !== 'public') return fromStore(r, cors);
+      // D-138: a tournament that just became public asks for a website update, like an approval (D-137)
+      const deploy = deps.dispatch ? ((await deps.dispatch('publish')).ok ? 'requested' : 'failed') : 'not_configured';
+      if (deploy === 'requested') await s.recordDispatch(actor, { kind: 'publish', ok: true });
+      return json({ ok: true, data: { ...r.data, deploy } }, 200, cors);
+    }
     case 'tournaments.decideSubmission': {
       const r = await s.decideSubmission(actor, input);
       if (!r.ok || r.data.decision !== 'approve' || !r.data.shownOnSite) return fromStore(r, cors);

@@ -281,7 +281,10 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
       const year = draft.record.editionYear === null ? 'is.null' : `eq.${draft.record.editionYear}`;
       duplicate = (await select<{ id: string }>('tournaments', `select=id&series_key=eq.${encodeURIComponent(draft.record.seriesKey)}&edition_year=${year}&limit=1`)).length > 0;
     }
-    return okResult(submissionPreview({ id: lead.id, refCode: lead.ref_code, payload }, { addedAs: link ? { tournamentId: link.tournament_id } : null, slugTaken: (s) => taken.has(s), isDuplicate: () => duplicate }));
+    // the tournament as stored now (D-137, D-138): whether it is approved and where it is, so the card says why it is or is not shown
+    const [stored] = link ? await select<{ status: string; region: string }>('tournaments', `select=status,region&id=eq.${encodeURIComponent(link.tournament_id)}&limit=1`) : [];
+    const addedAs = link ? { tournamentId: link.tournament_id, status: stored?.status, region: stored?.region } : null;
+    return okResult(submissionPreview({ id: lead.id, refCode: lead.ref_code, payload }, { addedAs, slugTaken: (s) => taken.has(s), isDuplicate: () => duplicate }));
   };
 
   // Filming permission (0016, D-105): private (a person's name), read with the service role; no row = unknown
@@ -908,6 +911,11 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
         return okResult({ id: input.id, details: v.value, fields });
       }),
 
+    setTournamentRegion: (actor, input) =>
+      guard(async () => {
+        const out = await rpc<{ id: string; region: 'tamil_nadu' | 'unknown'; visibility: string }>('admin_set_tournament_region', { p_actor: actor.userId, p_id: input.id, p_region: input.region, p_reason: input.reason });
+        return okResult({ id: out.id, region: out.region, visibility: out.visibility });
+      }),
     decideTournament: (actor, input) =>
       guard(async () => {
         await rpc('admin_decide_tournament', { p_actor: actor.userId, p_id: input.id, p_decision: input.decision, p_reason: input.reason });

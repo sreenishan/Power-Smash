@@ -686,7 +686,7 @@ export class MemoryAdminStore implements AdminClient {
     const slugs = new Set(Object.values(this.state.tournamentSlugs ?? {}));
     return okResult(
       submissionPreview({ id: lead.id, refCode: lead.refCode, payload: this.state.leadPayloads?.[leadId] ?? {} }, {
-        addedAs: tid ? { tournamentId: tid } : null,
+        addedAs: tid ? (() => { const t = this.state.tournaments.find((x) => x.id === tid); return { tournamentId: tid, status: t?.status, region: t?.region }; })() : null,
         slugTaken: (s) => slugs.has(s),
         isDuplicate: (key, year) => this.state.tournaments.some((t) => t.seriesKey === key && t.editionYear === year),
       }),
@@ -695,6 +695,18 @@ export class MemoryAdminStore implements AdminClient {
 
   async previewSubmission(opts: { leadId: string }): Promise<StoreResult<SubmissionPreview>> {
     return this.previewOf(opts.leadId);
+  }
+
+  // the same rules as public.admin_set_tournament_region (0029, D-138)
+  async setTournamentRegion(actor: Actor, input: { id: string; region: 'tamil_nadu' | 'unknown'; reason: string }): Promise<StoreResult<{ id: string; region: 'tamil_nadu' | 'unknown'; visibility: string }>> {
+    const t = this.state.tournaments.find((x) => x.id === input.id);
+    if (!t) return failResult('NOT_FOUND');
+    if (t.source !== 'submitted' && t.source !== 'admin') return failResult('INVALID', { form: 'Only a tournament from an organizer or added by you can be moved.' });
+    if ((t.status === 'published' || t.status === 'completed') && t.visibility !== 'hidden') t.visibility = input.region === 'tamil_nadu' ? 'public' : 'listed_no_player_pages';
+    t.region = input.region;
+    this.audit(actor, 'tournament.set_region', 'tournament', t.id, input.reason);
+    this.markDirty();
+    return okResult({ id: t.id, region: input.region, visibility: t.visibility });
   }
 
   async decideSubmission(actor: Actor, input: { leadId: string; decision: SubmissionDecision }): Promise<StoreResult<SubmissionDecisionResult>> {

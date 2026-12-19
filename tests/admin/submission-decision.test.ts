@@ -80,6 +80,55 @@ describe('Approve in one tap', () => {
   });
 });
 
+describe('"It is in Tamil Nadu" (D-138)', () => {
+  const offSite = async (dispatch: 'ok' | null = 'ok') => {
+    const s = await setup(dispatch);
+    s.store.state.leadPayloads = { ...s.store.state.leadPayloads, [SEED.l4]: { ...s.store.state.leadPayloads?.[SEED.l4], city: 'Demo Town', district: null } };
+    const id = (await json(await s.call('tournaments.decideSubmission', { leadId: SEED.l4, decision: 'approve' }))).data.tournamentId as string;
+    s.sent.length = 0;
+    return { s, id };
+  };
+
+  it('is owner-only and audited', () => {
+    expect(ADMIN_ACTIONS['tournaments.setRegion']).toMatchObject({ kind: 'write', roles: ['owner'], audited: true });
+  });
+
+  it('puts an approved tournament of an unrecognised place on the site and asks for a website update', async () => {
+    const { s, id } = await offSite();
+    expect(added(s)[0]).toMatchObject({ region: 'unknown', visibility: 'listed_no_player_pages' });
+    // the card reads the stored state: approved, not in Tamil Nadu
+    expect((await json(await s.call('tournaments.previewSubmission', { leadId: SEED.l4 }))).data.addedAs).toEqual({ tournamentId: id, status: 'published', region: 'unknown' });
+    const r = await s.call('tournaments.setRegion', { id, region: 'tamil_nadu', reason: 'Owner confirmed the place is in Tamil Nadu' });
+    expect(r.status).toBe(200);
+    expect((await json(r)).data).toMatchObject({ region: 'tamil_nadu', visibility: 'public', deploy: 'requested' });
+    expect(s.sent).toEqual(['publish']);
+    expect(added(s)[0]).toMatchObject({ region: 'tamil_nadu', visibility: 'public' });
+    expect((await json(await s.call('tournaments.previewSubmission', { leadId: SEED.l4 }))).data.addedAs).toMatchObject({ region: 'tamil_nadu' });
+    // approving again now reports it as shown
+    expect((await json(await s.call('tournaments.decideSubmission', { leadId: SEED.l4, decision: 'approve' }))).data.shownOnSite).toBe(true);
+  });
+
+  it('a hidden tournament stays hidden, and no update is asked for', async () => {
+    const { s, id } = await offSite();
+    await s.call('tournaments.decide', { id, decision: 'hide', reason: 'Owner hid it' });
+    const data = (await json(await s.call('tournaments.setRegion', { id, region: 'tamil_nadu', reason: 'Owner confirmed the place' }))).data;
+    expect(data).toMatchObject({ visibility: 'hidden' });
+    expect(data.deploy).toBeUndefined();
+    expect(s.sent).toEqual([]);
+  });
+
+  it('refuses a tournament read from video titles, international, no reason, and an editor', async () => {
+    const { s, id } = await offSite();
+    const parsed = s.store.state.tournaments.find((t) => t.source === 'parsed')!;
+    expect((await s.call('tournaments.setRegion', { id: parsed.id, region: 'tamil_nadu', reason: 'Owner confirmed the place' })).status).toBe(400);
+    expect((await s.call('tournaments.setRegion', { id, region: 'international', reason: 'Owner confirmed the place' })).status).toBe(400);
+    expect((await s.call('tournaments.setRegion', { id, region: 'tamil_nadu' })).status).toBe(400);
+    const editor = await signToken(s.keys, { sub: EDITOR_ID });
+    expect((await s.call('tournaments.setRegion', { id, region: 'tamil_nadu', reason: 'Owner confirmed the place' }, editor)).status).toBe(403);
+    expect(added(s)[0]!.region).toBe('unknown');
+  });
+});
+
 describe('Reject in one tap', () => {
   it('marks the enquiry Lost and creates no tournament', async () => {
     const s = await setup('ok');

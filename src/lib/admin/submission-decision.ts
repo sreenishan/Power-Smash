@@ -51,5 +51,7 @@ export async function decideSubmission(store: Steps, actor: Actor, input: { lead
   const d = await store.decideTournament(actor, { id: tournamentId, decision: 'promote', reason: `Organizer submission ${preview.refCode} approved by owner` });
   if (!d.ok) return d;
   const l = await store.updateLead(actor, { id: input.leadId, to: 'won' });
-  return okResult({ decision: 'approve', tournamentId, shownOnSite: preview.record?.region === 'tamil_nadu', leadUnchanged: !l.ok });
+  // where it is: the tournament's stored region when it was added earlier (the owner may have corrected it, D-138), else the computed one
+  const region = preview.addedAs?.region ?? preview.record?.region;
+  return okResult({ decision: 'approve', tournamentId, shownOnSite: region === 'tamil_nadu', leadUnchanged: !l.ok });
 }

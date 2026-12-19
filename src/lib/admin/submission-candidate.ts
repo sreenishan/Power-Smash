@@ -150,18 +150,19 @@ export interface SubmissionPreview {
   dropped: SubmissionField[];
   /** A plain-English reason the button is off, or null. */
   problem: string | null;
-  /** Set once the submission is in the tournament list. */
-  addedAs: { tournamentId: string } | null;
+  /** Set once the submission is in the tournament list; `status` and `region` are the tournament's as stored now (D-137, D-138). */
+  addedAs: { tournamentId: string; status?: string; region?: string } | null;
 }
 
 /** The preview from what a store read. `isDuplicate` says whether a tournament with the record's series key and year exists. */
 export function submissionPreview(
   lead: { id: string; refCode: string; payload: SubmissionPayload },
-  ctx: { addedAs: { tournamentId: string } | null; slugTaken: (slug: string) => boolean; isDuplicate: (seriesKey: string, year: number | null) => boolean },
+  ctx: { addedAs: SubmissionPreview['addedAs']; slugTaken: (slug: string) => boolean; isDuplicate: (seriesKey: string, year: number | null) => boolean },
 ): SubmissionPreview {
   const base = { leadId: lead.id, refCode: lead.refCode, addedAs: ctx.addedAs };
-  if (ctx.addedAs) return { ...base, record: null, dropped: [], problem: SUBMISSION_MESSAGES.added };
   const c = candidateFromSubmission(lead.payload, ctx.slugTaken);
+  // already in the list: still show what was submitted (name, dates, place, region) so the card can say why it is or is not shown (D-137)
+  if (ctx.addedAs) return { ...base, record: c.ok ? c.record : null, dropped: c.ok ? c.dropped : [], problem: SUBMISSION_MESSAGES.added };
   if (!c.ok) return { ...base, record: null, dropped: [], problem: SUBMISSION_MESSAGES[c.reason] };
   if (ctx.isDuplicate(c.record.seriesKey, c.record.editionYear)) return { ...base, record: c.record, dropped: c.dropped, problem: SUBMISSION_MESSAGES.duplicate };
   return { ...base, record: c.record, dropped: c.dropped, problem: null };

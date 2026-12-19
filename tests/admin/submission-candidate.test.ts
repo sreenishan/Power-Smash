@@ -178,6 +178,16 @@ describe('supabase store with a fake PostgREST', () => {
     expect(rpcCalls(calls)[1]!.body).toMatchObject({ p_id: 'b0000000-0000-4000-8000-000000000001', p_decision: 'promote' });
   });
 
+  it('sets the region through admin_set_tournament_region (0029, D-138)', async () => {
+    const { calls, store } = fake();
+    const r = await store.setTournamentRegion(ACTOR, { id: 'b0000000-0000-4000-8000-000000000009', region: 'tamil_nadu', reason: 'Owner confirmed the place' });
+    expect(r.ok).toBe(true);
+    const rpc = rpcCalls(calls);
+    expect(rpc).toHaveLength(1);
+    expect(rpc[0]!.url).toBe(`${URL_OK}/rest/v1/rpc/admin_set_tournament_region`);
+    expect(rpc[0]!.body).toEqual({ p_actor: ACTOR.userId, p_id: 'b0000000-0000-4000-8000-000000000009', p_region: 'tamil_nadu', p_reason: 'Owner confirmed the place' });
+  });
+
   it('one-step Approve of a listing added earlier only approves it (no second add)', async () => {
     const { calls, store } = fake({ linked: true });
     const r = await store.decideSubmission(ACTOR, { leadId: L4, decision: 'approve' });

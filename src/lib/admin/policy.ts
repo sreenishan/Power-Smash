@@ -61,6 +61,7 @@ export const ADMIN_ACTIONS = {
   'tournaments.previewSubmission': ownerRead,
   'tournaments.addSubmission': ownerWrite,
   'tournaments.decideSubmission': ownerWrite,
+  'tournaments.setRegion': ownerWrite,
   'tournaments.create': ownerWrite,
   'tournaments.permission': ownerRead,
   'tournaments.setPermission': ownerWrite,

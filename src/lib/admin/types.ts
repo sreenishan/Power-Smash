@@ -372,6 +372,8 @@ export interface AdminStore
   listApprovedTournaments(): Promise<StoreResult<TournamentCandidate[]>>;
   /** What adding an organizer's tournament_submission lead to the tournament list would create (D-103). No contact detail. */
   previewSubmission(opts: { leadId: string }): Promise<StoreResult<SubmissionPreview>>;
+  /** Where an organizer's or the owner's tournament is (0029, D-138): Tamil Nadu or not known. An approved one shows or leaves the site. */
+  setTournamentRegion(actor: Actor, input: { id: string; region: 'tamil_nadu' | 'unknown'; reason: string }): Promise<StoreResult<{ id: string; region: 'tamil_nadu' | 'unknown'; visibility: string }>>;
   /** One-step Approve or Reject of an organizer's listing (D-137, ./submission-decision.ts): add + approve + enquiry Won, or enquiry Lost. */
   decideSubmission(actor: Actor, input: { leadId: string; decision: SubmissionDecision }): Promise<StoreResult<SubmissionDecisionResult>>;
   /** Adds the submission as a pending, hidden "Submitted by organizers" candidate. Computed again here, never taken from the browser. */
