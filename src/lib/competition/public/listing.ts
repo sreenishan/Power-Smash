@@ -5,8 +5,8 @@
 //  - Only real data: nothing from the fictional seed (that is shown only on the competition pages themselves, under their notice).
 //  - A tournament reaches the competition site once it is public and has at least one open or closed event (model.ts); one without
 //    a first day is left out (a list is ordered by date).
-//  - D-137: an approved tournament with no event yet (an organizer's listing the owner approved) is listed too, without a link: it
-//    has no page until it gets an event (then it links to /competitions/<slug>/ as above).
+//  - D-137/D-140: an approved tournament with no event yet (an organizer's listing the owner approved) is listed too, and links to its
+//    own simple page at /competitions/<slug>/ (D-140), the address it keeps once it gets events.
 //  - The owner's own record wins: same address and same first day = the same tournament, listed once (its page links to the draws).
 import type { TournamentRecord, TournamentStatus } from '../../../content/tournaments';
 import { isIsoDate } from '../../dates';
@@ -74,7 +74,7 @@ export function listedTournaments(owner: readonly TournamentRecord[], site: Pick
         showContact: false,
         contact: null,
       },
-      href: null,
+      href: c.path,
       posterUrl: c.posterUrl ?? null,
     });
   }

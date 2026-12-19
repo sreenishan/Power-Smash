@@ -184,7 +184,15 @@ export interface ListOnlyTournament {
   status: string | null;
   /** The approved poster's public address (D-139), or null. */
   posterUrl?: string | null;
+  /** Its own page, /competitions/<slug>/ (D-140): the same address it keeps once it gets events. */
+  path: string;
+  /** The owner's level code (D-102), or null. */
+  level: string | null;
+  /** The owner's category codes (D-102), nine known codes only, in the stored order. */
+  categories: string[];
 }
+
+const LISTING_CATEGORIES: ReadonlySet<string> = new Set(['MS', 'WS', 'MD', 'WD', 'XD', 'BS', 'GS', 'BD', 'GD']);
 
 const FORMAT_TEXT: Record<EventFormat, string> = {
   knockout: 'Knockout',
@@ -617,7 +625,9 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
     if (!isCompetitionTournamentSlug(t.slug) || pageSlugs.has(t.slug) || typeof t.name !== 'string' || t.name.trim() === '' || !isIsoDate(t.start_date)) continue;
     pageSlugs.add(t.slug);
     const endDate = isIsoDate(t.end_date) && t.end_date >= t.start_date ? t.end_date : null;
-    listOnly.push({ slug: t.slug, name: t.name.trim(), startDate: t.start_date, endDate, city: t.city, venue: t.venue, district: t.district ?? null, status: t.status, posterUrl: publicPosterUrl(opts.supabaseUrl, t.poster_path) });
+    listOnly.push({ slug: t.slug, name: t.name.trim(), startDate: t.start_date, endDate, city: t.city, venue: t.venue, district: t.district ?? null, status: t.status, posterUrl: publicPosterUrl(opts.supabaseUrl, t.poster_path),
+      path: competitionTournamentPath(t.slug), level: typeof t.level === 'string' && t.level.trim() !== '' ? t.level : null,
+      categories: Array.isArray(t.categories) ? t.categories.filter((c): c is string => typeof c === 'string' && LISTING_CATEGORIES.has(c)) : [] });
   }
 
   return { source: opts.source, generatedAt: raw.generatedAt, tournaments, listOnly, rankings, dropped };

@@ -23,7 +23,9 @@ const pages = [
   ...routes.filter((f) => f !== FIXED_ROUTE),
   join(DIR, '_parts', 'CompetitionIndexPage.astro'),
   join(DIR, '_parts', 'CompetitionRankingsPage.astro'),
-];
+  join(DIR, '_parts', 'TournamentHubPage.astro'),
+  join(DIR, '_parts', 'TournamentListingPage.astro'),
+].filter((f) => f !== join(DIR, '[tournament]', 'index.astro')); // the tournament route only picks the hub or the listing page (D-140)
 const read = (f: string): string => readFileSync(f, 'utf8');
 
 describe('competition page sources', () => {
@@ -43,7 +45,7 @@ describe('competition page sources', () => {
   });
 
   it('the event, tournament and matches pages say when the snapshot was taken', () => {
-    for (const f of [join(DIR, '[tournament]', '[event].astro'), join(DIR, '[tournament]', 'index.astro'), join(DIR, '[tournament]', 'matches.astro')]) {
+    for (const f of [join(DIR, '[tournament]', '[event].astro'), join(DIR, '_parts', 'TournamentHubPage.astro'), join(DIR, '[tournament]', 'matches.astro')]) {
       const src = read(f);
       expect(src).toContain('updatedText(generatedAt)');
       expect(src).toContain('data-updated-note');

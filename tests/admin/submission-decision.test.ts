@@ -182,15 +182,20 @@ describe('an approved tournament with no event yet is on the public list (no lin
   });
   const row = (over: object = {}) => ({ id: 't1', slug: 'demo-shuttle-open-2026-coimbatore', name: 'Demo Shuttle Open 2026', start_date: '2026-12-05', end_date: '2026-12-06', city: 'Coimbatore', venue: 'Demo Indoor Hall', status: 'published', district: 'Coimbatore', match_count: 0, ...over });
 
-  it('lists it with its dates and place, without a link', () => {
+  it('lists it with its dates and place, linking to its own page (D-140)', () => {
     const site = buildCompetitionSite(raw({ listOnly: [row()] }), { source: 'supabase' });
     expect(site.tournaments).toEqual([]);
-    expect(site.listOnly).toEqual([{ slug: 'demo-shuttle-open-2026-coimbatore', name: 'Demo Shuttle Open 2026', startDate: '2026-12-05', endDate: '2026-12-06', city: 'Coimbatore', venue: 'Demo Indoor Hall', district: 'Coimbatore', status: 'published', posterUrl: null }]);
+    expect(site.listOnly).toEqual([{ slug: 'demo-shuttle-open-2026-coimbatore', name: 'Demo Shuttle Open 2026', startDate: '2026-12-05', endDate: '2026-12-06', city: 'Coimbatore', venue: 'Demo Indoor Hall', district: 'Coimbatore', status: 'published', posterUrl: null, path: '/competitions/demo-shuttle-open-2026-coimbatore/', level: null, categories: [] }]);
     const listed = listedTournaments([], site);
     expect(listed).toHaveLength(1);
-    expect(listed[0]!.href).toBeNull();
+    expect(listed[0]!.href).toBe('/competitions/demo-shuttle-open-2026-coimbatore/');
     expect(listed[0]!.tournament).toMatchObject({ name: 'Demo Shuttle Open 2026', district: 'Coimbatore', status: 'scheduled', categories: [] });
-    expect(hrefLookup(listed)(listed[0]!.tournament)).toBeNull();
+    expect(hrefLookup(listed)(listed[0]!.tournament)).toBe('/competitions/demo-shuttle-open-2026-coimbatore/');
+  });
+
+  it('keeps only the nine known category codes and the owner\'s level for the page (D-140)', () => {
+    const site = buildCompetitionSite(raw({ listOnly: [row({ level: 'state', categories: ['MS', 'XD', 'Under 15 boys', 42] as unknown as string[] })] }), { source: 'supabase' });
+    expect(site.listOnly[0]).toMatchObject({ level: 'state', categories: ['MS', 'XD'] });
   });
 
   it('leaves out a bad address, a missing name or first day, and never lists the fictional seed', () => {

@@ -37,9 +37,12 @@ export interface CompetitionTournamentRow {
   match_count?: number | null;
   /** The approved poster's file name in the public bucket `tournament-posters` (0030, D-139), or null. */
   poster_path?: string | null;
+  /** The owner's level and category codes (D-102), shown on an approved tournament's own page (D-140). */
+  level?: string | null;
+  categories?: readonly string[] | null;
 }
 
-export const COMPETITION_TOURNAMENT_COLUMNS = ['id', 'slug', 'name', 'start_date', 'end_date', 'city', 'venue', 'status', 'district', 'match_count', 'poster_path'] as const satisfies readonly (keyof CompetitionTournamentRow)[];
+export const COMPETITION_TOURNAMENT_COLUMNS = ['id', 'slug', 'name', 'start_date', 'end_date', 'city', 'venue', 'status', 'district', 'match_count', 'poster_path', 'level', 'categories'] as const satisfies readonly (keyof CompetitionTournamentRow)[];
 
 /**
  * An event row as the pages read it: the api.public_competition_events columns (../db.ts, which include `is_junior`, the view's own
