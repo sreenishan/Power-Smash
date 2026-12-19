@@ -27,10 +27,16 @@ const when = (start: string | null, end: string | null): string =>
 
 type Outcome = SubmissionDecisionResult;
 
+/** What happened to the website update a decision asked for (D-137, D-138): requested, refused by GitHub, or not set up. */
+function deployText(deploy: string | undefined): string {
+  if (deploy === 'requested') return 'The website is updating: it shows on the tournament list in about 3 minutes.';
+  if (deploy === 'failed') return 'GitHub did not accept the website update, so it is not on the site yet. Press "Update the website" in a few minutes; if it keeps failing, the GitHub key may have expired.';
+  return 'The automatic website update is not set up, so it shows after the next website update (press "Update the website").';
+}
+
 function approvedText(o: Outcome): string {
   if (!o.shownOnSite) return 'Approved. It stays off the website because the place is not recognised as Tamil Nadu.';
-  if (o.deploy === 'requested') return 'Approved. The website is updating: it shows on the tournament list in about 3 minutes.';
-  return 'Approved. It shows on the tournament list after the next website update (press "Update the website").';
+  return `Approved. ${deployText(o.deploy)}`;
 }
 
 function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
@@ -50,7 +56,7 @@ function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
     if (!res) return;
     if (check(res)) {
       const deploy = (res.data as { deploy?: string }).deploy;
-      notify(deploy === 'requested' ? 'Done. The website is updating: it shows on the tournament list in about 3 minutes.' : 'Done. It shows on the tournament list after the next website update (press "Update the website").');
+      notify(deploy === undefined ? 'Done. It stays hidden on the website because it was hidden in Tournaments.' : `Done. ${deployText(deploy)}`);
       bump();
     } else setErrors(res.errors ?? { form: 'That did not work. If it keeps failing, the database change 0029 is not applied yet.' });
   };
