@@ -66,8 +66,8 @@ const filterFields = [
   { name: 'month', label: 'Month', all: 'All months', choices: options.month },
   { name: 'category', label: 'Category', all: 'All categories', choices: options.category.map((v) => ({ value: v, label: v })) },
 ].filter((f) => f.choices.length > 1);
-// filters only help once there is something to narrow down
-const showFilters = all.length > 1 && filterFields.length > 0;
+// filters only help once there is something to narrow down; the search box (D-141) helps as soon as there are two tournaments
+const showFilters = all.length > 1;
 const keysOf = (t: TournamentRecord) => JSON.stringify(tournamentFilterKeys(t));
 const selectClass = 'mt-1 min-h-[3rem] w-full rounded-md border-2 border-line-strong bg-page px-3 text-body ps-transition hover:border-ps-ink focus-visible:border-ps-court';
 const buttonClass = 'min-h-[3rem] rounded-md border-2 border-line-strong px-5 font-[family-name:var(--ps-font-display)] text-lg font-bold uppercase tracking-wider ps-transition hover:bg-ps-court-tint';
