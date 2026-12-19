@@ -23,18 +23,24 @@ export function initTournamentFilters(root: Document = document): void {
     TOURNAMENT_FILTER_NAMES.map((name) => [name, form.querySelector<HTMLSelectElement>(`select[name="${name}"]`)] as const),
   );
 
+  const search = form.querySelector<HTMLInputElement>('input[name="q"]');
   const current = (): TournamentFilters => {
     const filters: TournamentFilters = {};
     for (const [name, select] of selects) if (select && select.value) filters[name] = select.value;
     return filters;
   };
+  const withSearch = (): TournamentFilters => {
+    const q = search?.value.trim().slice(0, 60) ?? '';
+    return q ? { ...current(), q } : current();
+  };
 
   const apply = (): void => {
     const filters = current();
+    const matching = withSearch();
     let shown = 0;
     for (const card of cards) {
       const keys = readKeys(card);
-      const match = keys === null || matchesTournamentFilters(keys, filters);
+      const match = keys === null || matchesTournamentFilters(keys, matching);
       card.hidden = !match;
       if (match) shown += 1;
     }
@@ -55,10 +61,13 @@ export function initTournamentFilters(root: Document = document): void {
   }
 
   form.addEventListener('change', apply);
+  // D-141: the search box filters as the visitor types; its text is not put in the address (only the choice boxes are)
+  search?.addEventListener('input', apply);
   form.addEventListener('submit', (event) => event.preventDefault());
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-tournament-clear]')) {
     button.addEventListener('click', () => {
       for (const select of selects.values()) if (select) select.value = '';
+      if (search) search.value = '';
       apply();
     });
   }

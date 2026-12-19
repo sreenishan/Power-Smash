@@ -5,6 +5,7 @@
 //
 // Database objects it needs, all in supabase/migrations: tables profile_requests and player_dup_dismissed, RPCs admin_set_setting,
 // admin_dismiss_duplicate, admin_decide_tournament, admin_resolve_profile_request and admin_set_match_lock (0008), plus the RPCs of 0006.
+import { emptyListingDetails, validateListingEdit, type ListingDetailField } from '../contracts/listing-details';
 import { POSTER_PUBLIC_BUCKET, POSTER_UPLOAD_BUCKET, posterFileOf, posterIdOf } from '../contracts/poster';
 import type { AgeStatus } from '../identity/types';
 import { changedProfileFields, validatePlayerProfile, type PlayerProfileFields } from './player-profile';
@@ -265,7 +266,7 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
   };
 
   // An organizer's submission (D-103): only the tournament fields of the payload are selected (PostgREST ->> aliases), never a contact column
-  const SUBMISSION_SELECT = 'id,ref_code,type,tournamentName:payload->>tournamentName,startDate:payload->>startDate,endDate:payload->>endDate,venue:payload->>venue,city:payload->>city,district:payload->>district,posterUpload:payload->>posterUpload';
+  const SUBMISSION_SELECT = 'id,ref_code,type,tournamentName:payload->>tournamentName,startDate:payload->>startDate,endDate:payload->>endDate,venue:payload->>venue,city:payload->>city,district:payload->>district,posterUpload:payload->>posterUpload,organization:payload->>organization,categories:payload->categories,ageGroups:payload->ageGroups,entryFee:payload->>entryFee,registrationDetails:payload->>registrationDetails,registrationLink:payload->>registrationLink,publicContactConsent:payload->publicContactConsent->given';
 
   // Storage (D-139): the organizer's poster. A signed link lets the owner's browser show the private upload for an hour; Approve
   // copies it to the public bucket. The secret key goes only to the project's own host (the same check as the REST calls).
@@ -299,7 +300,9 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
     const [lead] = await select<SubmissionLeadRow>('leads', `select=${SUBMISSION_SELECT}&id=eq.${encodeURIComponent(leadId)}&limit=1`);
     if (!lead) return failResult('NOT_FOUND');
     if (lead.type !== 'tournament_submission') return failResult('INVALID');
-    const payload: SubmissionPayload = { tournamentName: lead.tournamentName, startDate: lead.startDate, endDate: lead.endDate, venue: lead.venue, city: lead.city, district: lead.district, posterUpload: lead.posterUpload };
+    const payload: SubmissionPayload = { tournamentName: lead.tournamentName, startDate: lead.startDate, endDate: lead.endDate, venue: lead.venue, city: lead.city, district: lead.district, posterUpload: lead.posterUpload,
+      organization: lead.organization, categories: lead.categories, ageGroups: lead.ageGroups, entryFee: lead.entryFee, registrationDetails: lead.registrationDetails, registrationLink: lead.registrationLink,
+      publicContactConsent: lead.publicContactConsent === true };
     const posterId = typeof lead.posterUpload === 'string' ? posterIdOf(lead.posterUpload) : null;
     const viewUrl = posterId ? await posterViewUrl(posterId) : null;
     const [link] = await select<{ tournament_id: string }>('tournament_submissions', `select=tournament_id&lead_id=eq.${encodeURIComponent(leadId)}&limit=1`);
@@ -949,6 +952,23 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
         const posterPath = posterFileOf(input.posterId);
         await rpc('admin_set_tournament_poster', { p_actor: actor.userId, p_id: input.tournamentId, p_path: posterPath, p_reason: input.reason });
         return okResult({ posterPath });
+      }),
+    getListingDetails: (opts) =>
+      guard(async () => {
+        if (!/^[0-9a-f-]{36}$/i.test(opts.tournamentId)) return failResult('INVALID');
+        const [row] = await select<{ organization: string | null; categories_text: string | null; age_groups_text: string | null; entry_fee: string | null; registration_details: string | null; registration_url: string | null }>(
+          'tournament_listing_details',
+          `select=organization,categories_text,age_groups_text,entry_fee,registration_details,registration_url&tournament_id=eq.${encodeURIComponent(opts.tournamentId)}&limit=1`,
+        );
+        if (!row) return okResult(emptyListingDetails());
+        return okResult({ organization: row.organization, categories: row.categories_text, ageGroups: row.age_groups_text, entryFee: row.entry_fee, registrationDetails: row.registration_details, registrationLink: row.registration_url });
+      }),
+    setListingDetails: (actor, input) =>
+      guard(async () => {
+        const v = validateListingEdit(input.details);
+        if (!v.ok) return failResult('INVALID', v.fieldErrors);
+        const out = await rpc<{ id: string; changed: ListingDetailField[] }>('admin_set_tournament_listing_details', { p_actor: actor.userId, p_id: input.tournamentId, p_details: v.details, p_reason: input.reason });
+        return okResult({ changed: out.changed });
       }),
     setTournamentRegion: (actor, input) =>
       guard(async () => {

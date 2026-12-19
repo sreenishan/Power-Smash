@@ -111,6 +111,7 @@ export const MANIFEST = [
   // 0021_live_scores.sql (D-113): the live state is denied; the live api view allows select only
   { name: 'match_live_state', pk: 'match_id', pkSample: NIL_UUID },
   { name: 'public_competition_live', pk: 'match_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
+  { name: 'public_tournament_listing_details', pk: 'tournament_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
   // 0022_international_links.sql (D-112): both tables denied; the api view allows select only
   { name: 'international_events', pk: 'id', pkSample: NIL_UUID },
   { name: 'international_settings', pk: 'id', pkSample: '0' },
@@ -123,6 +124,7 @@ export const MANIFEST = [
   { name: 'public_notify_settings', pk: 'email_subscribe_open', pkSample: 'false', schema: 'api', expectSelect: true },
   // 0025_platform_retention.sql: the owner's retention periods and the unsubscribed-address hashes are denied
   { name: 'retention_settings', pk: 'id', pkSample: '0' },
+  { name: 'tournament_listing_details', pk: 'tournament_id', pkSample: NIL_UUID },
   { name: 'notify_unsubscribe_hashes', pk: 'email_sha256', pkSample: '__no_such_hash__' },
   // Later milestones add their tables here, for example:
   //   { name: 'players', pk: 'id', pkSample: NIL_UUID }                                  (base table: must be denied)

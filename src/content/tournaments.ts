@@ -6,6 +6,7 @@
 // carry only the organizer's name, a public https registration link and a contact person's name, and all three are shown
 // ONLY when `showContact` is true (the organizer agreed, see the CONSENT.tournamentPublicContact text).
 
+import { searchText } from '../lib/tournament-filters';
 import { addDays, formatDateRange, formatMonthYear, isIsoDate, isOngoing, isUpcoming } from '../lib/dates';
 import { sportsEventJsonLd } from '../lib/jsonld';
 import { absoluteUrl, M3_ROUTES, tournamentPath } from '../lib/urls';
@@ -217,6 +218,7 @@ export function tournamentFilterKeys(t: TournamentRecord): TournamentFilterKeys 
     level: t.level?.trim() ?? '',
     month: t.startDate.slice(0, 7),
     categories: [...new Set(t.categories.map((c) => c.trim()).filter((c) => c !== ''))],
+    text: searchText(t.name, t.venue, t.city, t.district),
   };
 }
 

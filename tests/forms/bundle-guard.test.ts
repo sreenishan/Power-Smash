@@ -119,6 +119,7 @@ describe('page weight guard for the form island', () => {
       'src/components/forms/TurnstileWidget.tsx',
       'src/components/forms/icons.tsx',
       'src/components/forms/styles.ts',
+      'src/lib/forms/draft.ts', // D-141: saved drafts (small, no imports of its own)
       'src/lib/forms/flow-base.ts',
       'src/lib/forms/gate.ts',
     ]);

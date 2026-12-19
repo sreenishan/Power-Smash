@@ -105,6 +105,9 @@ export interface LegalFeatures {
    * owner and the lawyer agree: the owner alert then carries a WhatsApp reply link that contains the customer's phone number.
    */
   readonly telegramPhoneLink: boolean;
+  /** D-141. The "List your tournament" form keeps the tournament details (never name, phone or email) in the visitor's own browser
+   *  for up to 30 days. Turns the form's draft on and changes the Privacy Policy's "Your browser" line. Owner + lawyer. */
+  readonly formDrafts: boolean;
   // -- Follows the build ---------------------------------------------------------------------------------------------
   /** True only when this build carries the Cloudflare Web Analytics beacon (a valid PUBLIC_CF_ANALYTICS_TOKEN). Do not set by hand. */
   readonly cloudflareWebAnalytics: boolean;
@@ -142,6 +145,7 @@ export const features: LegalFeatures = {
   coverageAgreementRequired: false,
   healthClaimsRule: false,
   telegramPhoneLink: false,
+  formDrafts: false,
   cloudflareWebAnalytics: analyticsTokenIsValid(import.meta.env?.PUBLIC_CF_ANALYTICS_TOKEN),
 };
 
@@ -174,6 +178,7 @@ export const FEATURE_INFO: Record<FeatureName, { readonly arrives: string; reado
   coverageAgreementRequired: { arrives: 'owner (D-019)', unlocks: '"we do not start paid coverage without that agreement"' },
   healthClaimsRule: { arrives: 'owner', unlocks: 'the health, injury and supplement claims rule on Disclosures' },
   telegramPhoneLink: { arrives: 'owner + lawyer (R-TELEGRAM-PHONE)', unlocks: 'owner alerts carry a reply link with the phone number' },
+  formDrafts: { arrives: 'owner + lawyer (D-141)', unlocks: 'the tournament form keeps a draft of the tournament details in the visitor\'s own browser for 30 days; the Privacy Policy says so' },
   cloudflareWebAnalytics: { arrives: 'build (token set)', unlocks: 'page-view statistics sentences' },
 };
 

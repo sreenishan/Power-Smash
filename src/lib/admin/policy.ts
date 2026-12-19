@@ -62,6 +62,8 @@ export const ADMIN_ACTIONS = {
   'tournaments.addSubmission': ownerWrite,
   'tournaments.decideSubmission': ownerWrite,
   'tournaments.setRegion': ownerWrite,
+  'tournaments.listingDetails': ownerRead,
+  'tournaments.setListingDetails': ownerWrite,
   'tournaments.create': ownerWrite,
   'tournaments.permission': ownerRead,
   'tournaments.setPermission': ownerWrite,
@@ -209,6 +211,8 @@ export const RLS_MATRIX = {
   'api.public_registration_payment': { private: false, grants: PUBLIC_VIEW },
   // 0021_live_scores.sql (D-113): live and paused matches only while the owner's switch is on; names only through the competition faces
   'api.public_competition_live': { private: false, grants: PUBLIC_VIEW },
+  // 0031 (D-141): the organizer's listing details of tournaments the site shows
+  'api.public_tournament_listing_details': { private: false, grants: PUBLIC_VIEW },
   // 0022_international_links.sql (D-112): published international events whose link is on an allowed website
   'api.public_international_events': { private: false, grants: PUBLIC_VIEW },
   // 0023_notifications.sql (D-114): published public notices in their window; the email sign-up switch
@@ -284,6 +288,8 @@ export const RLS_MATRIX = {
   // 0025_platform_retention.sql (D-028, D-127): keep-for periods (owner RPC writes) and the hashes of deleted unsubscribed addresses
   // (written only by the retention job; the owner never reads them: the summary RPC returns their count)
   'retention_settings': { private: true, grants: OWNER_READ_RPC_WRITE },
+  // 0031 (D-141): written only by admin_set_tournament_listing_details; public through the api view above
+  'tournament_listing_details': { private: true, grants: OWNER_READ_RPC_WRITE },
   'notify_unsubscribe_hashes': { private: true, grants: NONE },
   // Worker-only plumbing: no admin access at all
   'events': { private: true, grants: NONE },

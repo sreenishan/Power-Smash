@@ -1,6 +1,7 @@
 // Admin data contract (D-006, D-007). The ONLY way admin code reads or writes data is the `AdminStore` interface below.
 // Three implementations: memory-store.ts (tests and the no-backend preview, fictional seed), supabase-store.ts (Worker, calls
 // the SECURITY DEFINER RPCs from src/lib/archive/types.ts `AdminRpcArgs`), http-store.ts (the browser app, calls /api/admin/*).
+import type { ListingDetailField, ListingDetails } from '../contracts/listing-details';
 import type { SubmissionDecision, SubmissionDecisionResult } from './submission-decision';
 import type { NewTournamentInput } from './owner-setup';
 import type { AgeStatus, ArchiveSettingKey, ProtectedMatchMode, SuppressionKind } from '../archive/types';
@@ -374,10 +375,15 @@ export interface AdminStore
   previewSubmission(opts: { leadId: string }): Promise<StoreResult<SubmissionPreview>>;
   /** Copy an organizer's uploaded poster to the public bucket and set it as the tournament's poster (0030, D-139). */
   attachSubmissionPoster(actor: Actor, input: { tournamentId: string; posterId: string; reason: string }): Promise<StoreResult<{ posterPath: string }>>;
+  /** D-141: the organizer's details shown on a tournament's page (empty when none were set). */
+  getListingDetails(opts: { tournamentId: string }): Promise<StoreResult<ListingDetails>>;
+  /** D-141: set all six details at once (null or '' clears one). A field with a phone number, email or web address is refused (INVALID,
+   *  fieldErrors per field); public.admin_set_tournament_listing_details (0031) checks it again. */
+  setListingDetails(actor: Actor, input: { tournamentId: string; details: Partial<Record<ListingDetailField, string | null>>; reason: string }): Promise<StoreResult<{ changed: ListingDetailField[] }>>;
   /** Where an organizer's or the owner's tournament is (0029, D-138): Tamil Nadu or not known. An approved one shows or leaves the site. */
   setTournamentRegion(actor: Actor, input: { id: string; region: 'tamil_nadu' | 'unknown'; reason: string }): Promise<StoreResult<{ id: string; region: 'tamil_nadu' | 'unknown'; visibility: string }>>;
   /** One-step Approve or Reject of an organizer's listing (D-137, ./submission-decision.ts): add + approve + enquiry Won, or enquiry Lost. */
-  decideSubmission(actor: Actor, input: { leadId: string; decision: SubmissionDecision }): Promise<StoreResult<SubmissionDecisionResult>>;
+  decideSubmission(actor: Actor, input: { leadId: string; decision: SubmissionDecision; reason?: string | null }): Promise<StoreResult<SubmissionDecisionResult>>;
   /** Adds the submission as a pending, hidden "Submitted by organizers" candidate. Computed again here, never taken from the browser. */
   addSubmission(actor: Actor, input: { leadId: string; reason: string }): Promise<StoreResult<{ tournamentId: string; slug: string }>>;
   /** The owner adds a tournament straight from the admin (0028): pending and hidden until Approve, like a submission. */

@@ -8,7 +8,8 @@ import type { SubmissionDecision, SubmissionDecisionResult } from '../../lib/adm
 import type { InboxLead } from '../../lib/inbox/lead';
 import { formatDate } from '../../lib/dates';
 import { hashFor } from '../messages';
-import { Badge, Button, LoadState, useAdmin, useAsync, useBusy } from '../ui';
+import { Badge, Button, Field, inputCls, LoadState, TextInput, useAdmin, useAsync, useBusy } from '../ui';
+import { heldText, LISTING_DETAIL_FIELDS, LISTING_DETAIL_LABELS, LISTING_DETAIL_LIMITS, type ListingDetailField, type ListingDetails } from '../../lib/contracts/listing-details';
 
 export function SubmissionToTournament({ lead }: { lead: InboxLead }) {
   const { client } = useAdmin();
@@ -37,7 +38,9 @@ function deployText(deploy: string | undefined): string {
 const POSTER_FAILED = ' The poster could not be added to the tournament; tap Approve again later to retry.';
 
 function approvedText(o: Outcome): string {
-  const poster = o.poster === 'failed' ? POSTER_FAILED : '';
+  const held = o.details.held.length ? ` ${o.details.held.map(heldText).join(' ')} Use "Edit page details" to fix it.` : '';
+  const failed = o.details.outcome === 'failed' ? ' The organizer\'s details could not be added; tap Approve again later to retry.' : '';
+  const poster = (o.poster === 'failed' ? POSTER_FAILED : '') + failed + held;
   if (!o.shownOnSite) return `Approved. It stays off the website because the place is not recognised as Tamil Nadu.${poster}`;
   return `Approved. ${deployText(o.deploy)}${poster}`;
 }
@@ -79,12 +82,16 @@ function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
     } else setErrors(res.errors ?? { form: 'That did not work. If it keeps failing, the database change 0029 is not applied yet.' });
   };
 
+  const [rejecting, setRejecting] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
   const decide = async (decision: SubmissionDecision) => {
     setErrors({});
-    const res = await run(() => client.decideSubmission(actor, { leadId: lead.id, decision }));
+    const reason = decision === 'reject' ? rejectReason.trim() || null : null;
+    const res = await run(() => client.decideSubmission(actor, { leadId: lead.id, decision, reason }));
     if (!res) return;
     if (check(res)) {
-      notify(decision === 'approve' ? approvedText(res.data) : 'Rejected. Nothing goes on the website. You can reopen the enquiry with "Update".');
+      notify(decision === 'approve' ? approvedText(res.data) : 'Rejected. Nothing goes on the website. The reason is kept on the enquiry so you can tell the organizer. You can reopen the enquiry with "Update".');
+      setRejecting(false);
       bump();
     } else setErrors(res.errors ?? {});
   };
@@ -99,6 +106,7 @@ function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
         </p>
         {r ? <p className="break-words text-small text-fg-muted">{r.name} · {when(r.startDate, r.endDate)} · {[r.venue, r.city, r.district].filter(Boolean).join(', ') || 'Place not given'}</p> : null}
         <Poster poster={p.poster} approved />
+        {p.addedAs ? <PageDetails tournamentId={p.addedAs.tournamentId} refCode={p.refCode} held={p.listing.held} /> : null}
         {!inTamilNadu ? (
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <Button small variant="primary" busy={busy} onClick={() => void markTamilNadu()}>It is in Tamil Nadu</Button>
@@ -119,16 +127,113 @@ function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
         </dl>
       ) : null}
       <Poster poster={p.poster} approved={false} />
+      <OrganizerDetails p={p} />
       {r && r.region !== 'tamil_nadu' ? <p className="text-small">The place is not recognised as Tamil Nadu, so even if you approve it, it stays off the website.</p> : null}
       {p.dropped.length > 0 ? <p className="text-small text-fg-muted">Not taken (not usable): {p.dropped.map((f) => FIELD_WORDS[f]).join(', ')}. You can add it later with "Details" in Tournaments.</p> : null}
       {p.problem && !p.addedAs ? <p role="alert" className="font-semibold text-ps-live">{p.problem}</p> : null}
       {errors.form ? <p role="alert" className="font-semibold text-ps-live">{errors.form}</p> : null}
-      {rejected ? <p className="text-small"><Badge tone="warn">Rejected</Badge> To change your mind, reopen the enquiry with "Update", then approve.</p> : (
+      {rejected ? (
+        <p className="text-small">
+          <Badge tone="warn">Rejected</Badge> {lead.lostReason && lead.lostReason !== 'Tournament not approved' ? <span className="break-words">{lead.lostReason}. </span> : null}To change your mind, reopen the enquiry with "Update", then approve.
+        </p>
+      ) : rejecting ? (
+        <div className="flex flex-col gap-2" data-reject-reason>
+          <Field label="Why is it not approved? (optional)" htmlFor={`reject-${lead.id}`} hint="Kept on the enquiry so you can tell the organizer. Nothing is sent automatically.">
+            <TextInput id={`reject-${lead.id}`} value={rejectReason} onChange={setRejectReason} maxLength={400} placeholder="For example: dates or venue missing" />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button small variant="danger" busy={busy} onClick={() => void decide('reject')}>Reject</Button>
+            <Button small onClick={() => setRejecting(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : (
         <div className="flex flex-wrap gap-2">
           <Button small variant="primary" busy={busy} disabled={(!r || p.problem !== null) && !p.addedAs} onClick={() => void decide('approve')}>Approve</Button>
-          <Button small busy={busy} onClick={() => void decide('reject')}>Reject</Button>
+          <Button small busy={busy} onClick={() => setRejecting(true)}>Reject</Button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** D-141: what the organizer typed that would go on the tournament page, and what would be held back (phone number, email...). */
+function OrganizerDetails({ p }: { p: SubmissionPreview }) {
+  const shown = LISTING_DETAIL_FIELDS.filter((f) => p.listing.details[f] !== null);
+  if (shown.length === 0 && p.listing.held.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 text-small" data-organizer-details>
+      {shown.length > 0 ? (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          {shown.map((f) => (
+            <div key={f} className="contents">
+              <dt className="font-bold">{LISTING_DETAIL_LABELS[f]}</dt>
+              <dd className="whitespace-pre-line break-words">{p.listing.details[f]}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {p.listing.held.map((h) => <p key={h.field} className="text-fg-muted">{heldText(h)}</p>)}
+      <p className="text-fg-muted">These go on the tournament's page when you approve. You can change them afterwards.</p>
+    </div>
+  );
+}
+
+/** D-141: the owner's edit of the details on an approved tournament's page. */
+function PageDetails({ tournamentId, refCode, held }: { tournamentId: string; refCode: string; held: SubmissionPreview['listing']['held'] }) {
+  const { client, actor, notify, check, bump } = useAdmin();
+  const [open, setOpen] = useState(false);
+  const q = useAsync(() => (open ? client.getListingDetails({ tournamentId }) : Promise.resolve({ ok: true as const, data: null })), [open, tournamentId]);
+  const [draft, setDraft] = useState<ListingDetails | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<ListingDetailField | 'form', string>>>({});
+  const [busy, run] = useBusy();
+  const value = draft ?? q.data;
+
+  const save = async () => {
+    if (!value) return;
+    setErrors({});
+    const res = await run(() => client.setListingDetails(actor, { tournamentId, details: value, reason: `Organizer submission ${refCode}: owner edited the page details` }));
+    if (!res) return;
+    if (check(res)) {
+      const deploy = (res.data as { deploy?: string; changed: string[] }).deploy;
+      notify(res.data.changed.length === 0 ? 'Nothing changed.' : `Saved. ${deployText(deploy)}`);
+      setOpen(false);
+      setDraft(null);
+      bump();
+    } else setErrors(res.errors ?? { form: 'That did not work. If it keeps failing, the database change 0031 is not applied yet.' });
+  };
+
+  if (!open) {
+    return (
+      <div className="mt-1 flex flex-col gap-1">
+        {held.map((h) => <p key={h.field} className="text-small text-fg-muted">{heldText(h)}</p>)}
+        <div><Button small onClick={() => setOpen(true)}>Edit page details</Button></div>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 flex flex-col gap-3 rounded-md border border-line p-3" data-page-details>
+      <p className="text-small text-fg-muted">What players see on the tournament's page. No phone numbers or email addresses: players use the registration link.</p>
+      <LoadState loading={q.loading && !value} error={q.error}>
+        {value ? (
+          <>
+            {LISTING_DETAIL_FIELDS.map((f) => (
+              <Field key={f} label={LISTING_DETAIL_LABELS[f]} htmlFor={`ld-${tournamentId}-${f}`}>
+                {f === 'registrationDetails' ? (
+                  <textarea id={`ld-${tournamentId}-${f}`} className={inputCls} rows={3} maxLength={LISTING_DETAIL_LIMITS[f]} value={value[f] ?? ''} onChange={(e) => setDraft({ ...value, [f]: e.target.value })} />
+                ) : (
+                  <TextInput id={`ld-${tournamentId}-${f}`} value={value[f] ?? ''} maxLength={LISTING_DETAIL_LIMITS[f]} placeholder={f === 'registrationLink' ? 'https://' : undefined} onChange={(v) => setDraft({ ...value, [f]: v })} />
+                )}
+                {errors[f] ? <p role="alert" className="text-small font-semibold text-ps-live">{errors[f]}</p> : null}
+              </Field>
+            ))}
+            {errors.form ? <p role="alert" className="font-semibold text-ps-live">{errors.form}</p> : null}
+            <div className="flex flex-wrap gap-2">
+              <Button small variant="primary" busy={busy} onClick={() => void save()}>Save</Button>
+              <Button small onClick={() => { setOpen(false); setDraft(null); setErrors({}); }}>Cancel</Button>
+            </div>
+          </>
+        ) : null}
+      </LoadState>
     </div>
   );
 }

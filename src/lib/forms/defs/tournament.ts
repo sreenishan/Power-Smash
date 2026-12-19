@@ -1,7 +1,11 @@
 // /tournaments/submit (spec 7.8, D-035, D-139): a pending submission. Poster = an optional picture, uploaded while the form is filled in.
 import { LEAD_LIMITS } from '../../contracts/lead-constants';
 import type { FormDef } from '../types';
+import { features } from '../../../content/legal/status';
 import { contactPreferenceField, emailField, finishForm, nameField, phoneField } from './common';
+
+/** D-141: what the form keeps as a draft (switched by features.formDrafts): the tournament's details, never contact fields or ticks. */
+export const DRAFT_FIELDS: readonly string[] = ['tournamentName', 'startDate', 'endDate', 'venue', 'city', 'district', 'categories', 'ageGroups', 'entryFee', 'registrationDetails', 'registrationLink'];
 
 export interface TournamentFormOptions {
   /**
@@ -14,6 +18,8 @@ export interface TournamentFormOptions {
 export function tournamentSubmissionForm(options: TournamentFormOptions): FormDef {
   return finishForm({
     kind: 'tournament_submission',
+    // D-141: the tournament's own details are kept as a draft on the organizer's phone (no contact person, phone, email or ticks)
+    draftFields: features.formDrafts ? DRAFT_FIELDS : undefined,
     steps: [
       {
         id: 'tournament',

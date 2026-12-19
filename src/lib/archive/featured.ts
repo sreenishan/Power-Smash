@@ -1,6 +1,7 @@
 // Which of the owner's Featured pins from the database show on /tournaments/ today (D-104). PURE: the page passes today's India date.
 // The same rule as the hand-written list (src/content/tournaments.ts isFeatured): pinned, the tournament is not over yet, and the
 // "featured until" day (if any) has not passed. A pin with no dates at all shows only while it has a "featured until" day.
+import { searchText } from '../tournament-filters';
 import { isUpcoming } from '../dates';
 import type { FeaturedTournament } from './model';
 
@@ -21,6 +22,6 @@ export function currentFeatured(list: readonly FeaturedTournament[], today: stri
 }
 
 /** The filter keys a card carries on /tournaments/ (same shape as tournamentFilterKeys; categories are not stored for these). */
-export function featuredFilterKeys(t: FeaturedTournament): { district: string; level: string; month: string; categories: string[] } {
-  return { district: t.district?.trim() ?? '', level: t.level?.trim() ?? '', month: t.startDate?.slice(0, 7) ?? '', categories: [] };
+export function featuredFilterKeys(t: FeaturedTournament): { district: string; level: string; month: string; categories: string[]; text: string } {
+  return { district: t.district?.trim() ?? '', level: t.level?.trim() ?? '', month: t.startDate?.slice(0, 7) ?? '', categories: [], text: searchText(t.name, t.city, t.district) };
 }

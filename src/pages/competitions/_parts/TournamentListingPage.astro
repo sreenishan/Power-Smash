@@ -7,6 +7,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PageHero from '../../../components/ui/PageHero.astro';
 import Section from '../../../components/ui/Section.astro';
 import Button from '../../../components/ui/Button.astro';
+import OrganizerDetails from '../../../components/competition/OrganizerDetails.astro';
 import CalendarDays from '@lucide/astro/icons/calendar-days';
 import MapPin from '@lucide/astro/icons/map-pin';
 import Trophy from '@lucide/astro/icons/trophy';
@@ -71,6 +72,7 @@ const facts: Array<{ icon: typeof CalendarDays; label: string; value: string }> 
             </div>
           ))}
         </dl>
+        {t.details && <div class="mt-6"><OrganizerDetails details={t.details} name={t.name} headingId="organizer-title" /></div>}
         <div class="ps-card mt-6 p-5" data-listing-next>
           <h3 class="text-h4">Draws and results</h3>
           <p class="mt-2 text-fg-muted">The players, fixtures and results appear on this page once Power Smash adds them. Come back to this address.</p>

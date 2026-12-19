@@ -219,6 +219,14 @@ export const privacyFuture = {
       'An alert carries the kind of enquiry, a reference code, a first name or initial, the page you used, the district you gave, and a reply link that contains the phone number you gave us. It does not carry your email address or the text you typed.',
   },
 
+  /** D-141. Saved drafts of the tournament form (tournament details only) in the visitor's own browser. DRAFT wording for the lawyer. */
+  formDrafts: {
+    browserBullet: [
+      strong('Your browser. '),
+      'Our own pages do not store cookies. The "List your tournament" form keeps the tournament details you type (not your name, phone number or email address) in your own browser for up to 30 days, so you do not lose them if the page closes. They stay on your device and reach us only when you press Send. "Start again" on the form, or clearing your browser data, removes them.',
+    ] as Inline[],
+  },
+
   /** Page-view statistics: only in a build that carries the Cloudflare Web Analytics beacon. */
   cloudflareWebAnalytics: {
     providerPart: ' It also provides page-view statistics that do not use cookies.',
@@ -452,7 +460,7 @@ export function buildPrivacyDoc(f: LegalFeatures = features, facts: LegalFacts =
       ul(
         [strong('No advertising or tracking cookies. '), 'We do not use Google Analytics or a Meta (Facebook) pixel.'],
         ...ifOn(f.cloudflareWebAnalytics, fut.cloudflareWebAnalytics.cookiesBullet),
-        [strong('Your browser. '), 'Our own pages do not store cookies or other data in your browser.'],
+        f.formDrafts ? fut.formDrafts.browserBullet : [strong('Your browser. '), 'Our own pages do not store cookies or other data in your browser.'],
         [
           strong('Spam check. '),
           'When you start a form, Cloudflare Turnstile runs to tell people from automated programs. Cloudflare provides it, and its ',

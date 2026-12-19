@@ -11,6 +11,7 @@
 import { Fragment, Suspense, lazy, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import type { ConsentText } from '../../content/consent';
 import { applyChange, initialState, presetValue, type FlowState } from '../../lib/forms/flow-base';
+import { clearDraft, loadDraft, saveDraft } from '../../lib/forms/draft';
 import { createInteractionGate } from '../../lib/forms/gate';
 import type { SendControls } from '../../lib/forms/controller';
 import type { FieldValue, FormDef } from '../../lib/forms/types';
@@ -68,6 +69,7 @@ export default function LeadForm({ form, leadNotice, privacyHref, turnstileMode,
 
   // False in the server's HTML and during hydration: the controls are disabled and a hint says the form is loading.
   const [ready, setReady] = useState(false);
+  const [restored, setRestored] = useState(false);
 
   // The engine chunk: fetched once, on the first touch (or the first Next / Send, whichever comes first).
   const engineRef = useRef<Promise<Engine> | null>(null);
@@ -134,8 +136,32 @@ export default function LeadForm({ form, leadNotice, privacyHref, turnstileMode,
       const wanted = presetValue(window.location.search, preset, field?.options);
       if (wanted) dispatch({ t: 'c', name: preset.field, value: wanted });
     }
+    // D-141: a saved draft (tournament details only) comes back, with a note and a "Start again" button
+    if (form.draftFields?.length) {
+      const saved = loadDraft(form.kind, form.draftFields);
+      if (saved) {
+        for (const [name, value] of Object.entries(saved)) dispatch({ t: 'c', name, value });
+        setRestored(true);
+      }
+    }
     setReady(true);
   }, [form]);
+
+  // D-141: keep the draft while typing (after the restore above), and drop it once the form was sent
+  useEffect(() => {
+    if (!ready || !form.draftFields?.length) return;
+    if (state.phase === 'done') {
+      clearDraft(form.kind);
+      return;
+    }
+    const t = window.setTimeout(() => saveDraft(form.kind, form.draftFields!, state.values), 600);
+    return () => window.clearTimeout(t);
+  }, [ready, state.values, state.phase, form]);
+  const startAgain = () => {
+    clearDraft(form.kind);
+    for (const name of form.draftFields ?? []) dispatch({ t: 'c', name, value: form.initial[name] ?? '' });
+    setRestored(false);
+  };
 
   // Send: runs when the reducer has accepted the validated form and moved to "submitting".
   useEffect(() => {
@@ -223,6 +249,12 @@ export default function LeadForm({ form, leadNotice, privacyHref, turnstileMode,
             Loading the form...
           </p>
         )}
+        {restored && state.phase !== 'done' ? (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-muted" data-draft-restored>
+            <span>We kept what you typed last time on this phone.</span>
+            <button type="button" className="font-semibold text-link underline" onClick={startAgain}>Start again</button>
+          </p>
+        ) : null}
         {form.steps.length > 1 ? (
           <div className="flex flex-col gap-3">
             <StepIndicator current={state.step} titles={form.steps.map((s) => s.title)} />

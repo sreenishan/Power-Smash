@@ -117,8 +117,17 @@ describe('filters', () => {
   const b = record({ slug: 'b', startDate: '2030-04-02', district: 'Erode', level: null, categories: [] });
 
   it('takes trimmed, de-duplicated keys from the public fields', () => {
-    expect(tournamentFilterKeys(a)).toEqual({ district: 'Salem', level: 'State', month: '2030-03', categories: ['MS', 'WD'] });
-    expect(tournamentFilterKeys(b)).toEqual({ district: 'Erode', level: '', month: '2030-04', categories: [] });
+    expect(tournamentFilterKeys(a)).toMatchObject({ district: 'Salem', level: 'State', month: '2030-03', categories: ['MS', 'WD'] });
+    expect(tournamentFilterKeys(b)).toMatchObject({ district: 'Erode', level: '', month: '2030-04', categories: [] });
+  });
+
+  it('matches the search box on every word of the name and place (D-141)', async () => {
+    const { matchesTournamentFilters } = await import('../../src/lib/tournament-filters');
+    const keys = tournamentFilterKeys(a);
+    expect(keys.text).toContain('salem');
+    expect(matchesTournamentFilters(keys, { q: 'SALEM' })).toBe(true);
+    expect(matchesTournamentFilters(keys, { q: 'salem nowhere-town' })).toBe(false);
+    expect(matchesTournamentFilters(keys, { q: '  ' })).toBe(true);
   });
 
   it('offers only values the listed tournaments have, sorted, months labelled', () => {

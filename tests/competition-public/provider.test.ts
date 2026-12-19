@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMPETITION_VIEW_COLUMNS, COMPETITION_VIEWS } from '../../src/lib/competition/db';
 import { selectCompetitionProvider } from '../../src/lib/competition/public/load';
-import { COMPETITION_EVENT_READ_COLUMNS, COMPETITION_TOURNAMENT_COLUMNS } from '../../src/lib/competition/public/provider';
+import { COMPETITION_EVENT_READ_COLUMNS, COMPETITION_TOURNAMENT_COLUMNS, LISTING_DETAILS_COLUMNS } from '../../src/lib/competition/public/provider';
 import { competitionSeedProvider, seedCompetitionData } from '../../src/lib/competition/public/seed';
 import {
   COMPETITION_VIEW_ORDER,
@@ -56,7 +56,7 @@ describe('createCompetitionSupabaseProvider', () => {
     expect(provider.id).toBe('supabase');
     const raw = await provider.load();
     const views = calls.map((c) => c.url.pathname.split('/').pop());
-    expect(new Set(views)).toEqual(new Set([...COMPETITION_VIEWS, 'public_tournaments']));
+    expect(new Set(views)).toEqual(new Set([...COMPETITION_VIEWS, 'public_tournaments', 'public_tournament_listing_details']));
     for (const c of calls) {
       const view = c.url.pathname.split('/').pop() as string;
       expect(c.url.origin).toBe(URL_OK);
@@ -65,6 +65,12 @@ describe('createCompetitionSupabaseProvider', () => {
       expect(c.headers['accept-profile']).toBe('api');
       const select = c.url.searchParams.get('select');
       expect(select).not.toContain('*');
+      if (view === 'public_tournament_listing_details') {
+        // D-141: the organizer's details, explicit columns, no contact column
+        expect(select).toBe(LISTING_DETAILS_COLUMNS.join(','));
+        expect(select).not.toMatch(/phone|email|contact/);
+        continue;
+      }
       const expected =
         view === 'public_tournaments'
           ? COMPETITION_TOURNAMENT_COLUMNS

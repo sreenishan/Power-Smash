@@ -66,8 +66,17 @@ describe('the guards themselves bite', () => {
 });
 
 describe('the Privacy Policy says our own pages store nothing in the browser', () => {
+  it('the tournament form keeps no draft while features.formDrafts is off (D-141)', async () => {
+    const { tournamentSubmissionForm } = await import('../../src/lib/forms/defs/tournament');
+    const draft = tournamentSubmissionForm({ publicContactText: 'x' }).draftFields;
+    if (features.formDrafts) expect(draft?.length).toBeGreaterThan(0);
+    else expect(draft).toBeUndefined();
+  });
+
   it('no source file uses cookies, localStorage, sessionStorage or IndexedDB (add a policy sentence first if one must)', () => {
-    expect(hits(/document\.cookie|localStorage|sessionStorage|indexedDB/)).toEqual([]);
+    // D-141: the one exception is the tournament form's draft (src/lib/forms/draft.ts), used only when features.formDrafts is on; the
+    // Privacy Policy's "Your browser" line changes with that switch
+    expect(hits(/document\.cookie|localStorage|sessionStorage|indexedDB/, (f) => outsideLegal(f) && rel(f) !== 'src/lib/forms/draft.ts')).toEqual([]);
   });
 });
 

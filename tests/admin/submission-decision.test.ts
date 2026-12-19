@@ -185,7 +185,7 @@ describe('an approved tournament with no event yet is on the public list (no lin
   it('lists it with its dates and place, linking to its own page (D-140)', () => {
     const site = buildCompetitionSite(raw({ listOnly: [row()] }), { source: 'supabase' });
     expect(site.tournaments).toEqual([]);
-    expect(site.listOnly).toEqual([{ slug: 'demo-shuttle-open-2026-coimbatore', name: 'Demo Shuttle Open 2026', startDate: '2026-12-05', endDate: '2026-12-06', city: 'Coimbatore', venue: 'Demo Indoor Hall', district: 'Coimbatore', status: 'published', posterUrl: null, path: '/competitions/demo-shuttle-open-2026-coimbatore/', level: null, categories: [] }]);
+    expect(site.listOnly).toEqual([{ slug: 'demo-shuttle-open-2026-coimbatore', name: 'Demo Shuttle Open 2026', startDate: '2026-12-05', endDate: '2026-12-06', city: 'Coimbatore', venue: 'Demo Indoor Hall', district: 'Coimbatore', status: 'published', posterUrl: null, path: '/competitions/demo-shuttle-open-2026-coimbatore/', level: null, categories: [], details: null }]);
     const listed = listedTournaments([], site);
     expect(listed).toHaveLength(1);
     expect(listed[0]!.href).toBe('/competitions/demo-shuttle-open-2026-coimbatore/');
@@ -209,5 +209,36 @@ describe('an approved tournament with no event yet is on the public list (no lin
     const site = buildCompetitionSite(raw({ listOnly: [row()] }), { source: 'supabase' });
     const owner = [{ slug: 'demo-shuttle-open-2026-coimbatore', startDate: '2026-12-05' }] as never;
     expect(listedTournaments(owner, site)).toHaveLength(1);
+  });
+});
+
+describe('the organizer details on Approve and the reject reason (D-141)', () => {
+  it('puts the safe details on the page, holds back a phone number, and names the organizer only with the consent tick', async () => {
+    const s = await setup('ok');
+    s.store.state.leadPayloads = {
+      ...s.store.state.leadPayloads,
+      [SEED.l4]: { ...s.store.state.leadPayloads?.[SEED.l4], organization: 'Fake Association', entryFee: 'Rs 500 per player', registrationDetails: 'Call 90000 00000', registrationLink: 'https://forms.example.com/fake' },
+    };
+    const data = (await json(await s.call('tournaments.decideSubmission', { leadId: SEED.l4, decision: 'approve' }))).data;
+    expect(data.details.outcome).toBe('set');
+    expect(data.details.held).toEqual([{ field: 'organization', reason: 'no_consent' }, { field: 'registrationDetails', reason: 'phone' }]);
+    expect(s.store.state.tournamentListingDetails?.[data.tournamentId as string]).toMatchObject({ organization: null, entryFee: 'Rs 500 per player', registrationDetails: null, registrationLink: 'https://forms.example.com/fake' });
+  });
+
+  it('the owner edits the details; a phone number is refused with a plain message', async () => {
+    const s = await setup('ok');
+    const id = (await json(await s.call('tournaments.decideSubmission', { leadId: SEED.l4, decision: 'approve' }))).data.tournamentId as string;
+    const bad = await json(await s.call('tournaments.setListingDetails', { tournamentId: id, details: { registrationDetails: 'WhatsApp 90000 00000' }, reason: 'Owner edit' }));
+    expect(bad.ok).toBe(false);
+    expect(bad.errors?.registrationDetails).toContain('phone number');
+    const ok = await json(await s.call('tournaments.setListingDetails', { tournamentId: id, details: { organization: 'Fake Association', entryFee: 'Rs 300' }, reason: 'Owner edit' }));
+    expect(ok.data.changed).toEqual(['organization', 'entryFee']);
+    expect((await json(await s.call('tournaments.listingDetails', { tournamentId: id }))).data).toMatchObject({ organization: 'Fake Association', entryFee: 'Rs 300' });
+  });
+
+  it('keeps the owner\'s reject reason on the enquiry', async () => {
+    const s = await setup('ok');
+    await s.call('tournaments.decideSubmission', { leadId: SEED.l4, decision: 'reject', reason: 'Dates missing' });
+    expect(s.store.state.leads.find((l) => l.id === SEED.l4)?.lostReason).toBe('Tournament not approved: Dates missing');
   });
 });

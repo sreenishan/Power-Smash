@@ -1,6 +1,7 @@
 // Pure admin request handler (D-006). The Astro route src/pages/api/admin/[action].ts only builds the dependencies and calls this.
 // Every action: POST only, JSON body capped at 64 KB, strict zod validation, origin check, then auth (JWT, aal2, role, policy),
 // then the store. Failures return short generic bodies; nothing from the database or GitHub is echoed back on errors.
+import { LISTING_DETAIL_FIELDS, type ListingDetailField } from '../contracts/listing-details';
 import { z } from 'zod';
 import { AGE_STATUSES, SUPPRESSION_KINDS, TOURNAMENT_LEVELS } from '../archive/types';
 import { CATEGORIES } from '../parser/types';
@@ -185,8 +186,17 @@ const SCHEMAS: Record<AdminActionName, z.ZodType> = {
   'tournaments.approved': empty,
   'tournaments.previewSubmission': z.object({ leadId: uuid }).strict(),
   'tournaments.addSubmission': z.object({ leadId: uuid, reason }).strict(),
-  'tournaments.decideSubmission': z.object({ leadId: uuid, decision: z.enum(['approve', 'reject']) }).strict(),
+  'tournaments.decideSubmission': z.object({ leadId: uuid, decision: z.enum(['approve', 'reject']), reason: z.string().max(500).nullable().optional() }).strict(),
   'tournaments.setRegion': z.object({ id: uuid, region: z.enum(['tamil_nadu', 'unknown']), reason }).strict(),
+  'tournaments.listingDetails': z.object({ tournamentId: uuid }).strict(),
+  // generous bounds here; the exact rules (lengths, no phone number, email or web address, https link) are in listing-details.ts and 0031
+  'tournaments.setListingDetails': z
+    .object({
+      tournamentId: uuid,
+      details: z.object(Object.fromEntries(LISTING_DETAIL_FIELDS.map((f) => [f, z.string().max(1000).nullable().optional()])) as Record<ListingDetailField, z.ZodOptional<z.ZodNullable<z.ZodString>>>).strict(),
+      reason,
+    })
+    .strict(),
   // generous bounds here; the exact rules (the submission's rule, a real first day) are in newTournamentRecord and the SQL (0028)
   'tournaments.create': z
     .object({ name: z.string().max(200), startDate: isoDate, endDate: isoDate.nullable().optional(), venue: z.string().max(300).nullable().optional(), city: z.string().max(200).nullable().optional(), district: z.string().max(200).nullable().optional(), reason })
@@ -491,6 +501,15 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'tournaments.approved': return fromStore(await s.listApprovedTournaments(), cors);
     case 'tournaments.previewSubmission': return fromStore(await s.previewSubmission(input), cors);
     case 'tournaments.addSubmission': return fromStore(await s.addSubmission(actor, input), cors);
+    case 'tournaments.listingDetails': return fromStore(await s.getListingDetails(input), cors);
+    case 'tournaments.setListingDetails': {
+      const r = await s.setListingDetails(actor, input);
+      if (!r.ok || r.data.changed.length === 0) return fromStore(r, cors);
+      // D-141: the page shows the new details after a website update (asked for like an approval; it changes nothing for a hidden one)
+      const deploy = deps.dispatch ? ((await deps.dispatch('publish')).ok ? 'requested' : 'failed') : 'not_configured';
+      if (deploy === 'requested') await s.recordDispatch(actor, { kind: 'publish', ok: true });
+      return json({ ok: true, data: { ...r.data, deploy } }, 200, cors);
+    }
     case 'tournaments.setRegion': {
       const r = await s.setTournamentRegion(actor, input);
       if (!r.ok || r.data.visibility !== 'public') return fromStore(r, cors);

@@ -22,6 +22,7 @@
 //    ties, no gaps), so a missing number never hints that a hidden player stands between two shown ones.
 //  - Freshness: the pages are a once-per-build snapshot, so they print when it was taken (updatedText).
 import { publicPosterUrl } from '../../contracts/poster';
+import { checkListingDetails, isEmptyListingDetails, type ListingDetails } from '../../contracts/listing-details';
 import { ageGroupLabel } from '../../archive/labels';
 import { formatDateRange, formatInstantIst, isIsoDate, istDateOf } from '../../dates';
 import { absoluteUrl } from '../../urls';
@@ -143,6 +144,8 @@ export interface CompetitionTournamentPage {
   status: string | null;
   /** The approved poster's public address (D-139), or null. Only one of our file names on the project's own https host. */
   posterUrl?: string | null;
+  /** D-141: the organizer's listing details (checked again here), or null. */
+  details?: ListingDetails | null;
   events: CompetitionEventPage[];
   /** /competitions/<slug>/matches/ */
   matchesPath: string;
@@ -190,6 +193,8 @@ export interface ListOnlyTournament {
   level: string | null;
   /** The owner's category codes (D-102), nine known codes only, in the stored order. */
   categories: string[];
+  /** D-141: the organizer's listing details (checked again here), or null. */
+  details: ListingDetails | null;
 }
 
 const LISTING_CATEGORIES: ReadonlySet<string> = new Set(['MS', 'WS', 'MD', 'WD', 'XD', 'BS', 'GS', 'BD', 'GD']);
@@ -499,7 +504,22 @@ function storedBracket(
   return [...rounds.entries()].map(([code, matches]) => ({ code, matches }));
 }
 
+/** D-141: the organizer's details by tournament id, checked again with the admin's rule (a held-back field is simply not shown). */
+function listingDetailsById(rows: RawCompetitionData['listingDetails']): Map<string, ListingDetails> {
+  const out = new Map<string, ListingDetails>();
+  for (const r of rows ?? []) {
+    if (!r || typeof r.tournament_id !== 'string') continue;
+    const { details } = checkListingDetails({
+      organization: r.organization, categories: r.categories_text, ageGroups: r.age_groups_text, entryFee: r.entry_fee,
+      registrationDetails: r.registration_details, registrationLink: r.registration_url,
+    });
+    if (!isEmptyListingDetails(details)) out.set(r.tournament_id, details);
+  }
+  return out;
+}
+
 export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: CompetitionSource; supabaseUrl?: string | null }): CompetitionSite {
+  const detailsOf = listingDetailsById(raw.listingDetails);
   const dropped = { tournaments: 0, events: 0, rankingSnapshots: 0 };
   const tournamentsById = new Map<string, CompetitionTournamentRow>();
   const usedSlugs = new Set<string>();
@@ -544,6 +564,7 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
         venue: t.venue,
         status: t.status,
         posterUrl: publicPosterUrl(opts.supabaseUrl, t.poster_path),
+        details: detailsOf.get(t.id) ?? null,
         events: [],
         matchesPath: competitionMatchesPath(t.slug),
         phase: 'upcoming',
@@ -627,7 +648,8 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
     const endDate = isIsoDate(t.end_date) && t.end_date >= t.start_date ? t.end_date : null;
     listOnly.push({ slug: t.slug, name: t.name.trim(), startDate: t.start_date, endDate, city: t.city, venue: t.venue, district: t.district ?? null, status: t.status, posterUrl: publicPosterUrl(opts.supabaseUrl, t.poster_path),
       path: competitionTournamentPath(t.slug), level: typeof t.level === 'string' && t.level.trim() !== '' ? t.level : null,
-      categories: Array.isArray(t.categories) ? t.categories.filter((c): c is string => typeof c === 'string' && LISTING_CATEGORIES.has(c)) : [] });
+      categories: Array.isArray(t.categories) ? t.categories.filter((c): c is string => typeof c === 'string' && LISTING_CATEGORIES.has(c)) : [],
+      details: detailsOf.get(t.id) ?? null });
   }
 
   return { source: opts.source, generatedAt: raw.generatedAt, tournaments, listOnly, rankings, dropped };

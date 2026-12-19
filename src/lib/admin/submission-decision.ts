@@ -7,6 +7,7 @@
 // The website update request after an approval is made by the HTTP handler (handler.ts), like an emergency hide.
 import type { Actor, AdminStore, StoreResult } from './types';
 import { failResult, okResult } from './types';
+import { isEmptyListingDetails, type CheckedListingDetails } from '../contracts/listing-details';
 
 export type SubmissionDecision = 'approve' | 'reject';
 
@@ -20,15 +21,24 @@ export interface SubmissionDecisionResult {
   leadUnchanged: boolean;
   /** D-139: the organizer's poster: attached to the tournament, failed (the approval still stands), or there was none. */
   poster: 'attached' | 'failed' | 'none';
+  /** D-141: the organizer's details put on the page: set (with the fields held back), failed (the approval still stands), or none. */
+  details: { outcome: 'set' | 'failed' | 'none'; held: CheckedListingDetails['held'] };
   /** Set by the HTTP handler after an approval: whether the website update was requested. */
   deploy?: 'requested' | 'failed' | 'not_configured';
 }
 
 export const REJECT_REASON = 'Tournament not approved';
 
-type Steps = Pick<AdminStore, 'previewSubmission' | 'addSubmission' | 'decideTournament' | 'updateLead' | 'attachSubmissionPoster'>;
+type Steps = Pick<AdminStore, 'previewSubmission' | 'addSubmission' | 'decideTournament' | 'updateLead' | 'attachSubmissionPoster' | 'setListingDetails'>;
 
-export async function decideSubmission(store: Steps, actor: Actor, input: { leadId: string; decision: SubmissionDecision }): Promise<StoreResult<SubmissionDecisionResult>> {
+/** The enquiry's lost reason for a Reject (D-141): "Tournament not approved", plus the owner's reason when given (kept on the enquiry
+ *  so the owner can tell the organizer; nothing is sent automatically). */
+export function rejectReasonText(reason: string | null | undefined): string {
+  const r = (reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  return r ? `${REJECT_REASON}: ${r}` : REJECT_REASON;
+}
+
+export async function decideSubmission(store: Steps, actor: Actor, input: { leadId: string; decision: SubmissionDecision; reason?: string | null }): Promise<StoreResult<SubmissionDecisionResult>> {
   const p = await store.previewSubmission({ leadId: input.leadId });
   if (!p.ok) return p;
   const preview = p.data;
@@ -39,9 +49,9 @@ export async function decideSubmission(store: Steps, actor: Actor, input: { lead
       const d = await store.decideTournament(actor, { id: tournamentId, decision: 'reject', reason: `Organizer submission ${preview.refCode} rejected by owner` });
       if (!d.ok) return d;
     }
-    const l = await store.updateLead(actor, { id: input.leadId, to: 'lost', lostReason: REJECT_REASON });
+    const l = await store.updateLead(actor, { id: input.leadId, to: 'lost', lostReason: rejectReasonText(input.reason) });
     if (!l.ok && tournamentId === null) return l;
-    return okResult({ decision: 'reject', tournamentId, shownOnSite: false, leadUnchanged: !l.ok, poster: 'none' });
+    return okResult({ decision: 'reject', tournamentId, shownOnSite: false, leadUnchanged: !l.ok, poster: 'none', details: { outcome: 'none', held: [] } });
   }
 
   if (tournamentId === null) {
@@ -59,7 +69,13 @@ export async function decideSubmission(store: Steps, actor: Actor, input: { lead
     const a = await store.attachSubmissionPoster(actor, { tournamentId, posterId: preview.poster.id, reason: `Organizer submission ${preview.refCode} approved by owner: poster` });
     poster = a.ok ? 'attached' : 'failed';
   }
+  // D-141: the organizer's details that may be shown; held-back fields (phone number, email...) are named for the owner
+  let details: SubmissionDecisionResult['details'] = { outcome: 'none', held: preview.listing.held };
+  if (!isEmptyListingDetails(preview.listing.details)) {
+    const s = await store.setListingDetails(actor, { tournamentId, details: preview.listing.details, reason: `Organizer submission ${preview.refCode} approved by owner: details` });
+    details = { outcome: s.ok ? 'set' : 'failed', held: preview.listing.held };
+  }
   // where it is: the tournament's stored region when it was added earlier (the owner may have corrected it, D-138), else the computed one
   const region = preview.addedAs?.region ?? preview.record?.region;
-  return okResult({ decision: 'approve', tournamentId, shownOnSite: region === 'tamil_nadu', leadUnchanged: !l.ok, poster });
+  return okResult({ decision: 'approve', tournamentId, shownOnSite: region === 'tamil_nadu', leadUnchanged: !l.ok, poster, details });
 }

@@ -45,6 +45,7 @@ const PROBES: Record<FeatureName, RegExp[]> = {
   coverageAgreementRequired: [/We do not start paid coverage without that agreement/],
   healthClaimsRule: [/health, injury-recovery or supplement claims/],
   telegramPhoneLink: [/reply link that contains the phone number/],
+  formDrafts: [/keeps the tournament details you type/],
   cloudflareWebAnalytics: [/Cloudflare Web Analytics/, /page-view statistics/i],
 };
 

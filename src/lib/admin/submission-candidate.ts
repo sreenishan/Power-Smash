@@ -16,6 +16,7 @@ import { RESERVED_TOURNAMENT_SLUGS } from '../archive/slugs';
 import { isIsoDate } from '../dates';
 import { TOURNAMENT_LIMITS } from './tournament-edit';
 import { posterIdOf } from '../contracts/poster';
+import { checkListingDetails, type CheckedListingDetails } from '../contracts/listing-details';
 
 /** The tournament fields of the lead's payload (camelCase, as /api/lead stores them; src/lib/contracts/lead.ts). */
 export interface SubmissionPayload {
@@ -27,6 +28,16 @@ export interface SubmissionPayload {
   district?: unknown;
   /** The signed poster reference the form sent (D-139); only its id is used, and only when it has the right shape. */
   posterUpload?: unknown;
+  /** D-141: the organizer's own details for the tournament page (checked by ./listing-details.ts; contact data is held back). */
+  organization?: unknown;
+  categories?: unknown;
+  ageGroups?: unknown;
+  entryFee?: unknown;
+  registrationDetails?: unknown;
+  registrationLink?: unknown;
+  /** The "may be shown publicly" tick (CONSENT.tournamentPublicContact): only its `given` value is read. The organizer's name or
+   *  association goes on the page only when it is true (D-029, D-141). */
+  publicContactConsent?: unknown;
 }
 export const SUBMISSION_PAYLOAD_KEYS = ['tournamentName', 'startDate', 'endDate', 'venue', 'city', 'district'] as const;
 
@@ -157,6 +168,18 @@ export interface SubmissionPreview {
   poster: { id: string; viewUrl: string | null } | null;
   /** Set once the submission is in the tournament list; `status` and `region` are the tournament's as stored now (D-137, D-138). */
   addedAs: { tournamentId: string; status?: string; region?: string } | null;
+  /** D-141: the organizer's details that may go on the tournament page, and those held back (phone number, email, web address...). */
+  listing: CheckedListingDetails;
+}
+
+/** D-141: the details that may go on the page. The organizer or association is named only when the organizer ticked "show publicly". */
+export function organizerListing(payload: SubmissionPayload): CheckedListingDetails {
+  const consent = payload.publicContactConsent === true || (typeof payload.publicContactConsent === 'object' && payload.publicContactConsent !== null && (payload.publicContactConsent as { given?: unknown }).given === true);
+  const c = checkListingDetails({ ...payload, organization: consent ? payload.organization : undefined });
+  if (!consent && typeof payload.organization === 'string' && payload.organization.trim() !== '') {
+    c.held.unshift({ field: 'organization', reason: 'no_consent' });
+  }
+  return c;
 }
 
 /** The preview from what a store read. `isDuplicate` says whether a tournament with the record's series key and year exists. */
@@ -165,7 +188,13 @@ export function submissionPreview(
   ctx: { addedAs: SubmissionPreview['addedAs']; posterViewUrl?: string | null; slugTaken: (slug: string) => boolean; isDuplicate: (seriesKey: string, year: number | null) => boolean },
 ): SubmissionPreview {
   const posterId = typeof lead.payload.posterUpload === 'string' ? posterIdOf(lead.payload.posterUpload) : null;
-  const base = { leadId: lead.id, refCode: lead.refCode, addedAs: ctx.addedAs, poster: posterId ? { id: posterId, viewUrl: ctx.posterViewUrl ?? null } : null };
+  const base = {
+    leadId: lead.id,
+    refCode: lead.refCode,
+    addedAs: ctx.addedAs,
+    poster: posterId ? { id: posterId, viewUrl: ctx.posterViewUrl ?? null } : null,
+    listing: organizerListing(lead.payload),
+  };
   const c = candidateFromSubmission(lead.payload, ctx.slugTaken);
   // already in the list: still show what was submitted (name, dates, place, region) so the card can say why it is or is not shown (D-137)
   if (ctx.addedAs) return { ...base, record: c.ok ? c.record : null, dropped: c.ok ? c.dropped : [], problem: SUBMISSION_MESSAGES.added };

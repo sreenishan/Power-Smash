@@ -15,6 +15,7 @@ import { sideName } from '../../../components/competition/helpers';
 import { PHASE_TITLE } from '../../../lib/competition/public/overview';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
+import OrganizerDetails from '../../../components/competition/OrganizerDetails.astro';
 import { competitionTournamentJsonLd, tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
 import { COMPETITION_ROUTES } from '../../../lib/urls';
@@ -54,7 +55,10 @@ const players = (name: string): string[] => name.split(' / ');
       <StatusBadge text={PHASE_TITLE[t.phase]} tone={t.phase === 'on_now' ? 'court' : 'neutral'} />
     </div>
     <div class:list={['mt-6', t.posterUrl && 'grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_16rem]']}>
-      <TournamentFigures figures={t.figures} label={`${t.name} in figures`} />
+      <div class="flex flex-col gap-6">
+        <TournamentFigures figures={t.figures} label={`${t.name} in figures`} />
+        {t.details && <OrganizerDetails details={t.details} name={t.name} headingId="organizer-title" />}
+      </div>
       {t.posterUrl && (
         <figure class="ps-card max-w-[16rem] p-3" data-tournament-poster>
           <a href={t.posterUrl} target="_blank" rel="noopener">

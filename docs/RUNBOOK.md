@@ -288,6 +288,7 @@ Per-page `legalStatus.<page>.reviewedByLawyer` is set true only after the lawyer
 | Switch | Safe flip checklist |
 |---|---|
 | `EMAIL_ENABLED` | Domain verified (OT-07), Resend domain records verified (OT-40), secrets `RESEND_API_KEY`, `EMAIL_FROM`, `OWNER_EMAIL` exist; test on preview; check SPF and DKIM; confirm the customer text and owner email carry no contact data beyond policy; redeploy after saving |
+| `formDrafts` | The tournament form keeps a draft in the visitor's browser | Owner yes AND lawyer-approved Privacy wording (the "Your browser" line changes with the switch, D-141). Keeps only the tournament details for 30 days; never name, phone or email |
 | `TELEGRAM_ALERT_PHONE_LINK` | See `telegramPhoneLink` above; flip last, verify one alert on a test lead, tell the owner what Telegram now holds |
 | `CRON_ENABLED` | Section 12 complete first (Pro plan, route copied, `CRON_SECRET` set); flip after the deploy; watch the first cron runs in the Vercel Logs |
 | `TURNSTILE_ALLOW_TEST_KEYS` | **Preview scope only. Never Production.** Confirm `/api/health` on production is not `"testMode":true` before G1 |

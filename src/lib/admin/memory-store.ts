@@ -1,6 +1,7 @@
 // In-memory AdminStore: used by tests and by the admin preview when no backend is configured. It applies the SAME pure identity
 // rules (src/lib/identity) the SQL RPCs implement, writes an audit row for every privileged action, and offers undo where possible.
 // Seed data is FICTIONAL (invented names, `fake-` video ids). Nothing here touches the network.
+import { emptyListingDetails, LISTING_DETAIL_FIELDS, validateListingEdit, type ListingDetailField, type ListingDetails } from '../contracts/listing-details';
 import { posterFileOf } from '../contracts/poster';
 import { decideSubmission, type SubmissionDecision, type SubmissionDecisionResult } from './submission-decision';
 import { changedProfileFields, validatePlayerProfile, type PlayerProfileFields } from './player-profile';
@@ -128,6 +129,8 @@ export interface MemoryState {
   tournamentSlugs?: Record<string, string>;
   /** D-139: tournament id -> poster file name (the memory stand-in for tournaments.poster_path). */
   tournamentPosters?: Record<string, string>;
+  /** D-141: the memory stand-in for public.tournament_listing_details. */
+  tournamentListingDetails?: Record<string, ListingDetails>;
   /** Filming permission by tournament id (D-019, D-105). Absent = unknown. */
   filmingPermissions?: Record<string, FilmingPermission>;
   /** Competitions (D-108 to D-114): events, entries, draws, matches, courts, rankings. Absent = none. */
@@ -711,6 +714,25 @@ export class MemoryAdminStore implements AdminClient {
     return okResult({ posterPath });
   }
 
+  async getListingDetails(opts: { tournamentId: string }): Promise<StoreResult<ListingDetails>> {
+    if (!this.state.tournaments.some((t) => t.id === opts.tournamentId)) return failResult('NOT_FOUND');
+    return okResult({ ...(this.state.tournamentListingDetails?.[opts.tournamentId] ?? emptyListingDetails()) });
+  }
+
+  // the same rules as public.admin_set_tournament_listing_details (0031, D-141)
+  async setListingDetails(actor: Actor, input: { tournamentId: string; details: Partial<Record<ListingDetailField, string | null>>; reason: string }): Promise<StoreResult<{ changed: ListingDetailField[] }>> {
+    if (!input.reason.trim()) return failResult('INVALID');
+    const v = validateListingEdit(input.details);
+    if (!v.ok) return failResult('INVALID', v.fieldErrors);
+    if (!this.state.tournaments.some((t) => t.id === input.tournamentId)) return failResult('NOT_FOUND');
+    const old = this.state.tournamentListingDetails?.[input.tournamentId] ?? emptyListingDetails();
+    const changed = LISTING_DETAIL_FIELDS.filter((f) => old[f] !== v.details[f]);
+    this.state.tournamentListingDetails = { ...this.state.tournamentListingDetails, [input.tournamentId]: v.details };
+    this.audit(actor, 'tournament.set_listing_details', 'tournament', input.tournamentId, input.reason);
+    this.markDirty();
+    return okResult({ changed });
+  }
+
   // the same rules as public.admin_set_tournament_region (0029, D-138)
   async setTournamentRegion(actor: Actor, input: { id: string; region: 'tamil_nadu' | 'unknown'; reason: string }): Promise<StoreResult<{ id: string; region: 'tamil_nadu' | 'unknown'; visibility: string }>> {
     const t = this.state.tournaments.find((x) => x.id === input.id);
@@ -723,7 +745,7 @@ export class MemoryAdminStore implements AdminClient {
     return okResult({ id: t.id, region: input.region, visibility: t.visibility });
   }
 
-  async decideSubmission(actor: Actor, input: { leadId: string; decision: SubmissionDecision }): Promise<StoreResult<SubmissionDecisionResult>> {
+  async decideSubmission(actor: Actor, input: { leadId: string; decision: SubmissionDecision; reason?: string | null }): Promise<StoreResult<SubmissionDecisionResult>> {
     return decideSubmission(this, actor, input);
   }
 

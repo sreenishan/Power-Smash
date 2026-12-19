@@ -1,0 +1,43 @@
+---
+// The organizer's own details on a tournament's page (D-141): organizer, categories, age groups, entry fee, how to register, and a
+// Register button for the registration link. Only details the admin's rule allowed (no phone number, email or web address in the
+// text; a plain https link), checked again by the page model. Shown "from the organizer", because Power Smash does not check them.
+import ExternalLink from '@lucide/astro/icons/external-link';
+import Button from '../ui/Button.astro';
+import type { ListingDetails } from '../../lib/contracts/listing-details';
+
+interface Props {
+  details: ListingDetails;
+  name: string;
+  headingId: string;
+}
+const { details: d, name, headingId } = Astro.props;
+const rows = [
+  ['Organizer', d.organization],
+  ['Categories', d.categories],
+  ['Age groups', d.ageGroups],
+  ['Entry fee', d.entryFee],
+  ['How to register', d.registrationDetails],
+].filter((r): r is [string, string] => typeof r[1] === 'string' && r[1] !== '');
+---
+<div class="ps-card p-5" data-organizer-details>
+  <h2 id={headingId} class="text-h4">From the organizer</h2>
+  {rows.length > 0 && (
+    <dl class="mt-4 grid gap-3">
+      {rows.map(([label, value]) => (
+        <div>
+          <dt class="text-small font-bold uppercase tracking-wider text-fg-muted">{label}</dt>
+          <dd class="mt-1 whitespace-pre-line break-words text-heading">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+  {d.registrationLink && (
+    <div class="mt-5">
+      <Button href={d.registrationLink} variant="primary" external rel="noopener nofollow ugc" aria-label={`Register for ${name} on the organizer's site`}>
+        Register<ExternalLink size={18} aria-hidden="true" class="ml-1" />
+      </Button>
+    </div>
+  )}
+  <p class="mt-4 text-small text-fg-muted">Details as given by the organizer. Please check them with the organizer before you travel or pay.</p>
+</div>

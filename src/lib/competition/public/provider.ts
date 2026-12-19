@@ -68,11 +68,25 @@ export interface RawCompetitionData {
    * the tournament LISTS only: they have no competition page. Archive tournaments (with videos) are never here (D-107).
    */
   listOnly?: readonly CompetitionTournamentRow[];
+  /** D-141: the organizer's listing details of shown tournaments (api.public_tournament_listing_details, 0031). */
+  listingDetails?: readonly TournamentListingDetailsRow[];
   /** Instant (ISO 8601) the snapshot was taken. Injected, never read from a clock inside the model. */
   generatedAt: string;
 }
 
 export type CompetitionSource = 'seed' | 'supabase';
+
+/** One row of api.public_tournament_listing_details (0031, D-141). No contact data. */
+export interface TournamentListingDetailsRow {
+  tournament_id: string;
+  organization: string | null;
+  categories_text: string | null;
+  age_groups_text: string | null;
+  entry_fee: string | null;
+  registration_details: string | null;
+  registration_url: string | null;
+}
+export const LISTING_DETAILS_COLUMNS = ['tournament_id', 'organization', 'categories_text', 'age_groups_text', 'entry_fee', 'registration_details', 'registration_url'] as const satisfies readonly (keyof TournamentListingDetailsRow)[];
 
 export interface CompetitionProvider {
   /** `seed` or `supabase`. The pages show the sample-data notice when this is `seed`, and the strict build refuses it. */

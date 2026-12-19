@@ -113,6 +113,10 @@ const showLive = liveScoresInBuild();
     <Section labelledBy="filter-title">
       <h2 id="filter-title" class="sr-only">Filter tournaments</h2>
       <form data-tournament-filters hidden aria-labelledby="filter-title" class="grid grid-cols-2 gap-3 rounded-lg border border-line border-t-4 border-t-ps-court bg-surface p-4 shadow-card sm:p-5 lg:grid-cols-5">
+        <div class="col-span-2 lg:col-span-5">
+          <label for="tf-q" class="block text-small font-bold uppercase tracking-wider">Search</label>
+          <input id="tf-q" name="q" type="search" autocomplete="off" maxlength="60" placeholder="Tournament name, town or district" class={selectClass} />
+        </div>
         {filterFields.map((f) => (
           <div>
             <label for={`tf-${f.name}`} class="block text-small font-bold uppercase tracking-wider">{f.label}</label>
@@ -129,7 +133,7 @@ const showLive = liveScoresInBuild();
       <p data-tournament-count aria-live="polite" class="mt-4 text-small font-semibold uppercase tracking-wider text-fg-muted ps-num"></p>
       <div data-tournament-empty hidden class="mt-6">
         <EmptyState title="No tournaments match these filters">
-          <p>Try another district, level, month or category.</p>
+          <p>Try another search, district, level, month or category.</p>
           <Fragment slot="actions">
             <button type="button" data-tournament-clear class={buttonClass}>Clear filters</button>
           </Fragment>

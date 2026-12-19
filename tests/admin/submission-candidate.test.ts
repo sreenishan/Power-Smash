@@ -158,7 +158,9 @@ describe('supabase store with a fake PostgREST', () => {
     expect(r).toMatchObject({ ok: true, data: { problem: null, record: { slug: 'demo-shuttle-open-2026-coimbatore' } } });
     const leadRead = calls.find((c) => c.url.includes('/leads?'))!;
     expect(leadRead.url).toContain('tournamentName:payload->>tournamentName');
-    expect(leadRead.url).not.toMatch(/phone|email|organization|[?,]name[,&]|payload[,&]/);
+    // D-141: the organizer's listing details are read too (organization only shown with the consent tick); never phone, email or a name
+    expect(leadRead.url).not.toMatch(/phone|email|contactName|[?,]name[,&]|payload[,&]/);
+    expect(leadRead.url).toContain('publicContactConsent:payload->publicContactConsent->given');
   });
 
   it('adds through admin_add_submitted_tournament with the record computed on the server', async () => {

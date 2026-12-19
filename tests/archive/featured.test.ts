@@ -29,8 +29,10 @@ describe('currentFeatured (which pins show today)', () => {
     expect(currentFeatured(list, TODAY).map((t) => t.id)).toEqual(['a', 'b', 'u']);
   });
   it('gives the card the same filter keys as the hand-written cards', () => {
-    expect(featuredFilterKeys(pin())).toEqual({ district: 'Madurai', level: 'district', month: '2026-11', categories: [] });
-    expect(featuredFilterKeys(pin({ startDate: null, district: null, level: null }))).toEqual({ district: '', level: '', month: '', categories: [] });
+    expect(featuredFilterKeys(pin())).toMatchObject({ district: 'Madurai', level: 'district', month: '2026-11', categories: [] });
+    expect(featuredFilterKeys(pin({ startDate: null, district: null, level: null }))).toMatchObject({ district: '', level: '', month: '', categories: [] });
+    // D-141: the search text is the name and place in lower case
+    expect(featuredFilterKeys(pin()).text).toBe(featuredFilterKeys(pin()).text.toLowerCase());
   });
 });
 

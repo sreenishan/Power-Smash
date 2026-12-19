@@ -11,6 +11,7 @@
 import type { TournamentRecord, TournamentStatus } from '../../../content/tournaments';
 import { isIsoDate } from '../../dates';
 import { path } from '../../urls';
+import { CATEGORY_LABELS } from '../../archive/labels';
 import type { CompetitionSite } from './model';
 
 export interface ListedTournament {
@@ -22,6 +23,9 @@ export interface ListedTournament {
 }
 
 const STATUS: Readonly<Record<string, TournamentStatus>> = { cancelled: 'cancelled', postponed: 'postponed' };
+const LEVEL_LABELS: Readonly<Record<string, string>> = {
+  district: 'District', state: 'State', zonal: 'Zonal', national: 'National', open: 'Open', corporate: 'Corporate', veterans: 'Veterans', school_college: 'School or college', other: 'Other',
+};
 
 /** The owner's list plus the approved admin tournaments, each with the address its card links to. */
 export function listedTournaments(owner: readonly TournamentRecord[], site: Pick<CompetitionSite, 'source' | 'tournaments'> & Partial<Pick<CompetitionSite, 'listOnly'>>): ListedTournament[] {
@@ -65,8 +69,9 @@ export function listedTournaments(owner: readonly TournamentRecord[], site: Pick
         venue: c.venue,
         city: c.city,
         district: c.district,
-        level: null,
-        categories: [],
+        // D-141: the owner's level and categories feed the /tournaments filters too
+        level: c.level ? (LEVEL_LABELS[c.level] ?? null) : null,
+        categories: c.categories.map((code) => CATEGORY_LABELS[code] ?? code),
         organizerName: null,
         description: null,
         status: STATUS[c.status ?? ''] ?? 'scheduled',

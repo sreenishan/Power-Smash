@@ -123,6 +123,8 @@ export interface FormDef {
    * does not carry the code that computes them (review C-1). Also what the form returns to after a successful send.
    */
   initial: Values;
+  /** D-141: fields kept as a draft in the visitor's own browser (./draft.ts). Never contact fields or consent ticks. */
+  draftFields?: readonly string[];
 }
 
 export type FieldValue = string | boolean | string[];

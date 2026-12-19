@@ -20,7 +20,7 @@ import type {
   PublicCompetitionMatchGame,
   PublicCompetitionRanking,
 } from '../db';
-import { COMPETITION_TOURNAMENT_COLUMNS, type CompetitionEventRow, type CompetitionProvider, type CompetitionTournamentRow, type RawCompetitionData } from './provider';
+import { COMPETITION_TOURNAMENT_COLUMNS, LISTING_DETAILS_COLUMNS, type TournamentListingDetailsRow, type CompetitionEventRow, type CompetitionProvider, type CompetitionTournamentRow, type RawCompetitionData } from './provider';
 
 export const REST_PAGE_SIZE = 1000;
 /** A guard against a runaway loop: 200 pages = 200,000 rows. */
@@ -87,10 +87,19 @@ export function createCompetitionSupabaseProvider(opts: CompetitionSupabaseOptio
         read<PublicCompetitionRanking>('public_competition_rankings'),
         readAllRows<CompetitionTournamentRow>(opts, 'public_tournaments', COMPETITION_TOURNAMENT_COLUMNS, COMPETITION_VIEW_ORDER.public_tournaments),
       ]);
+      // D-141: read on its own and forgiving: before 0031 is applied the view does not exist, and the pages must still build from the
+      // real data (a failed read here would otherwise fall back to the seed, which the release build refuses)
+      let listingDetails: TournamentListingDetailsRow[] = [];
+      try {
+        listingDetails = await readAllRows<TournamentListingDetailsRow>(opts, 'public_tournament_listing_details', LISTING_DETAILS_COLUMNS, 'tournament_id.asc');
+      } catch (err) {
+        console.warn(`competitions: organizer details not read (${(err as Error).message}); pages show the tournament without them.`);
+      }
       const used = new Set(events.map((e) => e.tournament_id));
       return {
         tournaments: allTournaments.filter((t) => used.has(t.id)),
         listOnly: allTournaments.filter((t) => !used.has(t.id) && (t.match_count ?? 0) === 0),
+        listingDetails,
         events,
         draws,
         slots,
