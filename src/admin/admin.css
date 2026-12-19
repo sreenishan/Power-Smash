@@ -212,6 +212,9 @@
   --ps-fg-muted: var(--ps-slate);
   --ps-line: #e5e7eb;
   color: var(--ps-fg);
+  /* the white the comment above promises: without it bg-surface (the box and its Close button) turned dark in dark mode */
+  --ps-surface: var(--ps-white);
+  background-color: var(--ps-white);
 }
 
 @media (min-width: 64rem) {

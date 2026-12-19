@@ -44,6 +44,7 @@ import type { DispatchSummary } from '../notify/outbox/dispatcher';
 import type { PaymentRecord } from '../pricing-admin/mark-paid';
 import { applyLeadUpdate, checkStatusChange, prepareMarkPaid, prepareNewPlacement, prepareProductSave } from './ops';
 import { leadMove, submissionFromLead, validateReview, type VideoSubmission } from './submissions';
+import { decideSubmission } from './submission-decision';
 import {
   failResult,
   okResult,
@@ -845,6 +846,10 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
 
     previewSubmission: (o) => guard(() => loadSubmissionPreview(o.leadId)),
 
+    // D-137: the same steps as the memory store, through this store's own audited calls (method syntax, so `this` is the store)
+    decideSubmission(actor, input) {
+      return decideSubmission(this, actor, input);
+    },
     addSubmission: (actor, input) =>
       guard(async () => {
         // computed again here from the stored lead, never taken from the browser

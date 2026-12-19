@@ -5,6 +5,8 @@
 //  - Only real data: nothing from the fictional seed (that is shown only on the competition pages themselves, under their notice).
 //  - A tournament reaches the competition site once it is public and has at least one open or closed event (model.ts); one without
 //    a first day is left out (a list is ordered by date).
+//  - D-137: an approved tournament with no event yet (an organizer's listing the owner approved) is listed too, without a link: it
+//    has no page until it gets an event (then it links to /competitions/<slug>/ as above).
 //  - The owner's own record wins: same address and same first day = the same tournament, listed once (its page links to the draws).
 import type { TournamentRecord, TournamentStatus } from '../../../content/tournaments';
 import { isIsoDate } from '../../dates';
@@ -13,14 +15,14 @@ import type { CompetitionSite } from './model';
 
 export interface ListedTournament {
   tournament: TournamentRecord;
-  /** Where the card links: /tournaments/<slug>/ for the owner's list, /competitions/<slug>/ for an admin tournament. */
-  href: string;
+  /** Where the card links: /tournaments/<slug>/ for the owner's list, /competitions/<slug>/ for an admin tournament; null = no page yet. */
+  href: string | null;
 }
 
 const STATUS: Readonly<Record<string, TournamentStatus>> = { cancelled: 'cancelled', postponed: 'postponed' };
 
 /** The owner's list plus the approved admin tournaments, each with the address its card links to. */
-export function listedTournaments(owner: readonly TournamentRecord[], site: Pick<CompetitionSite, 'source' | 'tournaments'>): ListedTournament[] {
+export function listedTournaments(owner: readonly TournamentRecord[], site: Pick<CompetitionSite, 'source' | 'tournaments'> & Partial<Pick<CompetitionSite, 'listOnly'>>): ListedTournament[] {
   const out: ListedTournament[] = owner.map((t) => ({ tournament: t, href: path(`/tournaments/${t.slug}/`) }));
   if (site.source === 'seed') return out;
   const ownerKeys = new Set(owner.map((t) => `${t.slug}|${t.startDate}`));
@@ -49,11 +51,34 @@ export function listedTournaments(owner: readonly TournamentRecord[], site: Pick
       href: c.path,
     });
   }
+  for (const c of site.listOnly ?? []) {
+    if (ownerKeys.has(`${c.slug}|${c.startDate}`)) continue;
+    out.push({
+      tournament: {
+        slug: c.slug,
+        name: c.name,
+        startDate: c.startDate,
+        endDate: c.endDate,
+        venue: c.venue,
+        city: c.city,
+        district: c.district,
+        level: null,
+        categories: [],
+        organizerName: null,
+        description: null,
+        status: STATUS[c.status ?? ''] ?? 'scheduled',
+        coveredByPowerSmash: false,
+        showContact: false,
+        contact: null,
+      },
+      href: null,
+    });
+  }
   return out;
 }
 
 /** A lookup from a card's record to its link (the lists pass records through the shared split and section helpers). */
-export function hrefLookup(list: readonly ListedTournament[]): (t: TournamentRecord) => string {
+export function hrefLookup(list: readonly ListedTournament[]): (t: TournamentRecord) => string | null {
   const map = new Map(list.map((x) => [x.tournament, x.href] as const));
-  return (t) => map.get(t) ?? path(`/tournaments/${t.slug}/`);
+  return (t) => (map.has(t) ? map.get(t)! : path(`/tournaments/${t.slug}/`));
 }

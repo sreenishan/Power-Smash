@@ -163,8 +163,22 @@ export interface CompetitionSite {
   source: CompetitionSource;
   generatedAt: string;
   tournaments: CompetitionTournamentPage[];
+  /** D-137: approved tournaments with no event yet, for the tournament lists only (no page of their own, so no link). */
+  listOnly: ListOnlyTournament[];
   rankings: RankingPageItem[];
   dropped: { tournaments: number; events: number; rankingSnapshots: number };
+}
+
+export interface ListOnlyTournament {
+  slug: string;
+  name: string;
+  /** YYYY-MM-DD; a tournament with no first day is left out (the lists are ordered by date). */
+  startDate: string;
+  endDate: string | null;
+  city: string | null;
+  venue: string | null;
+  district: string | null;
+  status: string | null;
 }
 
 const FORMAT_TEXT: Record<EventFormat, string> = {
@@ -590,7 +604,17 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
   }
   rankings.sort((x, y) => y.asOf.localeCompare(x.asOf) || x.title.localeCompare(y.title, 'en-IN'));
 
-  return { source: opts.source, generatedAt: raw.generatedAt, tournaments, rankings, dropped };
+  // D-137: approved tournaments with no event yet, for the lists; never one that already has a page, never a bad address or no first day
+  const pageSlugs = new Set(tournaments.map((t) => t.slug));
+  const listOnly: ListOnlyTournament[] = [];
+  for (const t of raw.listOnly ?? []) {
+    if (!isCompetitionTournamentSlug(t.slug) || pageSlugs.has(t.slug) || typeof t.name !== 'string' || t.name.trim() === '' || !isIsoDate(t.start_date)) continue;
+    pageSlugs.add(t.slug);
+    const endDate = isIsoDate(t.end_date) && t.end_date >= t.start_date ? t.end_date : null;
+    listOnly.push({ slug: t.slug, name: t.name.trim(), startDate: t.start_date, endDate, city: t.city, venue: t.venue, district: t.district ?? null, status: t.status });
+  }
+
+  return { source: opts.source, generatedAt: raw.generatedAt, tournaments, listOnly, rankings, dropped };
 }
 
 /**

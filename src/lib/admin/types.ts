@@ -1,6 +1,7 @@
 // Admin data contract (D-006, D-007). The ONLY way admin code reads or writes data is the `AdminStore` interface below.
 // Three implementations: memory-store.ts (tests and the no-backend preview, fictional seed), supabase-store.ts (Worker, calls
 // the SECURITY DEFINER RPCs from src/lib/archive/types.ts `AdminRpcArgs`), http-store.ts (the browser app, calls /api/admin/*).
+import type { SubmissionDecision, SubmissionDecisionResult } from './submission-decision';
 import type { NewTournamentInput } from './owner-setup';
 import type { AgeStatus, ArchiveSettingKey, ProtectedMatchMode, SuppressionKind } from '../archive/types';
 import type { InboxLead } from '../inbox/lead';
@@ -371,6 +372,8 @@ export interface AdminStore
   listApprovedTournaments(): Promise<StoreResult<TournamentCandidate[]>>;
   /** What adding an organizer's tournament_submission lead to the tournament list would create (D-103). No contact detail. */
   previewSubmission(opts: { leadId: string }): Promise<StoreResult<SubmissionPreview>>;
+  /** One-step Approve or Reject of an organizer's listing (D-137, ./submission-decision.ts): add + approve + enquiry Won, or enquiry Lost. */
+  decideSubmission(actor: Actor, input: { leadId: string; decision: SubmissionDecision }): Promise<StoreResult<SubmissionDecisionResult>>;
   /** Adds the submission as a pending, hidden "Submitted by organizers" candidate. Computed again here, never taken from the browser. */
   addSubmission(actor: Actor, input: { leadId: string; reason: string }): Promise<StoreResult<{ tournamentId: string; slug: string }>>;
   /** The owner adds a tournament straight from the admin (0028): pending and hidden until Approve, like a submission. */

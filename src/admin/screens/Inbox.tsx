@@ -48,7 +48,6 @@ function LeadCard({ lead, today }: { lead: InboxLead; today: string }) {
   const { client, actor, notify, check, bump } = useAdmin();
   const [open, setOpen] = useState(false);
   const [paying, setPaying] = useState(false);
-  const [listing, setListing] = useState(false);
   const [notes, setNotes] = useState(lead.notes ?? '');
   const [follow, setFollow] = useState(lead.followUpOn ?? '');
   const [value, setValue] = useState(rupeesInputFromPaise(lead.valuePaise));
@@ -104,11 +103,10 @@ function LeadCard({ lead, today }: { lead: InboxLead; today: string }) {
         {actions.email ? <a className="inline-flex min-h-tap items-center rounded-md border border-line-strong px-4 font-bold no-underline" href={actions.email}>Email reply</a> : null}
         <Button small onClick={() => setOpen(!open)}>{open ? 'Close' : 'Update'}</Button>
         <Button small onClick={() => setPaying(!paying)}>{paying ? 'Close payment' : 'Record payment'}</Button>
-        {lead.type === 'tournament_submission' ? <Button small onClick={() => setListing(!listing)}>{listing ? 'Close tournament list' : 'Tournament list'}</Button> : null}
       </div>
-      {listing ? (
+      {lead.type === 'tournament_submission' ? (
         <Suspense fallback={<p className="mt-3 text-fg-muted">Loading...</p>}>
-          <SubmissionToTournament leadId={lead.id} />
+          <SubmissionToTournament lead={lead} />
         </Suspense>
       ) : null}
       {paying ? (

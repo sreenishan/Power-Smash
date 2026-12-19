@@ -169,6 +169,24 @@ describe('supabase store with a fake PostgREST', () => {
     expect(rpc[0]!.body).toMatchObject({ p_actor: ACTOR.userId, p_lead: L4, p_reason: 'Organizer submission added by owner', p_record: { slug: 'demo-shuttle-open-2026-coimbatore-2', region: 'tamil_nadu', editionYear: 2026 } });
   });
 
+  it('one-step Approve (D-137) adds, then approves through admin_decide_tournament, in that order', async () => {
+    const { calls, store } = fake();
+    const r = await store.decideSubmission(ACTOR, { leadId: L4, decision: 'approve' });
+    expect(r).toMatchObject({ ok: true, data: { decision: 'approve', tournamentId: 'b0000000-0000-4000-8000-000000000001', shownOnSite: true } });
+    const rpc = rpcCalls(calls).map((c) => c.url.split('/rpc/')[1]);
+    expect(rpc.slice(0, 2)).toEqual(['admin_add_submitted_tournament', 'admin_decide_tournament']);
+    expect(rpcCalls(calls)[1]!.body).toMatchObject({ p_id: 'b0000000-0000-4000-8000-000000000001', p_decision: 'promote' });
+  });
+
+  it('one-step Approve of a listing added earlier only approves it (no second add)', async () => {
+    const { calls, store } = fake({ linked: true });
+    const r = await store.decideSubmission(ACTOR, { leadId: L4, decision: 'approve' });
+    expect(r.ok).toBe(true);
+    const rpc = rpcCalls(calls).map((c) => c.url.split('/rpc/')[1]);
+    expect(rpc).not.toContain('admin_add_submitted_tournament');
+    expect(rpcCalls(calls)[0]!.body).toMatchObject({ p_id: 'b0000000-0000-4000-8000-000000000009', p_decision: 'promote' });
+  });
+
   it('never calls the RPC for an added submission, a duplicate or another kind of enquiry', async () => {
     for (const opts of [{ linked: true }, { duplicate: true }, { type: 'coverage' }]) {
       const { calls, store } = fake(opts);

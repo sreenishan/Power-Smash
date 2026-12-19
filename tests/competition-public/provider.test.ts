@@ -100,6 +100,15 @@ describe('createCompetitionSupabaseProvider', () => {
     expect(raw.tournaments.map((t) => t.id).sort()).toEqual(['ct-1', 'ct-2', 'ct-3']);
   });
 
+  it('D-137: an approved tournament with no event and no match video goes to the list-only rows; one with videos (archive) never does', async () => {
+    const listing = { id: 'ct-y', slug: 'demo-listing-cup', name: 'Demo Listing Cup', start_date: '2026-12-05', end_date: null, city: null, venue: null, status: 'published', district: null, match_count: 0 };
+    const archive = { ...listing, id: 'ct-z', slug: 'demo-archive-cup', name: 'Demo Archive Cup', match_count: 4 };
+    const provider = createCompetitionSupabaseProvider({ url: URL_OK, publishableKey: KEY, fetch: mockFetch(seedRowsByView([listing, archive])) });
+    const raw = await provider.load();
+    expect((raw.listOnly ?? []).map((t) => t.id)).toEqual(['ct-y']);
+    expect(raw.tournaments.map((t) => t.id).sort()).toEqual(['ct-1', 'ct-2', 'ct-3']);
+  });
+
   it('the same rows give the same pages as the seed (the masking does not depend on the source)', async () => {
     const provider = createCompetitionSupabaseProvider({ url: URL_OK, publishableKey: KEY, fetch: mockFetch(seedRowsByView()), now: () => new Date('2026-10-30T06:30:00Z') });
     const viaRest = buildCompetitionSite(await provider.load(), { source: 'seed' });

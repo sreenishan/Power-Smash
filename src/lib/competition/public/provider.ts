@@ -31,9 +31,13 @@ export interface CompetitionTournamentRow {
   city: string | null;
   venue: string | null;
   status: string | null;
+  /** For the tournament lists only (D-137). */
+  district?: string | null;
+  /** Published match videos of the tournament (0006). Zero for an organizer's or the owner's tournament (D-137). */
+  match_count?: number | null;
 }
 
-export const COMPETITION_TOURNAMENT_COLUMNS = ['id', 'slug', 'name', 'start_date', 'end_date', 'city', 'venue', 'status'] as const satisfies readonly (keyof CompetitionTournamentRow)[];
+export const COMPETITION_TOURNAMENT_COLUMNS = ['id', 'slug', 'name', 'start_date', 'end_date', 'city', 'venue', 'status', 'district', 'match_count'] as const satisfies readonly (keyof CompetitionTournamentRow)[];
 
 /**
  * An event row as the pages read it: the api.public_competition_events columns (../db.ts, which include `is_junior`, the view's own
@@ -54,6 +58,11 @@ export interface RawCompetitionData {
   matches: readonly PublicCompetitionMatch[];
   games: readonly PublicCompetitionMatchGame[];
   rankings: readonly PublicCompetitionRanking[];
+  /**
+   * D-137: approved tournaments with no public event yet and no match videos (an organizer's listing or one the owner added), for
+   * the tournament LISTS only: they have no competition page. Archive tournaments (with videos) are never here (D-107).
+   */
+  listOnly?: readonly CompetitionTournamentRow[];
   /** Instant (ISO 8601) the snapshot was taken. Injected, never read from a clock inside the model. */
   generatedAt: string;
 }

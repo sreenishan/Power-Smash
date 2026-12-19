@@ -1,6 +1,7 @@
 // In-memory AdminStore: used by tests and by the admin preview when no backend is configured. It applies the SAME pure identity
 // rules (src/lib/identity) the SQL RPCs implement, writes an audit row for every privileged action, and offers undo where possible.
 // Seed data is FICTIONAL (invented names, `fake-` video ids). Nothing here touches the network.
+import { decideSubmission, type SubmissionDecision, type SubmissionDecisionResult } from './submission-decision';
 import { changedProfileFields, validatePlayerProfile, type PlayerProfileFields } from './player-profile';
 import { liveChanges, NO_LIVE, validateLiveEdit, type LiveSettings } from '../live/rules';
 import { todayIst } from '../dates';
@@ -694,6 +695,10 @@ export class MemoryAdminStore implements AdminClient {
 
   async previewSubmission(opts: { leadId: string }): Promise<StoreResult<SubmissionPreview>> {
     return this.previewOf(opts.leadId);
+  }
+
+  async decideSubmission(actor: Actor, input: { leadId: string; decision: SubmissionDecision }): Promise<StoreResult<SubmissionDecisionResult>> {
+    return decideSubmission(this, actor, input);
   }
 
   async addSubmission(actor: Actor, input: { leadId: string; reason: string }): Promise<StoreResult<{ tournamentId: string; slug: string }>> {

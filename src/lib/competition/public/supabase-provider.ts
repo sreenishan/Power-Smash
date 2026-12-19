@@ -8,7 +8,8 @@
 // db.ts column list like every other column. A view without it fails the read and stops the build (fail closed), and the page model
 // treats a missing or null flag as junior anyway.
 //
-// Only the tournaments that have a public competition event are kept (the rest of api.public_tournaments is the archive's business).
+// Only the tournaments that have a public competition event get pages; approved ones with no event and no match video yet go to
+// `listOnly` for the tournament lists (D-137). The rest of api.public_tournaments (tournaments with videos) is the archive's business.
 // Rows are passed on as the views give them; the page model (model.ts, protect.ts) applies its own fail-closed rules on top.
 import { isAcceptableSupabaseUrl } from '../../supabase/rest';
 import { COMPETITION_VIEW_COLUMNS, type CompetitionView } from '../db';
@@ -89,6 +90,7 @@ export function createCompetitionSupabaseProvider(opts: CompetitionSupabaseOptio
       const used = new Set(events.map((e) => e.tournament_id));
       return {
         tournaments: allTournaments.filter((t) => used.has(t.id)),
+        listOnly: allTournaments.filter((t) => !used.has(t.id) && (t.match_count ?? 0) === 0),
         events,
         draws,
         slots,
