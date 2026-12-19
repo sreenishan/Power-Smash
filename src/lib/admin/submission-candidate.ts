@@ -15,6 +15,7 @@ import { canonicalPlace, DISTRICT_NAMES } from '../parser/vocab';
 import { RESERVED_TOURNAMENT_SLUGS } from '../archive/slugs';
 import { isIsoDate } from '../dates';
 import { TOURNAMENT_LIMITS } from './tournament-edit';
+import { posterIdOf } from '../contracts/poster';
 
 /** The tournament fields of the lead's payload (camelCase, as /api/lead stores them; src/lib/contracts/lead.ts). */
 export interface SubmissionPayload {
@@ -24,6 +25,8 @@ export interface SubmissionPayload {
   venue?: unknown;
   city?: unknown;
   district?: unknown;
+  /** The signed poster reference the form sent (D-139); only its id is used, and only when it has the right shape. */
+  posterUpload?: unknown;
 }
 export const SUBMISSION_PAYLOAD_KEYS = ['tournamentName', 'startDate', 'endDate', 'venue', 'city', 'district'] as const;
 
@@ -150,6 +153,8 @@ export interface SubmissionPreview {
   dropped: SubmissionField[];
   /** A plain-English reason the button is off, or null. */
   problem: string | null;
+  /** The organizer's poster (D-139): its id, and a short-lived link the owner's browser can show (null when none could be made). */
+  poster: { id: string; viewUrl: string | null } | null;
   /** Set once the submission is in the tournament list; `status` and `region` are the tournament's as stored now (D-137, D-138). */
   addedAs: { tournamentId: string; status?: string; region?: string } | null;
 }
@@ -157,9 +162,10 @@ export interface SubmissionPreview {
 /** The preview from what a store read. `isDuplicate` says whether a tournament with the record's series key and year exists. */
 export function submissionPreview(
   lead: { id: string; refCode: string; payload: SubmissionPayload },
-  ctx: { addedAs: SubmissionPreview['addedAs']; slugTaken: (slug: string) => boolean; isDuplicate: (seriesKey: string, year: number | null) => boolean },
+  ctx: { addedAs: SubmissionPreview['addedAs']; posterViewUrl?: string | null; slugTaken: (slug: string) => boolean; isDuplicate: (seriesKey: string, year: number | null) => boolean },
 ): SubmissionPreview {
-  const base = { leadId: lead.id, refCode: lead.refCode, addedAs: ctx.addedAs };
+  const posterId = typeof lead.payload.posterUpload === 'string' ? posterIdOf(lead.payload.posterUpload) : null;
+  const base = { leadId: lead.id, refCode: lead.refCode, addedAs: ctx.addedAs, poster: posterId ? { id: posterId, viewUrl: ctx.posterViewUrl ?? null } : null };
   const c = candidateFromSubmission(lead.payload, ctx.slugTaken);
   // already in the list: still show what was submitted (name, dates, place, region) so the card can say why it is or is not shown (D-137)
   if (ctx.addedAs) return { ...base, record: c.ok ? c.record : null, dropped: c.ok ? c.dropped : [], problem: SUBMISSION_MESSAGES.added };

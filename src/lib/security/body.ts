@@ -33,3 +33,32 @@ export async function readBodyCapped(request: Request, maxBytes: number): Promis
     return { ok: false, tooLarge: false }; // not valid UTF-8
   }
 }
+
+export type CappedBytes = { ok: true; bytes: Uint8Array } | { ok: false; tooLarge: boolean };
+
+/** The same hard limit as readBodyCapped, for a binary body (a poster upload, D-139): the raw bytes, never decoded. */
+export async function readBytesCapped(request: Request, maxBytes: number): Promise<CappedBytes> {
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > maxBytes) return { ok: false, tooLarge: true };
+  if (!request.body) return { ok: true, bytes: new Uint8Array(0) };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return { ok: false, tooLarge: true };
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    all.set(c, offset);
+    offset += c.byteLength;
+  }
+  return { ok: true, bytes: all };
+}

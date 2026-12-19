@@ -114,14 +114,12 @@ describe('field level messages come from the contract, in plain English', () => 
       phone: '12345',
       email: 'not-an-email',
       registrationLink: 'http://insecure.example',
-      posterUrl: 'ftp://nope.example',
       startDate: '2027-13-40',
     };
     const errors = validateValues(forms.tournament_submission!, values).fields;
     expect(errors.phone).toBe(FIELD_ERROR_MESSAGES.invalid_phone);
     expect(errors.email).toBe(FIELD_ERROR_MESSAGES.invalid_email);
     expect(errors.registrationLink).toBe(FIELD_ERROR_MESSAGES.invalid_url);
-    expect(errors.posterUrl).toBe(FIELD_ERROR_MESSAGES.invalid_url);
     expect(errors.startDate).toBe(FIELD_ERROR_MESSAGES.invalid_date);
   });
 

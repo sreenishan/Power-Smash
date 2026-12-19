@@ -24,6 +24,7 @@ import { verifyTurnstile } from '../security/turnstile';
 import { SupabaseError, createSupabaseRest } from '../supabase/rest';
 import { leadEndpointConfigured, type LeadHandlerConfig } from './config';
 import { makeRefCode } from './ref';
+import { verifyPosterRef } from './poster-upload';
 import {
   LEAD_IDEMPOTENCY_CONSTRAINT,
   LEAD_REF_CONSTRAINT,
@@ -203,6 +204,10 @@ export function createLeadHandler(deps: LeadHandlerDeps) {
       }
       const now = deps.now();
       const fallback = { kind: req.kind } as const;
+      // D-139: a poster reference must be one /api/poster-upload signed (never a name the visitor made up)
+      if (req.kind === 'tournament_submission' && req.posterUpload !== undefined && !(await verifyPosterRef(hmac, req.posterUpload))) {
+        return fail('validation', { fieldErrors: { posterUpload: 'invalid' }, detail: 'poster_ref', fallback });
+      }
 
       // 5. Per-connection limit
       const ipHash = await pseudonym(hmac, 'ip', normaliseIp(ctx.clientIp ?? clientIpFromHeaders(request.headers)));

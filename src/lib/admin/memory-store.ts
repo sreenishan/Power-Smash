@@ -1,6 +1,7 @@
 // In-memory AdminStore: used by tests and by the admin preview when no backend is configured. It applies the SAME pure identity
 // rules (src/lib/identity) the SQL RPCs implement, writes an audit row for every privileged action, and offers undo where possible.
 // Seed data is FICTIONAL (invented names, `fake-` video ids). Nothing here touches the network.
+import { posterFileOf } from '../contracts/poster';
 import { decideSubmission, type SubmissionDecision, type SubmissionDecisionResult } from './submission-decision';
 import { changedProfileFields, validatePlayerProfile, type PlayerProfileFields } from './player-profile';
 import { liveChanges, NO_LIVE, validateLiveEdit, type LiveSettings } from '../live/rules';
@@ -125,6 +126,8 @@ export interface MemoryState {
   /** Which lead became which tournament (D-103), and the addresses given out. */
   submissionLinks?: Record<string, string>;
   tournamentSlugs?: Record<string, string>;
+  /** D-139: tournament id -> poster file name (the memory stand-in for tournaments.poster_path). */
+  tournamentPosters?: Record<string, string>;
   /** Filming permission by tournament id (D-019, D-105). Absent = unknown. */
   filmingPermissions?: Record<string, FilmingPermission>;
   /** Competitions (D-108 to D-114): events, entries, draws, matches, courts, rankings. Absent = none. */
@@ -695,6 +698,17 @@ export class MemoryAdminStore implements AdminClient {
 
   async previewSubmission(opts: { leadId: string }): Promise<StoreResult<SubmissionPreview>> {
     return this.previewOf(opts.leadId);
+  }
+
+  // D-139: the memory stand-in for the Storage copy plus public.admin_set_tournament_poster (0030)
+  async attachSubmissionPoster(actor: Actor, input: { tournamentId: string; posterId: string; reason: string }): Promise<StoreResult<{ posterPath: string }>> {
+    if (!this.state.tournaments.some((t) => t.id === input.tournamentId)) return failResult('NOT_FOUND');
+    if (!/^[0-9a-f]{32}$/.test(input.posterId)) return failResult('INVALID');
+    const posterPath = posterFileOf(input.posterId);
+    this.state.tournamentPosters = { ...this.state.tournamentPosters, [input.tournamentId]: posterPath };
+    this.audit(actor, 'tournament.set_poster', 'tournament', input.tournamentId, input.reason);
+    this.markDirty();
+    return okResult({ posterPath });
   }
 
   // the same rules as public.admin_set_tournament_region (0029, D-138)

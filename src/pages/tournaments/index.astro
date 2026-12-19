@@ -40,7 +40,7 @@ import { drawsLink, liveScoresLink } from '../../components/site/nav';
 import { competitionInBuild } from '../../lib/competition/in-build';
 import { liveScoresInBuild } from '../../lib/live-scores/in-build';
 import { loadCompetitionSite } from '../../lib/competition/public/load';
-import { hrefLookup, listedTournaments } from '../../lib/competition/public/listing';
+import { hrefLookup, listedTournaments, posterLookup } from '../../lib/competition/public/listing';
 
 assertValidTournaments();
 const meta = PAGE_META.tournaments;
@@ -49,6 +49,7 @@ const today = todayIst();
 const listed = listedTournaments(tournaments, await loadCompetitionSite());
 const all = listed.map((x) => x.tournament);
 const hrefOf = hrefLookup(listed);
+const posterOf = posterLookup(listed);
 const { upcoming, past } = splitTournaments(all, today);
 const { now, featured, months } = upcomingSections(all, today);
 const archive = await loadPublicArchive();
@@ -142,7 +143,7 @@ const showLive = liveScoresInBuild();
     <Section labelledBy="now-title">
       <SectionHeading id="now-title" title="Happening now" />
       <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {now.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} headingLevel={3} phase="ongoing" /></li>)}
+        {now.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} headingLevel={3} phase="ongoing" /></li>)}
       </ul>
     </Section>
     </div>
@@ -157,7 +158,7 @@ const showLive = liveScoresInBuild();
           <h3 class="text-h4">Featured</h3>
           {pinned.length > 0 && <ArchiveSeedNotice source={archive.source} placement="inline" />}
           <ul class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {featured.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} headingLevel={3} featured /></li>)}
+            {featured.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} headingLevel={3} featured /></li>)}
             {pinned.map((t) => <li data-tournament-card data-keys={JSON.stringify(featuredFilterKeys(t))}><FeaturedTournamentCard tournament={t} headingLevel={3} /></li>)}
           </ul>
         </div>
@@ -166,7 +167,7 @@ const showLive = liveScoresInBuild();
         <div class="mt-8" data-tournament-group>
           <h3 class="text-h4">{month.label}</h3>
           <ul class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {month.items.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} headingLevel={3} /></li>)}
+            {month.items.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} headingLevel={3} /></li>)}
           </ul>
         </div>
       ))}
@@ -179,7 +180,7 @@ const showLive = liveScoresInBuild();
     <Section tone="surface" labelledBy="past-title">
       <SectionHeading id="past-title" title="Past" />
       <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {past.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} headingLevel={3} /></li>)}
+        {past.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} headingLevel={3} /></li>)}
       </ul>
     </Section>
     </div>

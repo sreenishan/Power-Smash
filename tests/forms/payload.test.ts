@@ -46,10 +46,13 @@ describe('payload', () => {
     expect((ticked.publicContactConsent as { given: boolean }).given).toBe(true);
   });
 
-  it('the poster is a link only (no file field exists in the form)', () => {
-    const names = forms.tournament_submission!.steps.flatMap((s) => s.fields.map((f) => f.name));
-    expect(names).toContain('posterUrl');
-    expect(forms.tournament_submission!.steps.flatMap((s) => s.fields).some((f) => (f.type as string) === 'file')).toBe(false);
+  it('the poster is a picture field whose value is the signed reference, sent as posterUpload (D-139)', () => {
+    const fields = forms.tournament_submission!.steps.flatMap((s) => s.fields);
+    expect(fields.find((f) => f.name === 'posterUpload')).toMatchObject({ type: 'image', optional: true });
+    expect(fields.some((f) => f.name === 'posterUrl')).toBe(false);
+    const ref = `${'a'.repeat(32)}.k1.${'b'.repeat(32)}`;
+    expect(buildPayload(forms.tournament_submission!, { ...fullValues.tournament_submission!, posterUpload: ref }, META).posterUpload).toBe(ref);
+    expect(buildPayload(forms.tournament_submission!, { ...fullValues.tournament_submission!, posterUpload: '' }, META)).not.toHaveProperty('posterUpload');
   });
 
   it('whatsappOk follows the visitor\'s choice of WhatsApp, never assumed', () => {

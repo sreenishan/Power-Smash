@@ -5,6 +5,7 @@
 //
 // Database objects it needs, all in supabase/migrations: tables profile_requests and player_dup_dismissed, RPCs admin_set_setting,
 // admin_dismiss_duplicate, admin_decide_tournament, admin_resolve_profile_request and admin_set_match_lock (0008), plus the RPCs of 0006.
+import { POSTER_PUBLIC_BUCKET, POSTER_UPLOAD_BUCKET, posterFileOf, posterIdOf } from '../contracts/poster';
 import type { AgeStatus } from '../identity/types';
 import { changedProfileFields, validatePlayerProfile, type PlayerProfileFields } from './player-profile';
 import { liveChanges, validateLiveEdit, type LiveSettings } from '../live/rules';
@@ -264,13 +265,43 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
   };
 
   // An organizer's submission (D-103): only the tournament fields of the payload are selected (PostgREST ->> aliases), never a contact column
-  const SUBMISSION_SELECT = 'id,ref_code,type,tournamentName:payload->>tournamentName,startDate:payload->>startDate,endDate:payload->>endDate,venue:payload->>venue,city:payload->>city,district:payload->>district';
+  const SUBMISSION_SELECT = 'id,ref_code,type,tournamentName:payload->>tournamentName,startDate:payload->>startDate,endDate:payload->>endDate,venue:payload->>venue,city:payload->>city,district:payload->>district,posterUpload:payload->>posterUpload';
+
+  // Storage (D-139): the organizer's poster. A signed link lets the owner's browser show the private upload for an hour; Approve
+  // copies it to the public bucket. The secret key goes only to the project's own host (the same check as the REST calls).
+  const storageBase = `${cfg.url.replace(/\/+$/, '')}/storage/v1`;
+  const storageCall = (path: string, body: unknown): Promise<Response> =>
+    cfg.fetch(`${storageBase}/${path}`, {
+      method: 'POST',
+      headers: { apikey: cfg.secretKey, authorization: `Bearer ${cfg.secretKey}`, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const posterViewUrl = async (posterId: string): Promise<string | null> => {
+    try {
+      const res = await storageCall(`object/sign/${POSTER_UPLOAD_BUCKET}/${posterFileOf(posterId)}`, { expiresIn: 3600 });
+      if (!res.ok) return null;
+      const out = (await res.json()) as { signedURL?: unknown };
+      return typeof out.signedURL === 'string' && out.signedURL.startsWith('/') ? `${storageBase}${out.signedURL}` : null;
+    } catch {
+      return null;
+    }
+  };
+  /** Copy the private upload to the public bucket. Already there (a second Approve) counts as done. */
+  const copyPosterToPublic = async (posterId: string): Promise<boolean> => {
+    const key = posterFileOf(posterId);
+    const res = await storageCall('object/copy', { bucketId: POSTER_UPLOAD_BUCKET, sourceKey: key, destinationBucket: POSTER_PUBLIC_BUCKET, destinationKey: key });
+    if (res.ok) return true;
+    const text = await res.text().catch(() => '');
+    return /already exists|Duplicate/i.test(text);
+  };
   type SubmissionLeadRow = { id: string; ref_code: string; type: string } & SubmissionPayload;
   const loadSubmissionPreview = async (leadId: string): Promise<StoreResult<SubmissionPreview>> => {
     const [lead] = await select<SubmissionLeadRow>('leads', `select=${SUBMISSION_SELECT}&id=eq.${encodeURIComponent(leadId)}&limit=1`);
     if (!lead) return failResult('NOT_FOUND');
     if (lead.type !== 'tournament_submission') return failResult('INVALID');
-    const payload: SubmissionPayload = { tournamentName: lead.tournamentName, startDate: lead.startDate, endDate: lead.endDate, venue: lead.venue, city: lead.city, district: lead.district };
+    const payload: SubmissionPayload = { tournamentName: lead.tournamentName, startDate: lead.startDate, endDate: lead.endDate, venue: lead.venue, city: lead.city, district: lead.district, posterUpload: lead.posterUpload };
+    const posterId = typeof lead.posterUpload === 'string' ? posterIdOf(lead.posterUpload) : null;
+    const viewUrl = posterId ? await posterViewUrl(posterId) : null;
     const [link] = await select<{ tournament_id: string }>('tournament_submissions', `select=tournament_id&lead_id=eq.${encodeURIComponent(leadId)}&limit=1`);
     const options = slugOptionsFor(payload);
     const taken = new Set(options.length === 0 ? [] : (await select<{ slug: string }>('tournaments', `select=slug&slug=in.(${options.map(encodeURIComponent).join(',')})&limit=20`)).map((r) => r.slug));
@@ -284,7 +315,7 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
     // the tournament as stored now (D-137, D-138): whether it is approved and where it is, so the card says why it is or is not shown
     const [stored] = link ? await select<{ status: string; region: string }>('tournaments', `select=status,region&id=eq.${encodeURIComponent(link.tournament_id)}&limit=1`) : [];
     const addedAs = link ? { tournamentId: link.tournament_id, status: stored?.status, region: stored?.region } : null;
-    return okResult(submissionPreview({ id: lead.id, refCode: lead.ref_code, payload }, { addedAs, slugTaken: (s) => taken.has(s), isDuplicate: () => duplicate }));
+    return okResult(submissionPreview({ id: lead.id, refCode: lead.ref_code, payload }, { addedAs, posterViewUrl: viewUrl, slugTaken: (s) => taken.has(s), isDuplicate: () => duplicate }));
   };
 
   // Filming permission (0016, D-105): private (a person's name), read with the service role; no row = unknown
@@ -911,6 +942,14 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
         return okResult({ id: input.id, details: v.value, fields });
       }),
 
+    attachSubmissionPoster: (actor, input) =>
+      guard(async () => {
+        if (!/^[0-9a-f]{32}$/.test(input.posterId)) return failResult('INVALID');
+        if (!(await copyPosterToPublic(input.posterId))) return failResult('BACKEND_ERROR');
+        const posterPath = posterFileOf(input.posterId);
+        await rpc('admin_set_tournament_poster', { p_actor: actor.userId, p_id: input.tournamentId, p_path: posterPath, p_reason: input.reason });
+        return okResult({ posterPath });
+      }),
     setTournamentRegion: (actor, input) =>
       guard(async () => {
         const out = await rpc<{ id: string; region: 'tamil_nadu' | 'unknown'; visibility: string }>('admin_set_tournament_region', { p_actor: actor.userId, p_id: input.id, p_region: input.region, p_reason: input.reason });

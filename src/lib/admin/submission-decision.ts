@@ -18,13 +18,15 @@ export interface SubmissionDecisionResult {
   shownOnSite: boolean;
   /** The enquiry's status could not be moved (it was closed earlier); the tournament decision still stands. */
   leadUnchanged: boolean;
+  /** D-139: the organizer's poster: attached to the tournament, failed (the approval still stands), or there was none. */
+  poster: 'attached' | 'failed' | 'none';
   /** Set by the HTTP handler after an approval: whether the website update was requested. */
   deploy?: 'requested' | 'failed' | 'not_configured';
 }
 
 export const REJECT_REASON = 'Tournament not approved';
 
-type Steps = Pick<AdminStore, 'previewSubmission' | 'addSubmission' | 'decideTournament' | 'updateLead'>;
+type Steps = Pick<AdminStore, 'previewSubmission' | 'addSubmission' | 'decideTournament' | 'updateLead' | 'attachSubmissionPoster'>;
 
 export async function decideSubmission(store: Steps, actor: Actor, input: { leadId: string; decision: SubmissionDecision }): Promise<StoreResult<SubmissionDecisionResult>> {
   const p = await store.previewSubmission({ leadId: input.leadId });
@@ -39,7 +41,7 @@ export async function decideSubmission(store: Steps, actor: Actor, input: { lead
     }
     const l = await store.updateLead(actor, { id: input.leadId, to: 'lost', lostReason: REJECT_REASON });
     if (!l.ok && tournamentId === null) return l;
-    return okResult({ decision: 'reject', tournamentId, shownOnSite: false, leadUnchanged: !l.ok });
+    return okResult({ decision: 'reject', tournamentId, shownOnSite: false, leadUnchanged: !l.ok, poster: 'none' });
   }
 
   if (tournamentId === null) {
@@ -51,7 +53,13 @@ export async function decideSubmission(store: Steps, actor: Actor, input: { lead
   const d = await store.decideTournament(actor, { id: tournamentId, decision: 'promote', reason: `Organizer submission ${preview.refCode} approved by owner` });
   if (!d.ok) return d;
   const l = await store.updateLead(actor, { id: input.leadId, to: 'won' });
+  // the poster goes public only now; a failure does not undo the approval (the owner is told and can approve again to retry)
+  let poster: SubmissionDecisionResult['poster'] = 'none';
+  if (preview.poster) {
+    const a = await store.attachSubmissionPoster(actor, { tournamentId, posterId: preview.poster.id, reason: `Organizer submission ${preview.refCode} approved by owner: poster` });
+    poster = a.ok ? 'attached' : 'failed';
+  }
   // where it is: the tournament's stored region when it was added earlier (the owner may have corrected it, D-138), else the computed one
   const region = preview.addedAs?.region ?? preview.record?.region;
-  return okResult({ decision: 'approve', tournamentId, shownOnSite: region === 'tamil_nadu', leadUnchanged: !l.ok });
+  return okResult({ decision: 'approve', tournamentId, shownOnSite: region === 'tamil_nadu', leadUnchanged: !l.ok, poster });
 }

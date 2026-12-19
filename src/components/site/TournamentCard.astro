@@ -14,8 +14,10 @@ interface Props {
   /** Where the card links (default the owner list's /tournaments/<slug>/; an admin tournament links to its draws and results).
       null = the tournament has no page yet (an approved organizer listing with no event, D-137): the name is shown without a link. */
   href?: string | null;
+  /** The approved poster's public address (D-139): a small picture beside the name. Never for the owner's own list. */
+  posterUrl?: string | null;
 }
-const { tournament: t, headingLevel = 3, phase, featured = false, href } = Astro.props;
+const { tournament: t, headingLevel = 3, phase, featured = false, href, posterUrl = null } = Astro.props;
 const link = href === null ? null : (href ?? path(`/tournaments/${t.slug}`));
 const Tag = headingLevel === 2 ? 'h2' : 'h3';
 const place = tournamentPlace(t);
@@ -25,9 +27,16 @@ const statusLabel = tournamentStatusLabel(t);
   {featured && (
     <p class="absolute right-0 top-0 rounded-bl-md bg-ps-volt px-3 py-1 font-[family-name:var(--ps-font-display)] text-small font-extrabold uppercase tracking-wider text-ps-ink">Featured</p>
   )}
-  <p class="ps-eyebrow ps-num">{formatDateRange(t.startDate, t.endDate)}</p>
-  <Tag class="mt-2 text-h4">{link ? <a href={link} class="text-heading no-underline after:absolute after:inset-0 hover:underline">{t.name}</a> : <span class="text-heading">{t.name}</span>}</Tag>
-  {place && <p class="mt-2 text-fg-muted">{place}</p>}
+  <div class="flex items-start gap-4">
+    <div class="min-w-0 flex-1">
+      <p class="ps-eyebrow ps-num">{formatDateRange(t.startDate, t.endDate)}</p>
+      <Tag class="mt-2 break-words text-h4">{link ? <a href={link} class="text-heading no-underline after:absolute after:inset-0 hover:underline">{t.name}</a> : <span class="text-heading">{t.name}</span>}</Tag>
+      {place && <p class="mt-2 text-fg-muted">{place}</p>}
+    </div>
+    {posterUrl && (
+      <img src={posterUrl} alt={`Poster of ${t.name}`} width="72" height="96" loading="lazy" decoding="async" class="h-24 w-[4.5rem] shrink-0 rounded-md border border-line bg-ps-white object-cover" />
+    )}
+  </div>
   <ul class="mt-auto flex flex-wrap gap-2 pt-4">
     {phase === 'ongoing' && <li class="ps-chip ps-chip-live">Happening now</li>}
     {statusLabel && <li class="ps-chip ps-chip-live">{statusLabel}</li>}

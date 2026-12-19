@@ -80,6 +80,25 @@ describe('Approve in one tap', () => {
   });
 });
 
+describe('the organizer poster on Approve (D-139)', () => {
+  it('attaches the poster when the listing is approved, and not on Reject', async () => {
+    const s = await setup('ok');
+    const ref = `${'0a'.repeat(16)}.k1.${'b'.repeat(32)}`;
+    s.store.state.leadPayloads = { ...s.store.state.leadPayloads, [SEED.l4]: { ...s.store.state.leadPayloads?.[SEED.l4], posterUpload: ref } };
+    const preview = (await json(await s.call('tournaments.previewSubmission', { leadId: SEED.l4 }))).data;
+    expect(preview.poster).toEqual({ id: '0a'.repeat(16), viewUrl: null });
+    const data = (await json(await s.call('tournaments.decideSubmission', { leadId: SEED.l4, decision: 'approve' }))).data;
+    expect(data.poster).toBe('attached');
+    expect(s.store.state.tournamentPosters?.[data.tournamentId as string]).toBe(`${'0a'.repeat(16)}.jpg`);
+  });
+
+  it('says none when no poster was sent, and a rejected listing gets none', async () => {
+    const s = await setup('ok');
+    expect((await json(await s.call('tournaments.decideSubmission', { leadId: SEED.l4, decision: 'reject' }))).data.poster).toBe('none');
+    expect(s.store.state.tournamentPosters ?? {}).toEqual({});
+  });
+});
+
 describe('"It is in Tamil Nadu" (D-138)', () => {
   const offSite = async (dispatch: 'ok' | null = 'ok') => {
     const s = await setup(dispatch);
@@ -166,7 +185,7 @@ describe('an approved tournament with no event yet is on the public list (no lin
   it('lists it with its dates and place, without a link', () => {
     const site = buildCompetitionSite(raw({ listOnly: [row()] }), { source: 'supabase' });
     expect(site.tournaments).toEqual([]);
-    expect(site.listOnly).toEqual([{ slug: 'demo-shuttle-open-2026-coimbatore', name: 'Demo Shuttle Open 2026', startDate: '2026-12-05', endDate: '2026-12-06', city: 'Coimbatore', venue: 'Demo Indoor Hall', district: 'Coimbatore', status: 'published' }]);
+    expect(site.listOnly).toEqual([{ slug: 'demo-shuttle-open-2026-coimbatore', name: 'Demo Shuttle Open 2026', startDate: '2026-12-05', endDate: '2026-12-06', city: 'Coimbatore', venue: 'Demo Indoor Hall', district: 'Coimbatore', status: 'published', posterUrl: null }]);
     const listed = listedTournaments([], site);
     expect(listed).toHaveLength(1);
     expect(listed[0]!.href).toBeNull();

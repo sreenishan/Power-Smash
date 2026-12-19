@@ -133,14 +133,16 @@ describe('supabase store with a fake PostgREST', () => {
   const L4 = '60000000-0000-4000-8000-000000000004';
   type Call = { url: string; method: string; body: any };
 
-  function fake(opts: { linked?: boolean; taken?: string[]; duplicate?: boolean; type?: string } = {}) {
+  function fake(opts: { linked?: boolean; taken?: string[]; duplicate?: boolean; type?: string; poster?: string; copyStatus?: number } = {}) {
     const calls: Call[] = [];
     const f = (async (url: string, init: RequestInit) => {
       calls.push({ url: decodeURIComponent(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body as string) : undefined });
       const u = decodeURIComponent(url);
       let rows: unknown[] = [];
+      if (u.includes('/storage/v1/object/sign/')) return new Response(JSON.stringify({ signedURL: '/object/sign/poster-uploads/x.jpg?token=fake' }), { status: 200 });
+      if (u.includes('/storage/v1/object/copy')) return new Response(JSON.stringify(opts.copyStatus && opts.copyStatus !== 200 ? { message: 'nope' } : { Key: 'x' }), { status: opts.copyStatus ?? 200 });
       if (u.includes('/rpc/')) return new Response(JSON.stringify({ id: 'b0000000-0000-4000-8000-000000000001', slug: 'demo-shuttle-open-2026-coimbatore' }), { status: 200 });
-      if (u.includes('/leads?')) rows = [{ id: L4, ref_code: 'PS-2026-DEMK04', type: opts.type ?? 'tournament_submission', ...PAYLOAD }];
+      if (u.includes('/leads?')) rows = [{ id: L4, ref_code: 'PS-2026-DEMK04', type: opts.type ?? 'tournament_submission', ...PAYLOAD, ...(opts.poster ? { posterUpload: opts.poster } : {}) }];
       else if (u.includes('/tournament_submissions?')) rows = opts.linked ? [{ tournament_id: 'b0000000-0000-4000-8000-000000000009' }] : [];
       else if (u.includes('/tournaments?select=slug')) rows = (opts.taken ?? []).map((slug) => ({ slug }));
       else if (u.includes('/tournaments?select=id&series_key')) rows = opts.duplicate ? [{ id: 'b0000000-0000-4000-8000-000000000008' }] : [];
@@ -176,6 +178,30 @@ describe('supabase store with a fake PostgREST', () => {
     const rpc = rpcCalls(calls).map((c) => c.url.split('/rpc/')[1]);
     expect(rpc.slice(0, 2)).toEqual(['admin_add_submitted_tournament', 'admin_decide_tournament']);
     expect(rpcCalls(calls)[1]!.body).toMatchObject({ p_id: 'b0000000-0000-4000-8000-000000000001', p_decision: 'promote' });
+  });
+
+  it('shows the poster through a signed link and attaches it by copying to the public bucket (0030, D-139)', async () => {
+    const id = '0a'.repeat(16);
+    const { calls, store } = fake({ poster: `${id}.k1.${'b'.repeat(32)}` });
+    const p = await store.previewSubmission({ leadId: L4 });
+    expect(p.ok && p.data.poster).toEqual({ id, viewUrl: `${URL_OK}/storage/v1/object/sign/poster-uploads/x.jpg?token=fake` });
+    expect(calls.find((c) => c.url.includes('/object/sign/'))!.url).toBe(`${URL_OK}/storage/v1/object/sign/poster-uploads/${id}.jpg`);
+    calls.length = 0;
+    const a = await store.attachSubmissionPoster(ACTOR, { tournamentId: 'b0000000-0000-4000-8000-000000000009', posterId: id, reason: 'Owner approved' });
+    expect(a).toEqual({ ok: true, data: { posterPath: `${id}.jpg` } });
+    expect(calls[0]).toMatchObject({ url: `${URL_OK}/storage/v1/object/copy`, body: { bucketId: 'poster-uploads', sourceKey: `${id}.jpg`, destinationBucket: 'tournament-posters', destinationKey: `${id}.jpg` } });
+    expect(rpcCalls(calls)[0]).toMatchObject({ url: `${URL_OK}/rest/v1/rpc/admin_set_tournament_poster`, body: { p_id: 'b0000000-0000-4000-8000-000000000009', p_path: `${id}.jpg` } });
+  });
+
+  it('does not set the poster when the copy fails, and never takes a reference of the wrong shape', async () => {
+    const { calls, store } = fake({ copyStatus: 500 });
+    expect((await store.attachSubmissionPoster(ACTOR, { tournamentId: 'b0000000-0000-4000-8000-000000000009', posterId: '0a'.repeat(16), reason: 'r' })).ok).toBe(false);
+    expect(rpcCalls(calls)).toHaveLength(0);
+    expect((await store.attachSubmissionPoster(ACTOR, { tournamentId: 'b0000000-0000-4000-8000-000000000009', posterId: '../x', reason: 'r' })).ok).toBe(false);
+    const bad = fake({ poster: '../../secret.jpg' });
+    const p = await bad.store.previewSubmission({ leadId: L4 });
+    expect(p.ok && p.data.poster).toBeNull();
+    expect(bad.calls.some((c) => c.url.includes('/storage/'))).toBe(false);
   });
 
   it('sets the region through admin_set_tournament_region (0029, D-138)', async () => {

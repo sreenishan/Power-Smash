@@ -17,13 +17,15 @@ export interface ListedTournament {
   tournament: TournamentRecord;
   /** Where the card links: /tournaments/<slug>/ for the owner's list, /competitions/<slug>/ for an admin tournament; null = no page yet. */
   href: string | null;
+  /** The approved poster's public address (D-139), or null. The owner's own list has none here. */
+  posterUrl: string | null;
 }
 
 const STATUS: Readonly<Record<string, TournamentStatus>> = { cancelled: 'cancelled', postponed: 'postponed' };
 
 /** The owner's list plus the approved admin tournaments, each with the address its card links to. */
 export function listedTournaments(owner: readonly TournamentRecord[], site: Pick<CompetitionSite, 'source' | 'tournaments'> & Partial<Pick<CompetitionSite, 'listOnly'>>): ListedTournament[] {
-  const out: ListedTournament[] = owner.map((t) => ({ tournament: t, href: path(`/tournaments/${t.slug}/`) }));
+  const out: ListedTournament[] = owner.map((t) => ({ tournament: t, href: path(`/tournaments/${t.slug}/`), posterUrl: null }));
   if (site.source === 'seed') return out;
   const ownerKeys = new Set(owner.map((t) => `${t.slug}|${t.startDate}`));
   for (const c of site.tournaments) {
@@ -49,6 +51,7 @@ export function listedTournaments(owner: readonly TournamentRecord[], site: Pick
         contact: null,
       },
       href: c.path,
+      posterUrl: c.posterUrl ?? null,
     });
   }
   for (const c of site.listOnly ?? []) {
@@ -72,9 +75,16 @@ export function listedTournaments(owner: readonly TournamentRecord[], site: Pick
         contact: null,
       },
       href: null,
+      posterUrl: c.posterUrl ?? null,
     });
   }
   return out;
+}
+
+/** A lookup from a card's record to its poster address (D-139); null when it has none. */
+export function posterLookup(list: readonly ListedTournament[]): (t: TournamentRecord) => string | null {
+  const map = new Map(list.map((x) => [x.tournament, x.posterUrl] as const));
+  return (t) => map.get(t) ?? null;
 }
 
 /** A lookup from a card's record to its link (the lists pass records through the shared split and section helpers). */

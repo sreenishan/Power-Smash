@@ -21,6 +21,7 @@
 //    rankings are not shown; protected players are left out (D-109) and the shown rows are RENUMBERED among themselves (ties stay
 //    ties, no gaps), so a missing number never hints that a hidden player stands between two shown ones.
 //  - Freshness: the pages are a once-per-build snapshot, so they print when it was taken (updatedText).
+import { publicPosterUrl } from '../../contracts/poster';
 import { ageGroupLabel } from '../../archive/labels';
 import { formatDateRange, formatInstantIst, isIsoDate, istDateOf } from '../../dates';
 import { absoluteUrl } from '../../urls';
@@ -140,6 +141,8 @@ export interface CompetitionTournamentPage {
   city: string | null;
   venue: string | null;
   status: string | null;
+  /** The approved poster's public address (D-139), or null. Only one of our file names on the project's own https host. */
+  posterUrl?: string | null;
   events: CompetitionEventPage[];
   /** /competitions/<slug>/matches/ */
   matchesPath: string;
@@ -179,6 +182,8 @@ export interface ListOnlyTournament {
   venue: string | null;
   district: string | null;
   status: string | null;
+  /** The approved poster's public address (D-139), or null. */
+  posterUrl?: string | null;
 }
 
 const FORMAT_TEXT: Record<EventFormat, string> = {
@@ -486,7 +491,7 @@ function storedBracket(
   return [...rounds.entries()].map(([code, matches]) => ({ code, matches }));
 }
 
-export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: CompetitionSource }): CompetitionSite {
+export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: CompetitionSource; supabaseUrl?: string | null }): CompetitionSite {
   const dropped = { tournaments: 0, events: 0, rankingSnapshots: 0 };
   const tournamentsById = new Map<string, CompetitionTournamentRow>();
   const usedSlugs = new Set<string>();
@@ -530,6 +535,7 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
         city: t.city,
         venue: t.venue,
         status: t.status,
+        posterUrl: publicPosterUrl(opts.supabaseUrl, t.poster_path),
         events: [],
         matchesPath: competitionMatchesPath(t.slug),
         phase: 'upcoming',
@@ -611,7 +617,7 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
     if (!isCompetitionTournamentSlug(t.slug) || pageSlugs.has(t.slug) || typeof t.name !== 'string' || t.name.trim() === '' || !isIsoDate(t.start_date)) continue;
     pageSlugs.add(t.slug);
     const endDate = isIsoDate(t.end_date) && t.end_date >= t.start_date ? t.end_date : null;
-    listOnly.push({ slug: t.slug, name: t.name.trim(), startDate: t.start_date, endDate, city: t.city, venue: t.venue, district: t.district ?? null, status: t.status });
+    listOnly.push({ slug: t.slug, name: t.name.trim(), startDate: t.start_date, endDate, city: t.city, venue: t.venue, district: t.district ?? null, status: t.status, posterUrl: publicPosterUrl(opts.supabaseUrl, t.poster_path) });
   }
 
   return { source: opts.source, generatedAt: raw.generatedAt, tournaments, listOnly, rankings, dropped };

@@ -14,6 +14,8 @@ import { errorClass, fieldWrapClass, hintClass, inputClass, inputErrorClass, lab
 // not loaded yet would make React stream a loading line and a replacement script into the page. `import.meta.env.SSR` is a build-time
 // constant: the browser bundle keeps only the lazy branch.
 const ChoiceField = import.meta.env.SSR ? (await import('./ChoiceField')).default : lazy(() => import('./ChoiceField'));
+// The poster picker (D-139) is its own chunk, loaded only when its step is shown (never on a first screen).
+const PosterField = lazy(() => import('./PosterField'));
 
 export interface FieldRendererProps {
   field: FieldDef;
@@ -48,6 +50,14 @@ export function FieldRenderer({ field: f, id, value, error, onChange }: FieldRen
     return (
       <Suspense fallback={<p className="text-small text-fg-muted">Loading...</p>}>
         <ChoiceField field={f} id={id} value={value} error={error} onChange={onChange} optional={optional} hint={hint} problem={problem} describedBy={describedBy} />
+      </Suspense>
+    );
+  }
+
+  if (f.type === 'image') {
+    return (
+      <Suspense fallback={<p className="text-small text-fg-muted">Loading...</p>}>
+        <PosterField field={f} id={id} value={typeof value === 'string' ? value : ''} error={error} onChange={onChange} optional={optional} hint={hint} problem={problem} describedBy={describedBy} />
       </Suspense>
     );
   }

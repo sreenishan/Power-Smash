@@ -33,6 +33,7 @@ import {
   type LeadKind,
 } from './lead-constants';
 import { cleanSitePath } from './site-path';
+import { POSTER_REF } from './poster';
 import { cleanText, normaliseEmail, normaliseHttpsUrl, normalisePhone, type TextRules } from '../security/text';
 
 export * from './lead-constants';
@@ -428,8 +429,10 @@ export const tournamentSubmissionLeadSchema = z
     registrationDetails: optText(NOTE_RULES),
     /** https link only. */
     registrationLink: optUrl(),
-    /** Poster as an https link only (no upload in M1, D-035). */
+    /** Poster as an https link (older forms; D-035). */
     posterUrl: optUrl(),
+    /** Poster uploaded through /api/poster-upload (D-139): the signed reference it answered. The lead endpoint checks the signature. */
+    posterUpload: z.string().regex(POSTER_REF).optional(),
     /** Separate checkbox: may the contact be shown publicly on the tournament page? Absent or `given: false` = no. */
     publicContactConsent,
     listingType: z.enum(TOURNAMENT_LISTING_TYPES).default('free'),

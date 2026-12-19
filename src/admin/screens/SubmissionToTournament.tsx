@@ -34,9 +34,27 @@ function deployText(deploy: string | undefined): string {
   return 'The automatic website update is not set up, so it shows after the next website update (press "Update the website").';
 }
 
+const POSTER_FAILED = ' The poster could not be added to the tournament; tap Approve again later to retry.';
+
 function approvedText(o: Outcome): string {
-  if (!o.shownOnSite) return 'Approved. It stays off the website because the place is not recognised as Tamil Nadu.';
-  return `Approved. ${deployText(o.deploy)}`;
+  const poster = o.poster === 'failed' ? POSTER_FAILED : '';
+  if (!o.shownOnSite) return `Approved. It stays off the website because the place is not recognised as Tamil Nadu.${poster}`;
+  return `Approved. ${deployText(o.deploy)}${poster}`;
+}
+
+/** The organizer's poster (D-139): a small picture that opens full size, through a link that works for an hour. */
+function Poster({ poster, approved }: { poster: SubmissionPreview['poster']; approved: boolean }) {
+  if (!poster) return null;
+  const note = approved ? 'Poster: shown on the website with the tournament.' : 'Poster: private until you approve.';
+  if (!poster.viewUrl) return <p className="text-small text-fg-muted">{note} (The picture could not be loaded here.)</p>;
+  return (
+    <div className="flex items-start gap-3">
+      <a href={poster.viewUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
+        <img src={poster.viewUrl} alt="Poster sent by the organizer" width={96} className="h-auto w-24 rounded-md border border-line" loading="lazy" />
+      </a>
+      <p className="text-small text-fg-muted">{note} Tap it to see it full size.</p>
+    </div>
+  );
 }
 
 function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
@@ -80,6 +98,7 @@ function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
           <a href={hashFor('tournaments')} className="text-small font-semibold">Open Tournaments</a>
         </p>
         {r ? <p className="break-words text-small text-fg-muted">{r.name} · {when(r.startDate, r.endDate)} · {[r.venue, r.city, r.district].filter(Boolean).join(', ') || 'Place not given'}</p> : null}
+        <Poster poster={p.poster} approved />
         {!inTamilNadu ? (
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <Button small variant="primary" busy={busy} onClick={() => void markTamilNadu()}>It is in Tamil Nadu</Button>
@@ -99,6 +118,7 @@ function Decide({ p, lead }: { p: SubmissionPreview; lead: InboxLead }) {
           <dt className="font-bold">Place</dt><dd className="break-words">{[r.venue, r.city, r.district].filter(Boolean).join(', ') || 'Not given'}</dd>
         </dl>
       ) : null}
+      <Poster poster={p.poster} approved={false} />
       {r && r.region !== 'tamil_nadu' ? <p className="text-small">The place is not recognised as Tamil Nadu, so even if you approve it, it stays off the website.</p> : null}
       {p.dropped.length > 0 ? <p className="text-small text-fg-muted">Not taken (not usable): {p.dropped.map((f) => FIELD_WORDS[f]).join(', ')}. You can add it later with "Details" in Tournaments.</p> : null}
       {p.problem && !p.addedAs ? <p role="alert" className="font-semibold text-ps-live">{p.problem}</p> : null}

@@ -1,4 +1,4 @@
-// /tournaments/submit (spec 7.8, D-035): a pending submission. Poster = optional https link, no upload.
+// /tournaments/submit (spec 7.8, D-035, D-139): a pending submission. Poster = an optional picture, uploaded while the form is filled in.
 import { LEAD_LIMITS } from '../../contracts/lead-constants';
 import type { FormDef } from '../types';
 import { contactPreferenceField, emailField, finishForm, nameField, phoneField } from './common';
@@ -104,14 +104,11 @@ export function tournamentSubmissionForm(options: TournamentFormOptions): FormDe
             hint: 'Optional. It must start with https://',
           },
           {
-            name: 'posterUrl',
-            label: 'Poster link',
-            type: 'url',
+            name: 'posterUpload',
+            label: 'Poster',
+            type: 'image',
             optional: true,
-            inputMode: 'url',
-            maxLength: LEAD_LIMITS.url.max,
-            placeholder: 'https://',
-            hint: 'Optional. Put the poster picture online (for example on Google Drive) and paste the link here. You cannot upload a file on this page yet.',
+            hint: 'A JPG, PNG or WebP picture of the tournament poster. We show it on the website only after we approve your listing.',
           },
         ],
       },

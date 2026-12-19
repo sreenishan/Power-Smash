@@ -44,7 +44,9 @@ export function loadCompetitionSite(): Promise<CompetitionSite> {
         data = await competitionSeedProvider.load();
         source = competitionSeedProvider.id;
       }
-      const site = buildCompetitionSite(data, { source });
+      // posters (D-139) come only from the real project's public bucket, never for the seed
+      const supabaseUrl = source === 'supabase' ? (readEnv().PUBLIC_SUPABASE_URL ?? '').trim() || null : null;
+      const site = buildCompetitionSite(data, { source, supabaseUrl });
       const d = site.dropped;
       if (d.tournaments + d.events + d.rankingSnapshots > 0) {
         console.warn(

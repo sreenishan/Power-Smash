@@ -60,8 +60,16 @@ const players = (name: string): string[] => name.split(' / ');
       <h2 id="overview-title" class="text-h3">At a glance</h2>
       <StatusBadge text={PHASE_TITLE[t.phase]} tone={t.phase === 'on_now' ? 'court' : 'neutral'} />
     </div>
-    <div class="mt-6">
+    <div class:list={['mt-6', t.posterUrl && 'grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_16rem]']}>
       <TournamentFigures figures={t.figures} label={`${t.name} in figures`} />
+      {t.posterUrl && (
+        <figure class="ps-card max-w-[16rem] p-3" data-tournament-poster>
+          <a href={t.posterUrl} target="_blank" rel="noopener">
+            <img src={t.posterUrl} alt={`Poster of ${t.name}`} width="240" height="320" loading="lazy" decoding="async" class="h-auto w-full rounded-md bg-ps-white" />
+          </a>
+          <figcaption class="mt-2 text-small text-fg-muted">Poster from the organizer. Tap to open it full size.</figcaption>
+        </figure>
+      )}
     </div>
   </Section>
 

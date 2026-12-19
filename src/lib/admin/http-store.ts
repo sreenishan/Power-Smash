@@ -124,6 +124,7 @@ export function createHttpAdminStore(opts: HttpStoreOptions): AdminClient {
     addSubmission: noActor('tournaments.addSubmission'),
     decideSubmission: noActor('tournaments.decideSubmission'),
     setTournamentRegion: noActor('tournaments.setRegion'),
+    attachSubmissionPoster: noActor('tournaments.attachPoster'),
     createTournament: noActor('tournaments.create'),
     getFilmingPermission: (o) => post('tournaments.permission', o),
     setFilmingPermission: noActor('tournaments.setPermission'),

@@ -22,7 +22,9 @@ export type FieldType =
   /** One tick box (boolean). NEVER pre-ticked: the initial value is false. */
   | 'checkbox'
   /** A group of tick boxes (string[] of option values). Nothing ticked at the start. */
-  | 'checks';
+  | 'checks'
+  /** A picture the visitor chooses (D-139): uploaded straight away; the value is the signed reference the server answered. */
+  | 'image';
 
 /** How a field value becomes a payload entry (see payload.ts). */
 export type PayloadAs =

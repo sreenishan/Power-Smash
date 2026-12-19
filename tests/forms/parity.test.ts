@@ -96,7 +96,8 @@ describe('client rules agree with the zod contract, field by field', () => {
     const fields = allFieldDefs(form).filter((f) => CANDIDATES[f.name]);
     it(`${kind}: every checked field has candidates (no field silently unchecked)`, () => {
       const unchecked = allFieldDefs(form)
-        .filter((f) => !['checkbox', 'checks', 'select', 'radio'].includes(f.type))
+        // a picture (D-139) is checked by the server's signature, not by a client rule: tests/leads/poster-upload.test.ts
+        .filter((f) => !['checkbox', 'checks', 'select', 'radio', 'image'].includes(f.type))
         .map((f) => f.name)
         .filter((n) => !CANDIDATES[n]);
       expect(unchecked).toEqual([]);
@@ -324,7 +325,7 @@ describe('fuzz corpus: client and server agree on every text, phone, email, link
     expect(total).toBeGreaterThan(5000);
     for (const form of Object.values(forms)) {
       for (const field of allFieldDefs(form)) {
-        if (['checkbox', 'checks', 'select', 'radio', 'month'].includes(field.type)) continue;
+        if (['checkbox', 'checks', 'select', 'radio', 'month', 'image'].includes(field.type)) continue;
         expect(FUZZ_KIND_BY_FIELD[field.name], `field ${field.name} has no fuzz kind`).toBeDefined();
       }
     }
