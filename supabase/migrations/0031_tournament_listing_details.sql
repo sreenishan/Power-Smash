@@ -51,6 +51,7 @@ as $$
       select 1 from regexp_matches(p_text, '[+0-9(][0-9[:space:].()-]{5,}[0-9]', 'g') as m(x)
       where length(regexp_replace(m.x[1], '[^0-9]', '', 'g')) >= 9
     )
+  )
 $$;
 
 create or replace function public.admin_set_tournament_listing_details(p_actor text, p_id uuid, p_details jsonb, p_reason text)
@@ -82,12 +83,12 @@ begin
   select * into t from public.tournaments where id = p_id for update;
   if not found then raise exception 'NOT_FOUND: tournament not found' using errcode = 'P0002'; end if;
   select * into v_old from public.tournament_listing_details where tournament_id = t.id;
-  if v_old.organization is distinct from v_org then v_changed := v_changed || 'organization'; end if;
-  if v_old.categories_text is distinct from v_cat then v_changed := v_changed || 'categories'; end if;
-  if v_old.age_groups_text is distinct from v_age then v_changed := v_changed || 'ageGroups'; end if;
-  if v_old.entry_fee is distinct from v_fee then v_changed := v_changed || 'entryFee'; end if;
-  if v_old.registration_details is distinct from v_reg then v_changed := v_changed || 'registrationDetails'; end if;
-  if v_old.registration_url is distinct from v_url then v_changed := v_changed || 'registrationLink'; end if;
+  if v_old.organization is distinct from v_org then v_changed := array_append(v_changed, 'organization'); end if;
+  if v_old.categories_text is distinct from v_cat then v_changed := array_append(v_changed, 'categories'); end if;
+  if v_old.age_groups_text is distinct from v_age then v_changed := array_append(v_changed, 'ageGroups'); end if;
+  if v_old.entry_fee is distinct from v_fee then v_changed := array_append(v_changed, 'entryFee'); end if;
+  if v_old.registration_details is distinct from v_reg then v_changed := array_append(v_changed, 'registrationDetails'); end if;
+  if v_old.registration_url is distinct from v_url then v_changed := array_append(v_changed, 'registrationLink'); end if;
   insert into public.tournament_listing_details as d (tournament_id, organization, categories_text, age_groups_text, entry_fee, registration_details, registration_url, updated_at)
     values (t.id, v_org, v_cat, v_age, v_fee, v_reg, v_url, now())
     on conflict (tournament_id) do update set organization = excluded.organization, categories_text = excluded.categories_text,
