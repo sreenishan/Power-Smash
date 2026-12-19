@@ -299,7 +299,7 @@ const sides = [
   .ps-scoretable-winner .ps-scoretable-total > span {
     border-color: var(--ps-fg);
     background: var(--ps-fg);
-    color: var(--ps-surface);
+    color: var(--ps-ink); /* glass surfaces are translucent: the inverted text must be a solid dark colour */
   }
   @media (forced-colors: active) {
     .ps-scoretable-winner th {

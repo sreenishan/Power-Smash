@@ -7,8 +7,10 @@
  *   2. tokens.css   - --ps-* tokens, the @theme mapping, utilities, dark surfaces, base styles, reduced motion
   *   4. components.css - ps-* recipes (buttons, cards, hero, header, footer, motifs)
  *   3. fonts.css    - @font-face, font stacks, :lang(ta) rules (after tokens so the Tamil re-binding wins)
+ *   5. glass.css    - the liquid glass design system: colour roles and glass recipes, loaded last so it re-skins everything
  */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./fonts.css";
 @import "./components.css";
+@import "./glass.css";

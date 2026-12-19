@@ -756,3 +756,167 @@ a.ps-admin-linkcard:hover > svg:last-child {
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: 'tnum' 1, 'lnum' 1;
 }
+
+/* ================================================================== liquid glass (2026-12-18, D-135)
+   Loaded after everything above, so it wins. The admin follows the site's glass system (src/styles/glass.css): the colour roles
+   there are already dark glass on every theme, so the light-card rebinding above is replaced by one dark set here. Real blur only
+   on the floating layers (nav, toast); cards and rows are translucent gradients without blur, cheap on a low-end phone. */
+:root,
+:root:not([data-theme='light']),
+:root[data-theme='dark'],
+:root[data-theme='light'] {
+  accent-color: var(--ps-volt);
+  --ps-admin-chip-bg: rgb(255 255 255 / 0.06);
+  --ps-admin-chip-edge: rgb(255 255 255 / 0.1);
+}
+.ps-admin-card,
+.ps-admin-row,
+:root:not([data-theme='light']) .ps-admin-card,
+:root:not([data-theme='light']) .ps-admin-row,
+:root[data-theme='dark'] .ps-admin-card,
+:root[data-theme='dark'] .ps-admin-row,
+.ps-admin-toast {
+  --ps-fg: var(--ps-fog);
+  --ps-fg-muted: var(--ps-mist);
+  --ps-heading: var(--ps-white);
+  --ps-line: rgb(255 255 255 / 0.1);
+  --ps-line-strong: var(--ps-steel);
+  --ps-link: var(--ps-volt);
+  --ps-link-hover: var(--ps-volt-hover);
+  --ps-focus: var(--ps-volt);
+  --ps-court-tint: rgb(95 211 165 / 0.13);
+  --ps-live-tint: rgb(255 120 108 / 0.14);
+  --ps-court-text: var(--ps-court-bright);
+  --ps-live-text: var(--ps-live-bright);
+  --ps-ink-text: var(--ps-fog);
+  --ps-surface-hover: rgb(255 255 255 / 0.07);
+  color: var(--ps-fg);
+}
+.ps-admin-card,
+:root:not([data-theme='light']) .ps-admin-card,
+:root[data-theme='dark'] .ps-admin-card {
+  border: 1px solid var(--ps-glass-edge);
+  background: var(--ps-glass-fill), var(--ps-glass-tint);
+  box-shadow: var(--ps-glass-shine), var(--ps-shadow-card);
+}
+.ps-admin-card::before {
+  background: var(--ps-volt);
+  box-shadow: 0 0 10px rgb(198 244 50 / 0.4);
+}
+a.ps-admin-card:hover {
+  border-color: var(--ps-glass-edge-strong);
+  transform: translateY(-2px);
+}
+.ps-admin-row,
+:root:not([data-theme='light']) .ps-admin-row,
+:root[data-theme='dark'] .ps-admin-row {
+  border: 1px solid var(--ps-line);
+  background: rgb(255 255 255 / 0.035);
+}
+a.ps-admin-row:hover {
+  background: var(--ps-surface-hover);
+}
+.ps-admin-shell {
+  background: transparent;
+}
+.ps-admin-header {
+  background-image:
+    radial-gradient(28rem 10rem at 100% 0%, rgb(198 244 50 / 0.1), transparent 70%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.01));
+  border-bottom: 1px solid var(--ps-glass-edge);
+}
+.ps-admin-preview {
+  background: rgb(198 244 50 / 0.07);
+  border-bottom-color: rgb(198 244 50 / 0.2);
+}
+.ps-admin-preview svg {
+  color: var(--ps-volt);
+}
+/* The nav: a floating glass dock on phones, a glass rail from 1024 px. */
+.ps-admin-nav {
+  background: var(--ps-glass-float);
+  backdrop-filter: var(--ps-glass-blur);
+  border-color: var(--ps-glass-edge);
+}
+.ps-admin-nav a[aria-current='page'] {
+  background: rgb(198 244 50 / 0.1);
+}
+.ps-admin-nav a:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+@media (min-width: 64rem) {
+  .ps-admin-nav {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.01));
+    border-right: 1px solid var(--ps-glass-edge);
+  }
+  .ps-admin-nav a:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+}
+/* Toast: a blurred glass pill above the content. */
+.ps-admin-toast {
+  background-color: rgb(16 23 27 / 0.86) !important;
+  backdrop-filter: var(--ps-glass-blur);
+}
+.ps-admin-toast.bg-ps-live-tint {
+  background-image: linear-gradient(rgb(255 120 108 / 0.16), rgb(255 120 108 / 0.16));
+}
+/* Inputs: a recessed glass well. */
+.ps-admin-input {
+  background-color: rgb(0 0 0 / 0.25);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.02);
+}
+.ps-admin-input:hover {
+  border-color: var(--ps-fog);
+}
+.ps-admin-input:focus-visible {
+  border-color: var(--ps-volt);
+  box-shadow: 0 0 0 3px rgb(198 244 50 / 0.18);
+}
+/* Segmented control: the selected tab is a raised glass pill with a lime underline. */
+.ps-admin-seg a[aria-current='page'],
+.ps-admin-seg > [role='tab'][aria-selected='true'] {
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 -2px 0 var(--ps-volt), var(--ps-glass-shine);
+}
+/* Buttons: primary is the site's lime gel; quiet is a glass outline. */
+.ps-admin-btn-primary {
+  border: 1px solid rgb(255 255 255 / 0.35);
+  background: linear-gradient(180deg, #dcff6a 0%, var(--ps-volt) 55%, #b2dc22 100%);
+  color: var(--ps-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 6px 18px rgb(198 244 50 / 0.2), 0 1px 2px rgb(0 0 0 / 0.4);
+}
+.ps-admin-btn-primary:hover {
+  background: linear-gradient(180deg, #e6ff8c 0%, var(--ps-volt-hover) 55%, #c0e83a 100%);
+}
+.ps-admin-btn-quiet {
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: var(--ps-glass-shine);
+}
+.ps-admin-btn-quiet:hover {
+  border-color: var(--ps-fog);
+  background: rgb(255 255 255 / 0.09);
+}
+.ps-admin-match,
+.ps-admin-list {
+  border-color: var(--ps-glass-edge);
+  background: rgb(255 255 255 / 0.035);
+}
+.ps-admin-match-side.is-winner::before {
+  background: var(--ps-volt);
+}
+.ps-admin-icon-tile {
+  border: 1px solid rgb(198 244 50 / 0.22);
+  background: linear-gradient(155deg, rgb(198 244 50 / 0.16), rgb(198 244 50 / 0.04));
+  color: var(--ps-volt);
+}
+.ps-admin-empty {
+  background: rgb(255 255 255 / 0.03);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ps-admin-nav,
+  .ps-admin-toast {
+    backdrop-filter: none;
+    background-color: var(--ps-glass-solid) !important;
+  }
+}

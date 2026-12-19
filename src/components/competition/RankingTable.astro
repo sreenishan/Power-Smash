@@ -165,7 +165,7 @@ const hasTie = rows.some((r) => r.tied);
   }
   .ps-rank-top .ps-rank-num {
     background: var(--ps-fg);
-    color: var(--ps-surface);
+    color: var(--ps-ink); /* glass surfaces are translucent: the inverted text must be a solid dark colour */
   }
   .ps-rank-points {
     font-family: var(--ps-font-display);
