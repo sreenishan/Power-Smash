@@ -280,3 +280,31 @@ describe('supabase store: owner tasks', () => {
     expect(r.ok && r.data.map((t) => t.slug)).toEqual(['channel', 'demo-open-cup']);
   });
 });
+
+describe('tournament status (D-146, 0032)', () => {
+  it('an approved tournament can be marked completed, cancelled and set back; a pending one cannot; audited', async () => {
+    const s = await setup();
+    const early = await s.call('tournaments.setStatus', { id: SEED.t1, status: 'completed', reason: 'Finished' });
+    expect(early.status).toBe(400);
+    await s.call('tournaments.decide', { id: SEED.t1, decision: 'promote', reason: 'Checked the organizer' });
+    expect((await json(await s.call('tournaments.setStatus', { id: SEED.t1, status: 'completed', reason: 'Finished' }))).data).toEqual({ id: SEED.t1, status: 'completed' });
+    await s.call('tournaments.setStatus', { id: SEED.t1, status: 'cancelled', reason: 'Rained off' });
+    // a cancelled tournament stays in the Approved list, so it can be set back
+    expect(((await json(await s.call('tournaments.approved'))).data as { id: string; status: string }[]).find((t) => t.id === SEED.t1)?.status).toBe('cancelled');
+    await s.call('tournaments.setStatus', { id: SEED.t1, status: 'published', reason: 'Back on' });
+    expect(s.store.state.tournaments.find((t) => t.id === SEED.t1)!.status).toBe('published');
+    expect(s.store.state.audit.filter((a) => a.action === 'tournament.set_status')).toHaveLength(3);
+    expect((await s.call('tournaments.setStatus', { id: SEED.t1, status: 'rejected', reason: 'x' })).status).toBe(400);
+  });
+  it('the database function is called with the owner id', async () => {
+    const calls: { name: string; body: unknown }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push({ name: String(url).split('/rpc/')[1] ?? '', body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ id: SEED.t1, status: 'completed', changed: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch;
+    const store = createSupabaseAdminStore({ url: 'https://fake.supabase.co', secretKey: ['sb', 'secret', 'FAKE'].join('_'), fetch: fetchImpl } as never);
+    const r = await store.setTournamentStatus({ userId: '11111111-1111-4111-8111-111111111111', role: 'owner' } as never, { id: SEED.t1, status: 'completed', reason: 'Finished' });
+    expect(r.ok).toBe(true);
+    expect(calls[0]).toMatchObject({ name: 'admin_set_tournament_status', body: { p_id: SEED.t1, p_status: 'completed', p_reason: 'Finished' } });
+  });
+});

@@ -140,6 +140,40 @@ function NewTournamentForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+// D-146 (0032): an approved tournament is running, completed or cancelled; every change can be set back
+const STATUS_WORDS = { published: 'On or coming up', completed: 'Completed', cancelled: 'Cancelled' } as const;
+type RunStatus = keyof typeof STATUS_WORDS;
+const STATUS_NOTE: Record<RunStatus, string> = {
+  published: 'It shows as on now or coming up again.',
+  completed: 'It shows as completed. You can set it back.',
+  cancelled: 'It shows as cancelled. A tournament an organizer submitted is taken off the site while it is cancelled. You can set it back.',
+};
+
+function StatusControl({ t }: { t: TournamentCandidate }) {
+  const { client, actor, notify, check, bump } = useAdmin();
+  const [asking, setAsking] = useState<RunStatus | null>(null);
+  const [busy, run] = useBusy();
+  if (t.status !== 'published' && t.status !== 'completed' && t.status !== 'cancelled') return null;
+  const now = t.status as RunStatus;
+  const go = async (status: RunStatus) => {
+    const r = await run(() => client.setTournamentStatus(actor, { id: t.id, status, reason: `Marked ${STATUS_WORDS[status].toLowerCase()} by owner` }));
+    setAsking(null);
+    if (r && check(r)) {
+      notify(`${t.name}: ${STATUS_WORDS[status]}.`);
+      bump();
+    }
+  };
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2" data-tournament-status>
+      <Badge tone={now === 'cancelled' ? 'warn' : now === 'completed' ? 'good' : 'neutral'}>{`Status: ${STATUS_WORDS[now]}`}</Badge>
+      {(Object.keys(STATUS_WORDS) as RunStatus[]).filter((x) => x !== now).map((x) => (
+        <Button key={x} small onClick={() => setAsking(x)}>{x === 'published' ? 'Set back to on or coming up' : `Mark ${STATUS_WORDS[x].toLowerCase()}`}</Button>
+      ))}
+      {asking ? <Confirm title={`Mark "${t.name}" ${STATUS_WORDS[asking].toLowerCase()}?`} body={`${STATUS_NOTE[asking]} The website changes after the next update.`} confirmLabel="Yes" busy={busy} onConfirm={() => void go(asking)} onCancel={() => setAsking(null)} /> : null}
+    </div>
+  );
+}
+
 const CHECKLIST = ['I have checked the organizer is real (call or WhatsApp the number they gave).', 'The dates and place look right.', 'I am allowed to film and show the matches, or the organizer agreed.'];
 
 function Candidate({ t, approved }: { t: TournamentCandidate; approved: boolean }) {
@@ -190,6 +224,7 @@ function Candidate({ t, approved }: { t: TournamentCandidate; approved: boolean 
         <Button small onClick={() => setEditing(!editing)}>{editing ? 'Close details' : 'Details'}</Button>
         {approved ? <Button small onClick={() => setPermission(!permission)}>{permission ? 'Close filming permission' : 'Filming permission'}</Button> : null}
       </div>
+      {approved ? <StatusControl t={t} /> : null}
       {asking ? <Confirm title={`${asking === 'promote' ? (approved ? 'Show again' : 'Approve') : asking === 'hide' ? 'Hide' : 'Reject'} "${t.name}"?`} body={TEXT[asking]} confirmLabel="Yes" busy={busy} onConfirm={() => { if (asking === 'promote' && !approved && t.source === 'submitted' && checks.length < CHECKLIST.length) return; void go(asking); }} onCancel={() => setAsking(null)}>
         {asking === 'promote' && !approved && t.source === 'submitted' ? (
           <fieldset className="mt-3"><legend className="font-semibold">Tick each one before approving</legend>

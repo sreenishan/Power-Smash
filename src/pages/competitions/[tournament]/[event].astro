@@ -33,7 +33,8 @@ import { loadCompetitionSite } from '../../../lib/competition/public/load';
 import { loadRegistrationSite } from '../../../lib/registration/public/load';
 import { tournamentWhen, updatedText, type CompetitionEventPage, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
-import { COMPETITION_ROUTES } from '../../../lib/urls';
+import { absoluteUrl, COMPETITION_ROUTES } from '../../../lib/urls';
+import ShareBar from '../../../components/archive/ShareBar.astro';
 import { titleWithBrand } from '../../../lib/seo';
 
 export const getStaticPaths = (async () => {
@@ -55,6 +56,8 @@ const updated = updatedText(generatedAt);
 const showFlatEntries = e.groups.length === 0;
 // The draw band shows for a bracket, or for a knockout event still waiting for its draw; the bands below alternate around it.
 const hasDraw = e.bracket !== null || (e.format === 'knockout' && e.groups.length === 0);
+// D-149: share text holds the event, the tournament and the address only (no player name)
+const shareText = `${e.title}, ${t.name}: draw and results on Power Smash ${absoluteUrl(e.path, Astro.site ?? Astro.url)}`;
 const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId === e.id) ?? null;
 ---
 <BaseLayout
@@ -79,6 +82,7 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
     <a class="ps-btn ps-btn-quiet ps-btn-lg" href={t.matchesPath} data-all-matches-link>
       <CalendarDays size={20} aria-hidden="true" />All matches of {t.name}
     </a>
+    <ShareBar text={shareText} source="competition-event" />
   </PageHero>
 
   {e.podium && (

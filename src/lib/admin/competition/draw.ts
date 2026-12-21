@@ -214,3 +214,106 @@ export function knockoutFeeders(slots: readonly CompSlotRow[]): Map<number, numb
   });
   return out;
 }
+
+// ----------------------------------------------------------------------------- changing a draft draw by hand (D-143)
+
+export type SwapPlan = { ok: true; slots: CompSlotRow[] } | { ok: false; reason: string };
+
+/**
+ * Swap what two places of a DRAFT draw hold: two entries change places, or an entry moves into an empty place (a bye) and leaves its
+ * own place empty. Each place keeps its group, so in a groups draw a swap moves two entries between groups. Refused when nothing would
+ * change or the draw would stop working: a first-round knockout match with nobody in it, a bracket the engine cannot build, or a group
+ * left with fewer than two entries. The database checks the result again (admin_save_draw: confirmed entries only, none twice).
+ */
+export function swapDrawPlaces(format: CompEventRow['format'], slots: readonly CompSlotRow[], a: number, b: number): SwapPlan {
+  if (a === b) return { ok: false, reason: 'Pick two different places.' };
+  const sorted = [...slots].sort((x, y) => x.position - y.position);
+  const ia = sorted.findIndex((s) => s.position === a);
+  const ib = sorted.findIndex((s) => s.position === b);
+  if (ia < 0 || ib < 0) return { ok: false, reason: 'That place is not in this draw. Open the event again.' };
+  const sa = sorted[ia] as CompSlotRow;
+  const sb = sorted[ib] as CompSlotRow;
+  if (sa.entryId === null && sb.entryId === null) return { ok: false, reason: 'Both places are empty, so nothing would change.' };
+  const next = sorted.map((s) => ({ ...s }));
+  (next[ia] as CompSlotRow).entryId = sb.entryId;
+  (next[ib] as CompSlotRow).entryId = sa.entryId;
+  if (format === 'knockout') {
+    for (let i = 0; i + 1 < next.length; i += 2) {
+      if ((next[i] as CompSlotRow).entryId === null && (next[i + 1] as CompSlotRow).entryId === null) {
+        return { ok: false, reason: 'That would leave a first-round match with nobody in it. Move a player into one of its two places instead.' };
+      }
+    }
+    if (!createBracket(next.map((s) => s.entryId ?? BYE)).ok) return { ok: false, reason: 'The draw would not work after that change.' };
+  } else if (format === 'groups_knockout') {
+    const count = new Map<string, number>();
+    for (const s of next) if (s.group !== null && s.entryId !== null) count.set(s.group, (count.get(s.group) ?? 0) + 1);
+    for (const s of next) {
+      if (s.group !== null && (count.get(s.group) ?? 0) < 2) return { ok: false, reason: `Group ${s.group} would have fewer than two entries.` };
+    }
+  }
+  return { ok: true, slots: next };
+}
+
+// ----------------------------------------------------------------------------- double booking on one match changed by hand (D-145)
+
+/** A match set by hand is taken to need this long when nothing else is known (the scheduler asks for the length each time). */
+export const CLASH_MINUTES = 30;
+
+/**
+ * Why a match set by hand at `scheduledAt` on `courtId` would clash with another match of the same tournament, or null: the same court,
+ * or a player of either side already playing, within CLASH_MINUTES of its start. Decided, abandoned, cancelled and postponed matches
+ * and matches without a time are ignored.
+ */
+export function manualClash(
+  target: { id: string | null; sideA: string | null; sideB: string | null; scheduledAt: string | null; courtId: string | null },
+  others: readonly CompMatchRow[],
+  entryPlayers: ReadonlyMap<string, readonly string[]>,
+  describe: (m: CompMatchRow) => string,
+  minutes = CLASH_MINUTES,
+): { field: 'courtId' | 'scheduledAt'; message: string } | null {
+  if (target.scheduledAt === null) return null;
+  const start = Date.parse(target.scheduledAt);
+  const window = minutes * 60_000;
+  const players = new Set([target.sideA, target.sideB].flatMap((e) => (e ? [...(entryPlayers.get(e) ?? [])] : [])));
+  for (const m of others) {
+    if (m.id === target.id || m.scheduledAt === null) continue;
+    if (DECIDED_OR_ABANDONED.has(m.status) || m.status === 'cancelled' || m.status === 'postponed') continue;
+    const at = Date.parse(m.scheduledAt);
+    if (Math.abs(at - start) >= window) continue;
+    if (target.courtId !== null && m.courtId === target.courtId) {
+      return { field: 'courtId', message: `That court already has ${describe(m)} within ${minutes} minutes of this time. Pick another court or time.` };
+    }
+    const theirs = [m.sideA, m.sideB].flatMap((e) => (e ? [...(entryPlayers.get(e) ?? [])] : []));
+    if (theirs.some((p) => players.has(p))) {
+      return { field: 'scheduledAt', message: `A player in this match also plays ${describe(m)} within ${minutes} minutes of this time. Pick another time.` };
+    }
+  }
+  return null;
+}
+
+/**
+ * D-148: in a published knockout draw, who may stand in a later-round match set by hand: the entries already there (put there by the
+ * draw or by an earlier confirmed result) and the winners of the confirmed matches that feed it. Returns the refusal text, or null.
+ * Matches no feeder points at (first round) are not checked here.
+ */
+export function laterRoundSideProblem(
+  target: { id: string | null; matchNumber: number; sideA: string | null; sideB: string | null },
+  slots: readonly CompSlotRow[],
+  matches: readonly CompMatchRow[],
+): string | null {
+  const from = knockoutFeeders(slots).get(target.matchNumber);
+  if (!from || from.length === 0) return null;
+  const byNumber = new Map(matches.map((m) => [m.matchNumber, m]));
+  const stored = target.id === null ? undefined : matches.find((m) => m.id === target.id);
+  const allowed = new Set<string>([stored?.sideA, stored?.sideB].filter((x): x is string => typeof x === 'string'));
+  for (const n of from) {
+    const f = byNumber.get(n);
+    if (!f || !f.confirmed || f.winnerSide === null) continue;
+    const w = f.winnerSide === 'A' ? f.sideA : f.sideB;
+    if (w) allowed.add(w);
+  }
+  for (const side of [target.sideA, target.sideB]) {
+    if (side !== null && !allowed.has(side)) return 'Only the winner of a confirmed earlier match can play in this match. Confirm the result of the earlier match first.';
+  }
+  return null;
+}

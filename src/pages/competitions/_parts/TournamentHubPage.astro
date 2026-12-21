@@ -18,7 +18,8 @@ import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
 import OrganizerDetails from '../../../components/competition/OrganizerDetails.astro';
 import { competitionTournamentJsonLd, tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
-import { COMPETITION_ROUTES } from '../../../lib/urls';
+import { absoluteUrl, COMPETITION_ROUTES } from '../../../lib/urls';
+import ShareBar from '../../../components/archive/ShareBar.astro';
 import { titleWithBrand } from '../../../lib/seo';
 
 interface Props {
@@ -34,6 +35,8 @@ const place = tournamentPlace(t);
 const jsonLd = competitionTournamentJsonLd(t, source, Astro.site ?? Astro.url) ?? undefined;
 const champions = t.events.filter((e) => e.podium !== null);
 const players = (name: string): string[] => name.split(' / ');
+// D-149: share text holds the tournament name and address only (no player name)
+const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.path, Astro.site ?? Astro.url)}`;
 ---
 <BaseLayout
   title={titleWithBrand(`${t.name}: draws and results`)}
@@ -47,6 +50,7 @@ const players = (name: string): string[] => name.split(' / ');
     <a class="ps-btn ps-btn-volt ps-btn-lg" href={t.matchesPath} data-all-matches-link>
       <CalendarDays size={20} aria-hidden="true" />All matches by day
     </a>
+    <ShareBar text={shareText} source="competition-tournament" />
   </PageHero>
 
   <Section labelledBy="overview-title" compact>

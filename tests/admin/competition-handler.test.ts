@@ -22,8 +22,8 @@ async function setup() {
 }
 
 describe('competition actions: policy', () => {
-  it('there are 25, each owner only at aal2; writes are audited; reads are reads', () => {
-    expect(COMPETITION_ACTIONS).toHaveLength(25);
+  it('there are 26 (D-143 added swapDrawPlaces), each owner only at aal2; writes are audited; reads are reads', () => {
+    expect(COMPETITION_ACTIONS).toHaveLength(26);
     for (const a of COMPETITION_ACTIONS) {
       expect(ADMIN_ACTIONS[a]).toMatchObject({ roles: ['owner'], requiresAal2: true });
       expect(isActionAllowed('editor', a, { editorsEnabled: true })).toBe(false);
@@ -117,5 +117,47 @@ describe('competition actions: through the handler', () => {
     const s = await setup();
     const r = await s.call('competition.event', { eventId: '00000000-0000-4000-8000-000000000000' });
     expect(r.status).toBe(404);
+  });
+});
+
+describe('changing a draft draw by hand (D-143)', () => {
+  it('swaps two places of a draft draw through the handler, and refuses once the draw is published', async () => {
+    const s = await setup();
+    const made = await json(await s.call('competition.generateDraw', { eventId: COMP_SEED.eventMs, seed: 5, separateClubs: false, seeds: 0, reason: 'demo draw' }));
+    const slots = made.data.slots as { position: number; entryId: string | null }[];
+    const filled = slots.filter((x) => x.entryId !== null);
+    const [p1, p2] = [filled[0]!, filled[1]!];
+    const swapped = await json(await s.call('competition.swapDrawPlaces', { eventId: COMP_SEED.eventMs, drawId: made.data.drawId, a: p1.position, b: p2.position, reason: 'demo swap' }));
+    expect(swapped.ok).toBe(true);
+    const after = swapped.data.slots as { position: number; entryId: string | null }[];
+    expect(after.find((x) => x.position === p1.position)?.entryId).toBe(p2.entryId);
+    expect(after.find((x) => x.position === p2.position)?.entryId).toBe(p1.entryId);
+    const same = await json(await s.call('competition.swapDrawPlaces', { eventId: COMP_SEED.eventMs, drawId: made.data.drawId, a: p1.position, b: p1.position, reason: 'demo swap' }));
+    expect(same.ok).toBe(false);
+    await s.call('competition.publishDraw', { eventId: COMP_SEED.eventMs, drawId: made.data.drawId, reason: 'demo publish' });
+    const late = await json(await s.call('competition.swapDrawPlaces', { eventId: COMP_SEED.eventMs, drawId: made.data.drawId, a: p1.position, b: p2.position, reason: 'demo swap' }));
+    expect(late).toMatchObject({ ok: false, errors: { form: expect.stringContaining('published') } });
+  });
+});
+
+describe('moving a match by hand (D-145, D-148)', () => {
+  it('refuses the same court within 30 minutes, and a later-round side that has not won', async () => {
+    const s = await setup();
+    const made = await json(await s.call('competition.generateDraw', { eventId: COMP_SEED.eventMs, seed: 5, separateClubs: false, seeds: 0, reason: 'demo draw' }));
+    await s.call('competition.publishDraw', { eventId: COMP_SEED.eventMs, drawId: made.data.drawId, reason: 'demo publish' });
+    const ev = await json(await s.call('competition.event', { eventId: COMP_SEED.eventMs }));
+    const matches = ev.data.matches as { id: string; revision: number; roundCode: string; matchNumber: number; sideA: string | null; sideB: string | null }[];
+    const playable = matches.filter((m) => m.sideA && m.sideB);
+    const [m1, m2] = [playable[0]!, playable[1]!];
+    const save = (m: typeof m1, at: string, court: string, sides: { sideA: string | null; sideB: string | null } = m) =>
+      s.call('competition.saveMatch', { id: m.id, expectedRevision: m.revision, eventId: COMP_SEED.eventMs, roundCode: m.roundCode, matchNumber: m.matchNumber, groupLabel: null, sideA: sides.sideA, sideB: sides.sideB, scheduledAt: at, courtId: court, reason: 'demo move' });
+    expect((await json(await save(m1, '2026-11-07T04:30:00.000Z', COMP_SEED.court1))).ok).toBe(true);
+    const clash = await json(await save(m2, '2026-11-07T04:50:00.000Z', COMP_SEED.court1));
+    expect(clash).toMatchObject({ ok: false, errors: { courtId: expect.stringContaining('within 30 minutes') } });
+    expect((await json(await save(m2, '2026-11-07T04:50:00.000Z', COMP_SEED.court2))).ok).toBe(true);
+    // the final: nobody has won a semi-final yet, so nobody may be put in it by hand
+    const final = matches.find((m) => m.roundCode === 'F')!;
+    const late = await json(await save(final, '2026-11-08T04:30:00.000Z', COMP_SEED.court1, { sideA: m1.sideA, sideB: null }));
+    expect(late).toMatchObject({ ok: false, errors: { form: expect.stringContaining('winner') } });
   });
 });

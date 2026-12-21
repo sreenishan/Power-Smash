@@ -6,7 +6,7 @@ import { isIsoDate, todayIst } from '../../dates';
 import { RANKING_DISCLAIMER } from '../../competition/stats/ranking';
 import { findConflicts, scheduleMatches, type Schedule, type SchedulableMatch, type ScheduledMatch } from '../../competition/scheduling';
 import { failResult, okResult, type Actor, type AdminErrorCode, type StoreResult } from '../types';
-import { knockoutFeeders, planDraw, planMatchSync } from './draw';
+import { knockoutFeeders, laterRoundSideProblem, manualClash, planDraw, planMatchSync, swapDrawPlaces } from './draw';
 import { isJuniorScope, rankingFromResults } from './ranking';
 import { checkResult } from './result';
 import { rankingProtectedMessage } from './messages';
@@ -318,6 +318,19 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         return okResult({ drawId: draw.id, status: 'published' as const, ...sync });
       }),
 
+    // D-143: change a draft draw by hand; the draw number then no longer reproduces it (the audit log keeps every change)
+    competitionSwapDrawPlaces: (actor, input) =>
+      guard(async () => {
+        const event = await loadEvent(input.eventId);
+        const draw = await b.getDraw(event.id);
+        if (!draw || draw.id !== input.drawId) return failResult('NOT_FOUND');
+        if (draw.status !== 'draft') return refuse('The draw is published, so its places can no longer change.');
+        const plan = swapDrawPlaces(event.format, draw.slots, input.a, input.b);
+        if (!plan.ok) return refuse(plan.reason);
+        const saved = await b.saveDraw(actor, event.id, { seed: draw.seed, slots: plan.slots.map((s) => ({ position: s.position, entryId: s.entryId, group: s.group })) }, input.reason);
+        return okResult({ drawId: saved.id, slots: plan.slots });
+      }),
+
     competitionSyncMatches: (actor, input) =>
       guard(async () => {
         const event = await loadEvent(input.eventId);
@@ -332,6 +345,27 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         const { id, expectedRevision, reason, ...record } = input;
         if (id !== null && expectedRevision === null) return refuse('Open the match again before changing it.');
         if (record.scheduledAt !== null && Number.isNaN(Date.parse(record.scheduledAt))) return refuse('The time is not a real date and time.', 'scheduledAt');
+        // D-148: in a published knockout draw, a later round takes only the winners of the confirmed matches before it
+        {
+          const event = await loadEvent(record.eventId);
+          if (event.format === 'knockout' && (record.sideA !== null || record.sideB !== null)) {
+            const draw = await b.getDraw(event.id);
+            if (draw && draw.status !== 'draft') {
+              const problem = laterRoundSideProblem({ id, matchNumber: record.matchNumber, sideA: record.sideA, sideB: record.sideB }, draw.slots, await b.listMatches([event.id]));
+              if (problem) return refuse(problem);
+            }
+          }
+        }
+        // D-145: refuse a court or a player booked twice at about the same time (the automatic schedule already avoids it)
+        if (record.scheduledAt !== null) {
+          const event = await loadEvent(record.eventId);
+          const events = await b.listEvents({ tournamentIds: [event.tournamentId] });
+          const ids = events.map((e) => e.id);
+          const [others, entries] = await Promise.all([b.listMatches(ids), b.listEntries(ids)]);
+          const eventById = new Map(events.map((e) => [e.id, e]));
+          const clash = manualClash({ id, ...record }, others, new Map(entries.map((e) => [e.id, e.players])), (m) => matchLabel(eventById.get(m.eventId) ?? event, m));
+          if (clash) return refuse(clash.message, clash.field);
+        }
         return okResult(await b.saveMatch(actor, id, record, id === null ? null : expectedRevision, reason));
       }),
 
