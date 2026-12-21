@@ -1,6 +1,6 @@
 # Power Smash: project completion checklist
 
-Updated 2026-12-21, branch `feature/complete-platform`. Status words: **Done** (built and tested), **Done today** (built and tested on this branch), **Needs owner** (blocked on an approval, account or decision), **Later** (not started, not blocking a tournament).
+Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; second round (D-150..D-153) is on branch `feature/finish-platform`. Status words: **Done** (built and tested), **Done today** (built and tested on this branch), **Needs owner** (blocked on an approval, account or decision), **Later** (not started, not blocking a tournament).
 
 "Tested" means automated tests plus a check in the local admin preview (fictional data). Nothing on this branch is on the live site until the owner approves the merge.
 
@@ -11,7 +11,7 @@ Updated 2026-12-21, branch `feature/complete-platform`. Status words: **Done** (
 | Create, edit, manage tournaments (name, venue, dates, description, registration details) | Done | Admin Tournaments: New tournament, Details, Edit page details (D-102, D-140, D-141) |
 | Many tournaments | Done | |
 | Status: draft (pending), published, rejected, hidden | Done | Approve / Reject / Hide (D-103, D-137) |
-| Status: completed, cancelled, back to on/upcoming | **Done today** (D-146) | Tournaments screen, approved card. Needs migration 0032 applied (owner approval) before it works on the live admin |
+| Status: completed, cancelled, back to on/upcoming | Done, live (D-146) | Tournaments screen, approved card. Needs migration 0032 applied (owner approval) before it works on the live admin |
 | Organizer details prefill for tournaments approved before D-141 | Later | Owner fills "Edit page details" by hand meanwhile |
 
 ## 2. Players
@@ -41,7 +41,7 @@ Updated 2026-12-21, branch `feature/complete-platform`. Status words: **Done** (
 | Match numbers, rounds (R32 ... QF, SF, F) | Done | |
 | Winners move on | Done | After a confirmed result |
 | **A loser cannot be put into a later round by hand** | **Done today** (D-148) | Server check on match save (security audit finding) |
-| Knockout stage after groups made from the standings | Later | Added by hand today |
+| **Knockout stage after groups made from the standings** | **Done today** (D-150) | Draw tab > "Make the knockout": refused while a group is unfinished or tied on a deciding place; winners then move on by themselves |
 | Unpublish a draw | Later | A published draw is final by design today |
 
 ## 5. Scheduling
@@ -72,7 +72,8 @@ Updated 2026-12-21, branch `feature/complete-platform`. Status words: **Done** (
 | Public visitors cannot change anything | Done | No write grants for anon; RLS on all 64 tables |
 | **WhatsApp share button on tournament, event and listing pages** | **Done today** (D-149) | Text holds only the tournament/event name and address |
 | Draws and results update without "Update the website" (platform phase 2) | Later | Today they change after the owner presses Update the website; live scores already update by themselves |
-| Players list per tournament (phase 3), phone bracket one round at a time with "find a player" (phase 5) | Later | |
+| **Players list per tournament** | **Done today** (D-152) | Confirmed adults only; protected players are never named |
+| **Phone draw: jump to a round, "Find a player"** | **Done today** (D-151) | Searches only names already printed on the page |
 
 ## 8. Security and database (audit 2026-12-21)
 
@@ -81,17 +82,17 @@ Updated 2026-12-21, branch `feature/complete-platform`. Status words: **Done** (
 | /api/ai-search had no origin check, rate limit or body cap (spends the Groq quota) | Medium | **Done today** (D-147): same-origin only, 10 a minute per address, 300 an hour in all, 2 KB body |
 | Moving a match by hand could double-book a court | Medium | **Done today** (D-145) |
 | A loser could be placed in a later round by hand | Medium | **Done today** (D-148) |
-| Old archive functions (0006) do not check the owner inside the database | Medium (defence in depth) | Later: needs a migration re-creating 10 functions; protected today by the service-role-only grant and the owner-only admin check |
-| /api/event has only a per-instance limit | Medium | Later: move to the database rate limit |
+| Old archive functions (0006) do not check the owner inside the database | Medium (defence in depth) | **Done today** (D-153, migration 0033, nine functions; not applied yet) |
+| /api/event has only a per-instance limit | Medium | **Done today** (D-153): 600 an hour per address and 20,000 a day in all, kept in the database |
 | Live score broadcast channels are public: someone with the public key could push fake scores to other visitors' screens (display only, the database is safe) | Medium | **Needs owner**: switch the Realtime channel to private in Supabase (dashboard setting plus a small code change) |
-| Free-text entry info on tournaments has no phone/email check in SQL | Low | Later |
-| Identity sequences rely on default privileges | Low | Later |
-| Server-only GoTrue admin code is bundled with the admin client code (no secret value) | Low | Later |
+| Free-text entry info on tournaments has no phone/email check in SQL | Low | **Done today** (0033, new or changed rows) |
+| Identity sequences rely on default privileges | Low | **Done today** (0033, explicit revokes) |
+| Server-only GoTrue admin code is bundled with the admin client code (no secret value) | Low | Checked: not in any built browser file; no change needed |
 
 ## 9. Blocked on the owner
 
-1. **Merge to main and deploy** (production): needs the owner's yes.
-2. **Apply migration 0032** in the Supabase SQL editor, then run `supabase/checks/0032_assertions.sql` (expect `ok: 0032_tournament_status assertions passed`).
+1. **Merge `feature/finish-platform` to main and deploy** (production): needs the owner's yes.
+2. **Apply migrations 0032, then 0033** in the Supabase SQL editor, each followed by its check in `supabase/checks/` (expect `ok: ...assertions passed`). Until 0032 is applied, the completed/cancelled buttons on the live admin answer with an error.
 3. Razorpay online entry fees: needs the owner's Razorpay account, KYC and keys (not started).
 4. Legal wording switches (posters, organizer details, saved drafts, Turnstile): owner and lawyer.
 5. G K N S / POWER SMASH organizer details: owner fills "Edit page details".
@@ -112,3 +113,12 @@ Run on 2026-12-21 on this branch:
 - Bug found and fixed during testing: a cancelled tournament disappeared from the Approved list, so it could not be set back.
 - GitHub CI on PR #60: secret scan and "Check, test and build" passed; the preview deploy stopped at its protection guard (owner item 9).
 - Not tested here: migration 0032 against a real database (no local PostgreSQL on this PC). Its self-check `supabase/checks/0032_assertions.sql` must pass in the Supabase SQL editor when the owner applies it.
+
+### Second round (branch `feature/finish-platform`, D-150..D-153), run on 2026-12-21
+
+- `npm run check`: 0 errors, 0 warnings. `npx vitest run`: 5,453 passed, 45 skipped, 0 failed (271 files).
+- `npm run build` (non-strict): built; `check:js-budget` OK on every page; `PS_REQUIRE_DIST=1 npx vitest run tests/build`: 16 passed.
+- Local preview, fictional data: public draw at phone width (round buttons jump to the round, "Find a player" highlights 4 matches); tournament page players list (9 named adults, the under-15 event's players left out, the note shown); admin: new groups + knockout event, 6 entries pasted in bulk, draw made and published, "Make the knockout" refused while 6 group results are missing.
+- Making the knockout from finished groups, through semi-finals to the final, is tested end to end in `tests/admin/groups-knockout.test.ts` (not clicked through in the preview).
+- Found and fixed during testing: the draw summary still said to add knockout matches by hand.
+- Not tested here: migration 0033 and the updated `supabase/checks/0006_assertions.sql` against a real database (no local PostgreSQL on this PC). They must pass in the Supabase SQL editor when the owner applies them.

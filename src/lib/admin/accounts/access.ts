@@ -36,6 +36,7 @@ const ORGANIZER: Readonly<Record<string, AccessNeed>> = {
   'competition.generateDraw': 'run',
   'competition.publishDraw': 'run',
   'competition.swapDrawPlaces': 'run',
+  'competition.makeKnockout': 'run',
   'competition.syncMatches': 'run',
   'competition.saveMatch': 'run',
   'competition.schedule': 'run',

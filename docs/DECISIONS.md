@@ -1940,3 +1940,17 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 
 ## D-149 Share on WhatsApp on competition pages (2026-12-21)
 - The tournament hub, event and listing pages get the existing ShareBar (waShareLink). The text holds only the tournament or event name and the page address, never a player name.
+
+## D-150 The knockout after the groups is made from the group standings (2026-12-21)
+- Draw tab > "Make the knockout" (groups + knockout events, published draw, every group result confirmed): the final standings (the public standings rules of tournament platform phase 1) fill the 'seeded' layout of the draw engine: group winners on the top seed lines, group mates apart as long as possible. Refused while a group is unfinished or two entries share a place that decides who goes through. The knockout matches are numbered on from the last group match (byes get no row, as in a knockout event); after that, confirming a result moves the winner on, as in a knockout event (the knockout lines are read back from the stored matches). Matches added by hand in the old way are left alone. Action `competition.makeKnockout` (owner; organizers with run access). No migration.
+
+## D-151 Round buttons and "Find a player" on the public draw (2026-12-21)
+- BracketView gets a small optional script: one button per round scrolls the draw to that round (on a phone, one round at a time), and "Find a player" highlights the matches whose printed names contain the typed text. Only names already printed on the page are searched; nothing is sent anywhere. Without the script the page is unchanged.
+
+## D-152 Players list on the tournament page (2026-12-21)
+- /competitions/<slug>/ lists the NAMED players A to Z with the events they play, from the entry lists the event pages already show (after each draw is published). Protected players are left out entirely, with one line saying that players under 18 or with an unconfirmed age are not named. No count of protected players is shown.
+
+## D-153 Security leftovers from the 2026-12-21 audit (0033)
+- Migration 0033: the nine archive admin functions of 0006 check the owner inside the database (bodies otherwise unchanged; admin_mark_dirty left alone because the sync job calls it with a system name); the three identity sequences get explicit revokes; tournaments.entry_info refuses phone numbers, emails and web addresses in new or changed rows (NOT VALID, so existing rows cannot make it fail). `supabase/checks/0006_assertions.sql` now uses a fictional owner id when the profiles table exists (it used a made-up actor name that 0033 refuses).
+- /api/event also keeps database limits (600 an hour per address, 20,000 a day in all), so they hold across server instances; a counter failure lets the event through.
+- Checked, no change: the server-only invitation code in `gotrue.ts` is not in any browser file (the build drops it).

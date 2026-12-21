@@ -8,7 +8,14 @@ Update this file in every vertical slice (spec section 0 rule 11). Write for the
 
 Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is partly done and Milestone M1 (the money pages and the enquiry funnel) is built and reviewed, both as of 2026-10-21. As of 2026-10-22 the code for Milestone M2 (archive engine: sync, parser, identity, database, public pages, minimal admin) and a large part of Milestone M3 (admin screens, sponsor placements, QR posters, two new forms) is also built and reviewed by three reviewers (41 findings), but only against pretend services and a local database. Three independent reviewers found 58 problems in M1 and the fixes are in (the list is under "Fixed"); a retest confirmed 48 fixed, 1 accepted, 4 waiting for an owner decision and 5 still open, and raised 15 new minor findings (`docs/SPEC_AUDIT.md` section 9). Nothing here is public: there is no deployment, no commit yet and no live page, and no real account, secret or message was used. The "Not done yet" list at the end says what is still waiting for you or for a deploy.
 
-### Added (2026-12-21, branch feature/complete-platform, not live yet)
+### Added (2026-12-21, second round, branch feature/finish-platform, not live yet)
+
+- **Make the knockout from the group results** (Draw tab of a groups + knockout event): once every group result is confirmed, one button places the best of each group in a knockout. Winners then move on by themselves.
+- **Find a player and jump to a round** on the public draw: handy on a phone.
+- **Players list** on each tournament page: confirmed adults only, with the events they play.
+- **Security**: the old archive database functions now check that it is you (database change 0033), and the page-view counter has limits that hold across all servers.
+
+### Added (2026-12-21, PR #60, live)
 
 - **Change a draft draw by hand** (Draw tab, "Change places by hand"): swap two players, or move a player into a bye, before you publish.
 - **Add many entries at once** (Entries tab): paste a list or pick a CSV file; the admin checks every line first and tells you which ones it will add, which players are new and which lines it leaves out.

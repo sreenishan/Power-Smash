@@ -1,5 +1,5 @@
 ---
-// Knockout bracket (Module 15 building block). Server-rendered, no client JavaScript.
+// Knockout bracket (Module 15 building block). Server-rendered; the event page's small optional script (src/lib/competition/public/bracket-tools.ts) adds round buttons and "Find a player" (D-151).
 // - Rounds run left to right (earliest first, the third-place match after the final), in a horizontally scrollable region. The
 //   region is focusable (keyboard scrolling) and labelled; a visible line says to scroll sideways, and where the browser supports
 //   scroll-driven animations the clipped edge fades out (CSS only).
@@ -57,6 +57,19 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
     <p class="mt-6 text-fg-muted">The draw is not ready yet.</p>
   ) : (
     <>
+      {/* D-151: round buttons and "Find a player" (phones): shown only once the script below runs; without it the page is unchanged */}
+      <div class="ps-bracket-tools" data-bracket-tools hidden>
+        {columns.length > 1 && (
+          <div class="ps-bracket-jump" role="group" aria-label="Go to a round">
+            {columns.map((col) => <button type="button" class="ps-btn ps-btn-quiet ps-btn-sm" data-jump={col.code}>{col.label}</button>)}
+          </div>
+        )}
+        <label class="ps-bracket-find">
+          <span class="text-small font-semibold">Find a player</span>
+          <input type="search" autocomplete="off" maxlength="60" placeholder="Type a name" data-find class="min-h-[3rem] w-full rounded-md border-2 border-line-strong bg-page px-3 text-body ps-transition hover:border-ps-ink focus-visible:border-ps-court" />
+        </label>
+        <p class="text-small text-fg-muted" aria-live="polite" data-find-count></p>
+      </div>
       <p id={hintId} class="ps-bracket-hint">
         <MoveHorizontal size={18} aria-hidden="true" />
         <span>Scroll or swipe sideways to see every round.</span>
@@ -132,6 +145,33 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
 </section>
 
 <style>
+  .ps-bracket-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+  .ps-bracket-tools[hidden] {
+    display: none;
+  }
+  .ps-bracket-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ps-bracket-find {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-width: 24rem;
+  }
+  .ps-bracket.is-finding .ps-bracket-slot:not(.is-found) {
+    opacity: 0.35;
+  }
+  .ps-bracket-slot.is-found .ps-bracket-match {
+    outline: 3px solid var(--ps-link);
+    outline-offset: 2px;
+  }
   .ps-bracket-hint {
     display: flex;
     align-items: center;

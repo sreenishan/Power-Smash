@@ -11,7 +11,7 @@ import CalendarDays from '@lucide/astro/icons/calendar-days';
 import Trophy from '@lucide/astro/icons/trophy';
 import StatusBadge from '../../../components/competition/StatusBadge.astro';
 import TournamentFigures from '../../../components/competition/TournamentFigures.astro';
-import { sideName } from '../../../components/competition/helpers';
+import { sideName, tournamentPlayers } from '../../../components/competition/helpers';
 import { PHASE_TITLE } from '../../../lib/competition/public/overview';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
@@ -34,6 +34,8 @@ const when = tournamentWhen(t);
 const place = tournamentPlace(t);
 const jsonLd = competitionTournamentJsonLd(t, source, Astro.site ?? Astro.url) ?? undefined;
 const champions = t.events.filter((e) => e.podium !== null);
+// D-152: named players only (protected players never appear), from entry lists already public on the event pages
+const roster = tournamentPlayers(t.events);
 const players = (name: string): string[] => name.split(' / ');
 // D-149: share text holds the tournament name and address only (no player name)
 const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.path, Astro.site ?? Astro.url)}`;
@@ -127,4 +129,20 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
       ))}
     </ul>
   </Section>
+  {roster.players.length > 0 && (
+    <Section labelledBy="players-title" tone="surface">
+      <SectionHeading id="players-title" title={`Players (${roster.players.length})`} />
+      <ul class="mt-8 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3" data-tournament-players>
+        {roster.players.map((p) => (
+          <li class="[overflow-wrap:anywhere]">
+            <span class="font-semibold text-heading">{p.name}</span>
+            <span class="block text-small text-fg-muted">
+              {p.events.map((e, i) => <>{i > 0 && ', '}<a href={e.path}>{e.title}</a></>)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {roster.someProtected && <p class="mt-6 text-small text-fg-muted">Players under 18, or whose age is not confirmed, are not named here.</p>}
+    </Section>
+  )}
 </BaseLayout>

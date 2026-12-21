@@ -158,3 +158,20 @@ describe('POST /api/event', () => {
     expect(istDate(new Date('2026-11-02T18:30:00Z'))).toBe('2026-11-03');
   });
 });
+
+describe('database limits on /api/event (D-153)', () => {
+  it('refuses once the daily cap for all visitors is reached, across instances, and lets events through if the counter fails', async () => {
+    const { world, handler } = setup();
+    // 20,000 hits already recorded today by other server instances
+    for (let i = 0; i < 20_000; i += 1) world.hits.push({ bucket: 'event_all', key_hash: 'all', hit_at: new Date(NOW.getTime() - 1000).toISOString() });
+    expect((await handler(post({ name: 'form_start' }))).status).toBe(429);
+    world.db.failRateStore = true;
+    expect((await handler(post({ name: 'form_start' }, { 'x-vercel-forwarded-for': '192.0.2.9' }))).status).toBe(204);
+  });
+  it('records one hit per address and one in all for an accepted event', async () => {
+    const { world, handler } = setup();
+    expect((await handler(post({ name: 'form_start' }))).status).toBe(204);
+    expect(world.hits.filter((h) => h.bucket === 'event_ip')).toHaveLength(1);
+    expect(world.hits.filter((h) => h.bucket === 'event_all')).toHaveLength(1);
+  });
+});

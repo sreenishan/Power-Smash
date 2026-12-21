@@ -13,6 +13,21 @@ begin
 end
 $f$;
 
+-- D-153 (0033): from 0033 the archive admin functions check that the actor is the owner. pg_temp.fake_admin() makes a FICTIONAL owner
+-- (inside the rolled-back block) when the profiles table exists and returns its id; before 0008 it returns the old 'fake-admin' name.
+create function pg_temp.fake_admin() returns text language plpgsql as $f$
+declare
+  v uuid := '11111111-1111-4111-8111-111111111111';
+begin
+  if to_regclass('public.profiles') is null then return 'fake-admin'; end if;
+  if not exists (select 1 from public.profiles where id = v and role = 'owner') then
+    update public.profiles set role = 'editor' where role = 'owner';
+    insert into public.profiles (id, role, display_name) values (v, 'owner', 'Fake Owner') on conflict (id) do update set role = 'owner';
+  end if;
+  return v::text;
+end
+$f$;
+
 -- ------------------------------------------------------------------------------------------------------------------
 -- A. structure: the exposed surface is exactly seven views and nothing else
 -- ------------------------------------------------------------------------------------------------------------------
@@ -116,6 +131,7 @@ declare
   vid text;
 begin
   begin
+    perform pg_temp.fake_admin();
     -- ------------------------------------------------------------------ data
     insert into public.tournaments (id, slug, name, series_key, edition_year, region, visibility, status)
       values (t_tn, 'fake-open-2026', 'Fake Open', 'fake open', 2026, 'tamil_nadu', 'public', 'published'),
@@ -158,13 +174,13 @@ begin
 
     -- ------------------------------------------------------------------ admin RPCs as service_role
     execute 'set local role service_role';
-    perform public.admin_set_age_status('fake-admin', array[pa, pb, pe], 'adult_confirmed', 'fake admin review', 'test');
-    perform public.admin_update_player('fake-admin', pa, '{"is_provisional": false, "visibility": "public", "district": "Fake District"}', 'test');
-    perform public.admin_update_player('fake-admin', pb, '{"is_provisional": false, "visibility": "public"}', 'test');
-    perform public.admin_update_player('fake-admin', pe, '{"is_provisional": false, "visibility": "public"}', 'test');
-    perform public.admin_rename_player('fake-admin', pa, 'Fake Alpha', 'fake alpha', 'give a named slug', 'fake-alpha');
-    perform public.admin_rename_player('fake-admin', pb, 'Fake Beta', 'fake beta', 'give a named slug', 'fake-beta');
-    perform public.admin_rename_player('fake-admin', pe, 'Fake Epsilon', 'fake epsilon', 'give a named slug', 'fake-epsilon');
+    perform public.admin_set_age_status(pg_temp.fake_admin(), array[pa, pb, pe], 'adult_confirmed', 'fake admin review', 'test');
+    perform public.admin_update_player(pg_temp.fake_admin(), pa, '{"is_provisional": false, "visibility": "public", "district": "Fake District"}', 'test');
+    perform public.admin_update_player(pg_temp.fake_admin(), pb, '{"is_provisional": false, "visibility": "public"}', 'test');
+    perform public.admin_update_player(pg_temp.fake_admin(), pe, '{"is_provisional": false, "visibility": "public"}', 'test');
+    perform public.admin_rename_player(pg_temp.fake_admin(), pa, 'Fake Alpha', 'fake alpha', 'give a named slug', 'fake-alpha');
+    perform public.admin_rename_player(pg_temp.fake_admin(), pb, 'Fake Beta', 'fake beta', 'give a named slug', 'fake-beta');
+    perform public.admin_rename_player(pg_temp.fake_admin(), pe, 'Fake Epsilon', 'fake epsilon', 'give a named slug', 'fake-epsilon');
     execute 'reset role';
 
     -- a fully adult match is full; names appear; the slug appears (confirmed alias via rename + public video)
@@ -213,10 +229,10 @@ begin
 
     -- ------------------------------------------------------------------ merge, split
     execute 'set local role service_role';
-    perform pg_temp.expect_fail(format($q$select public.admin_merge_players('fake-admin', %L, %L, 'test', false)$q$, pd, pa), 'a minor_suspected into adult merge without the override');
+    perform pg_temp.expect_fail(format($q$select public.admin_merge_players(pg_temp.fake_admin(), %L, %L, 'test', false)$q$, pd, pa), 'a minor_suspected into adult merge without the override');
     perform pg_temp.expect_fail(format($q$select public.admin_merge_players('', %L, %L, 'test', false)$q$, pb, pe), 'an RPC without an actor');
-    perform pg_temp.expect_fail(format($q$select public.admin_merge_players('fake-admin', %L, %L, '', false)$q$, pb, pe), 'a merge without a reason');
-    j := public.admin_merge_players('fake-admin', pe, pb, 'same person', false);
+    perform pg_temp.expect_fail(format($q$select public.admin_merge_players(pg_temp.fake_admin(), %L, %L, '', false)$q$, pb, pe), 'a merge without a reason');
+    j := public.admin_merge_players(pg_temp.fake_admin(), pe, pb, 'same person', false);
     execute 'reset role';
     if (select merged_into from public.players where id = pe) <> pb then raise exception 'ASSERT FAIL: merge did not set merged_into'; end if;
     if not exists (select 1 from public.slug_redirects where from_path = '/players/fake-epsilon/' and to_path = '/players/fake-beta/' and http_status = 301) then
@@ -226,7 +242,7 @@ begin
     if exists (select 1 from api.public_players where slug = 'fake-epsilon') then raise exception 'ASSERT FAIL: a merged player is still public'; end if;
     -- the override path: merge a protected player into an adult needs the logged override and keeps the stricter status
     execute 'set local role service_role';
-    j := public.admin_merge_players('fake-admin', pd, pa, 'parent confirmed same person, test', true);
+    j := public.admin_merge_players(pg_temp.fake_admin(), pd, pa, 'parent confirmed same person, test', true);
     execute 'reset role';
     if (select age_status from public.players where id = pa) <> 'minor_suspected' then raise exception 'ASSERT FAIL: merging a minor into an adult did not make the survivor protected'; end if;
     if exists (select 1 from api.public_players where id = pa) then raise exception 'ASSERT FAIL: the survivor of a minor merge is still in api.public_players'; end if;
@@ -236,16 +252,16 @@ begin
 
     -- split: the new player inherits the status, matches get locked
     execute 'set local role service_role';
-    v_new := public.admin_split_player('fake-admin', pb, (select array_agg(id) from public.match_participants where match_id = m5 and player_id = pb), 'Fake Beta Two', 'fake beta two', 'two different people', null);
+    v_new := public.admin_split_player(pg_temp.fake_admin(), pb, (select array_agg(id) from public.match_participants where match_id = m5 and player_id = pb), 'Fake Beta Two', 'fake beta two', 'two different people', null);
     execute 'reset role';
     if (select age_status from public.players where id = v_new) <> 'adult_confirmed' then raise exception 'ASSERT FAIL: a split did not inherit adult_confirmed'; end if;
     if (select is_provisional from public.players where id = v_new) is not true then raise exception 'ASSERT FAIL: the split-off player must start provisional'; end if;
     if (select manual_override ->> 'participants' from public.matches where id = m5) <> 'true' then raise exception 'ASSERT FAIL: a split did not lock the participants of the match'; end if;
-    perform pg_temp.expect_fail(format($q$set local role service_role; select public.admin_split_player('fake-admin', %L, array[gen_random_uuid()], 'x', 'x', 'r', null)$q$, pb), 'splitting participants that are not the player''s');
+    perform pg_temp.expect_fail(format($q$set local role service_role; select public.admin_split_player(pg_temp.fake_admin(), %L, array[gen_random_uuid()], 'x', 'x', 'r', null)$q$, pb), 'splitting participants that are not the player''s');
 
     -- ------------------------------------------------------------------ emergency hide
     execute 'set local role service_role';
-    j := public.admin_emergency_hide('fake-admin', 'youtube_id', 'fake-v1', 'takedown request, test', now() - interval '1 hour', 'fake requester');
+    j := public.admin_emergency_hide(pg_temp.fake_admin(), 'youtube_id', 'fake-v1', 'takedown request, test', now() - interval '1 hour', 'fake requester');
     execute 'reset role';
     if (j ->> 'videos_hidden')::integer <> 1 or jsonb_array_length(j -> 'owner_checklist') <> 4 then raise exception 'ASSERT FAIL: emergency hide result is wrong: %', j; end if;
     if exists (select 1 from api.public_videos where youtube_id = 'fake-v1') then raise exception 'ASSERT FAIL: a hidden video is still public'; end if;
@@ -255,19 +271,19 @@ begin
     if exists (select 1 from api.public_videos where youtube_id = 'fake-v1') then raise exception 'ASSERT FAIL: a sync resurrected an emergency-hidden video'; end if;
     -- by player: videos, slug and redirects go
     execute 'set local role service_role';
-    j := public.admin_emergency_hide('fake-admin', 'player_id', v_new::text, 'takedown, test');
+    j := public.admin_emergency_hide(pg_temp.fake_admin(), 'player_id', v_new::text, 'takedown, test');
     execute 'reset role';
     if (select visibility from public.players where id = v_new) <> 'hidden' then raise exception 'ASSERT FAIL: emergency hide left a player visible'; end if;
     if exists (select 1 from api.public_players where id = v_new) then raise exception 'ASSERT FAIL: a hidden player is public'; end if;
     -- by name: hides plain-text participants too (approximate match)
     execute 'set local role service_role';
-    j := public.admin_emergency_hide('fake-admin', 'name_normalized', 'Fake Zeta', 'takedown by name, test');
+    j := public.admin_emergency_hide(pg_temp.fake_admin(), 'name_normalized', 'Fake Zeta', 'takedown by name, test');
     execute 'reset role';
     if exists (select 1 from public.suppression where kind = 'name_normalized' and value <> 'fake zeta') then raise exception 'ASSERT FAIL: the suppressed name was not lower-cased'; end if;
     if (select hidden_reason from public.videos where youtube_id = 'fake-v2') <> 'emergency_hide' then raise exception 'ASSERT FAIL: a video with the suppressed plain-text name was not hidden'; end if;
     -- tournament
     execute 'set local role service_role';
-    j := public.admin_emergency_hide('fake-admin', 'tournament_id', t_tn::text, 'organizer asked, test');
+    j := public.admin_emergency_hide(pg_temp.fake_admin(), 'tournament_id', t_tn::text, 'organizer asked, test');
     execute 'reset role';
     if exists (select 1 from api.public_tournaments where slug = 'fake-open-2026') then raise exception 'ASSERT FAIL: a hidden tournament is public'; end if;
     if not exists (select 1 from public.slug_redirects where from_path = '/tournaments/fake-open-2026/' and http_status = 410) then raise exception 'ASSERT FAIL: a hidden tournament path is not 410'; end if;
@@ -278,9 +294,9 @@ begin
     end loop;
     -- release stamps only
     execute 'set local role service_role';
-    perform public.admin_release_suppression('fake-admin', (select id from public.suppression where kind = 'youtube_id' and value = 'fake-v1'), 'test');
-    perform pg_temp.expect_fail(format($q$select public.admin_release_suppression('fake-admin', %L, 'again')$q$, (select id from public.suppression where kind = 'youtube_id' and value = 'fake-v1')), 'releasing twice');
-    perform public.admin_update_video('fake-admin', 'fake-v1', '{"visibility": "public"}', true, 'owner decided to show it again');
+    perform public.admin_release_suppression(pg_temp.fake_admin(), (select id from public.suppression where kind = 'youtube_id' and value = 'fake-v1'), 'test');
+    perform pg_temp.expect_fail(format($q$select public.admin_release_suppression(pg_temp.fake_admin(), %L, 'again')$q$, (select id from public.suppression where kind = 'youtube_id' and value = 'fake-v1')), 'releasing twice');
+    perform public.admin_update_video(pg_temp.fake_admin(), 'fake-v1', '{"visibility": "public"}', true, 'owner decided to show it again');
     execute 'reset role';
     if not exists (select 1 from api.public_videos where youtube_id = 'fake-v1') and (select visibility from public.videos where youtube_id = 'fake-v1') <> 'public' then
       raise exception 'ASSERT FAIL: after release and an explicit admin update the video should be public';
@@ -292,17 +308,17 @@ begin
     -- match approval: only the admin RPC clears a minor hold
     update public.matches set minor_hold = true, publish_state = 'held' where id = m6;
     execute 'set local role service_role';
-    perform public.admin_update_match('fake-admin', m6, '{"minor_hold": false, "publish_state": "published"}', false, 'parent consent, test');
-    perform pg_temp.expect_fail(format($q$select public.admin_update_match('fake-admin', %L, '{"video_id": "x"}', true, 'r')$q$, m6), 'editing a field outside the whitelist');
+    perform public.admin_update_match(pg_temp.fake_admin(), m6, '{"minor_hold": false, "publish_state": "published"}', false, 'parent consent, test');
+    perform pg_temp.expect_fail(format($q$select public.admin_update_match(pg_temp.fake_admin(), %L, '{"video_id": "x"}', true, 'r')$q$, m6), 'editing a field outside the whitelist');
     execute 'reset role';
     if (select publish_state from public.matches where id = m6) <> 'published' then raise exception 'ASSERT FAIL: admin_update_match could not publish'; end if;
 
     -- S2-9: a confirmed minor cannot be lifted by an ordinary call; the override is audited
     insert into public.players (id, display_name, name_normalized, age_status) values ('c1000000-0000-4000-8000-0000000000c1', 'Fake Minor', 'fake minor', 'minor_confirmed');
     execute 'set local role service_role';
-    perform pg_temp.expect_fail($q$select public.admin_set_age_status('fake-admin', array['c1000000-0000-4000-8000-0000000000c1'::uuid], 'adult_confirmed', 'evidence', 'reason')$q$, 'lifting minor_confirmed without the override');
-    perform pg_temp.expect_fail($q$select public.admin_set_age_status('fake-admin', array['c1000000-0000-4000-8000-0000000000c1'::uuid], 'adult_confirmed', 'evidence', 'reason', false)$q$, 'lifting minor_confirmed with override=false');
-    perform public.admin_set_age_status('fake-admin', array['c1000000-0000-4000-8000-0000000000c1'::uuid], 'adult_confirmed', 'parent and ID proof, test', 'verified, test', true);
+    perform pg_temp.expect_fail($q$select public.admin_set_age_status(pg_temp.fake_admin(), array['c1000000-0000-4000-8000-0000000000c1'::uuid], 'adult_confirmed', 'evidence', 'reason')$q$, 'lifting minor_confirmed without the override');
+    perform pg_temp.expect_fail($q$select public.admin_set_age_status(pg_temp.fake_admin(), array['c1000000-0000-4000-8000-0000000000c1'::uuid], 'adult_confirmed', 'evidence', 'reason', false)$q$, 'lifting minor_confirmed with override=false');
+    perform public.admin_set_age_status(pg_temp.fake_admin(), array['c1000000-0000-4000-8000-0000000000c1'::uuid], 'adult_confirmed', 'parent and ID proof, test', 'verified, test', true);
     execute 'reset role';
     if (select age_status from public.players where id = 'c1000000-0000-4000-8000-0000000000c1') <> 'adult_confirmed' then raise exception 'ASSERT FAIL: the audited override did not lift'; end if;
     if not exists (select 1 from public.audit_log where action = 'age_override_minor') then raise exception 'ASSERT FAIL: the override left no audit row'; end if;

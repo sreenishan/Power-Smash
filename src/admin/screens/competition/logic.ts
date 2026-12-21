@@ -107,7 +107,7 @@ export const FORMAT_LABEL: Record<EventFormat, string> = {
 export const FORMAT_HELP: Record<EventFormat, string> = {
   knockout: 'Lose once and you are out. Byes are added when the number of players is not 4, 8, 16 and so on.',
   round_robin: 'Every player or pair plays every other one. Good for small events.',
-  groups_knockout: 'Players are split into groups that play a league; the best of each group go into a knockout. You add the knockout matches yourself once the groups are finished.',
+  groups_knockout: 'Players are split into groups that play a league; the best of each group go into a knockout. Once every group result is confirmed, press "Make the knockout" on the Draw tab: the best of each group are placed in a knockout, and winners then move on by themselves.',
 };
 export const EVENT_STATUS_LABEL: Record<EventStatus, string> = { draft: 'Being set up', open: 'Open', closed: 'Closed' };
 export const EVENT_STATUS_HELP: Record<EventStatus, string> = {
