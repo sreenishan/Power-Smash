@@ -98,6 +98,7 @@ Updated 2026-12-21, branch `feature/complete-platform`. Status words: **Done** (
 6. Confirm who authored PR #56 (feature/kiran) merged to main.
 7. Organizer and scorer accounts: switch on only when the owner wants others to score.
 8. BRAND.md still describes the pre-glass palette (docs only).
+9. Staging preview: PR #60's preview job stopped itself because Vercel Authentication is off on the Vercel project (its guard refuses a preview that could become public). Nothing was deployed. To get previews, the owner sets Vercel > Project > Settings > Deployment Protection > Vercel Authentication to "All Deployments" (may need a paid Vercel plan), or reviews the change in the local preview instead.
 
 ## 10. Test and build record (this branch)
 
@@ -109,4 +110,5 @@ Run on 2026-12-21 on this branch:
 - No lint script exists in this project (type check and tests are the gates).
 - Local admin preview (fictional data, desktop and phone width): bulk entry (2 added, 3 correctly left out), draw made then changed by hand (bad move refused, good swap saved), tournament completed -> cancelled -> set back, share button on the tournament page.
 - Bug found and fixed during testing: a cancelled tournament disappeared from the Approved list, so it could not be set back.
+- GitHub CI on PR #60: secret scan and "Check, test and build" passed; the preview deploy stopped at its protection guard (owner item 9).
 - Not tested here: migration 0032 against a real database (no local PostgreSQL on this PC). Its self-check `supabase/checks/0032_assertions.sql` must pass in the Supabase SQL editor when the owner applies it.
