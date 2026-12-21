@@ -236,3 +236,17 @@ function seededLayout(order: readonly number[], groupCount: number, advancePerGr
   }
   return lines;
 }
+
+/**
+ * D-150: the knockout lines after the groups, as group places ("A1" = winner of group A), with null for a bye. The same 'seeded'
+ * layout the draw uses: group winners on the top seed lines, group mates kept apart as long as possible.
+ */
+export function knockoutQualifierLines(groupCount: number, advancePerGroup: number): { ok: true; lines: (Qualifier | null)[] } | { ok: false; message: string } {
+  if (!Number.isInteger(groupCount) || groupCount < 1 || groupCount > LETTERS.length) return { ok: false, message: `The number of groups must be 1 to ${LETTERS.length}.` };
+  if (!Number.isInteger(advancePerGroup) || advancePerGroup < 1) return { ok: false, message: 'At least 1 must go through from each group.' };
+  const q = groupCount * advancePerGroup;
+  if (q < 2) return { ok: false, message: 'The knockout needs at least 2 players or pairs.' };
+  if (q > MAX_BRACKET_SIZE) return { ok: false, message: `The knockout holds at most ${MAX_BRACKET_SIZE}.` };
+  const size = bracketSizeFor(q);
+  return { ok: true, lines: seededLayout(seedingOrder(size), groupCount, advancePerGroup, size) };
+}

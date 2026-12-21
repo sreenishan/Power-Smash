@@ -22,8 +22,8 @@ async function setup() {
 }
 
 describe('competition actions: policy', () => {
-  it('there are 26 (D-143 added swapDrawPlaces), each owner only at aal2; writes are audited; reads are reads', () => {
-    expect(COMPETITION_ACTIONS).toHaveLength(26);
+  it('there are 27 (D-143 swapDrawPlaces, D-150 makeKnockout), each owner only at aal2; writes are audited; reads are reads', () => {
+    expect(COMPETITION_ACTIONS).toHaveLength(27);
     for (const a of COMPETITION_ACTIONS) {
       expect(ADMIN_ACTIONS[a]).toMatchObject({ roles: ['owner'], requiresAal2: true });
       expect(isActionAllowed('editor', a, { editorsEnabled: true })).toBe(false);

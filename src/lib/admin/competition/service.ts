@@ -6,7 +6,7 @@ import { isIsoDate, todayIst } from '../../dates';
 import { RANKING_DISCLAIMER } from '../../competition/stats/ranking';
 import { findConflicts, scheduleMatches, type Schedule, type SchedulableMatch, type ScheduledMatch } from '../../competition/scheduling';
 import { failResult, okResult, type Actor, type AdminErrorCode, type StoreResult } from '../types';
-import { knockoutFeeders, laterRoundSideProblem, manualClash, planDraw, planMatchSync, swapDrawPlaces } from './draw';
+import { DECIDED_OR_ABANDONED, groupStandings, knockoutFeeders, knockoutLinesFromStandings, knockoutPlanned, laterRoundSideProblem, plannedMatches, manualClash, planDraw, planMatchSync, swapDrawPlaces } from './draw';
 import { isJuniorScope, rankingFromResults } from './ranking';
 import { checkResult } from './result';
 import { rankingProtectedMessage } from './messages';
@@ -331,6 +331,33 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         return okResult({ drawId: saved.id, slots: plan.slots });
       }),
 
+    // D-150: the knockout after the groups, from the final group standings; winners then move on like any knockout
+    competitionMakeKnockout: (actor, input) =>
+      guard(async () => {
+        const event = await loadEvent(input.eventId);
+        if (event.format !== 'groups_knockout') return refuse('Only a groups + knockout event has a knockout after the groups.');
+        const draw = await b.getDraw(event.id);
+        if (!draw || draw.status === 'draft') return refuse('Publish the draw first.');
+        const [entries, matches] = await Promise.all([b.listEntries([event.id]), b.listMatches([event.id])]);
+        const grouped = plannedMatches(event, draw.slots, entries, matches).planned.filter((p) => p.roundCode === 'group').length;
+        if (matches.some((m) => m.matchNumber > grouped && m.roundCode !== 'group')) return refuse('This event already has knockout matches.');
+        const groupRows = matches.filter((m) => m.roundCode === 'group');
+        if (groupRows.length < grouped) return refuse('Some group matches are missing. Press "Update matches" first.');
+        const unfinished = groupRows.filter((m) => !m.confirmed || !DECIDED_OR_ABANDONED.has(m.status));
+        if (unfinished.length > 0) return refuse(`${unfinished.length} group ${unfinished.length === 1 ? 'match has' : 'matches have'} no confirmed result yet.`);
+        const games = await b.listGames(groupRows.map((m) => m.id));
+        const made = knockoutLinesFromStandings(groupStandings(draw.slots, groupRows, games), input.advancePerGroup);
+        if (!made.ok) return refuse(made.reason);
+        const plan = knockoutPlanned(made.lines, grouped, []);
+        if (plan.problems.length > 0) return refuse(plan.problems.join(' '));
+        let created = 0;
+        for (const p of plan.planned) {
+          await b.saveMatch(actor, null, { eventId: event.id, roundCode: p.roundCode, matchNumber: p.matchNumber, groupLabel: null, sideA: p.sideA, sideB: p.sideB, scheduledAt: null, courtId: null }, null, input.reason);
+          created += 1;
+        }
+        return okResult({ created });
+      }),
+
     competitionSyncMatches: (actor, input) =>
       guard(async () => {
         const event = await loadEvent(input.eventId);
@@ -503,7 +530,7 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
           const event = await loadEvent(m.eventId);
           const draw = await b.getDraw(event.id);
           // the winner moves on only now that the result is confirmed (brackets engine); a league needs nothing moved
-          if (draw && draw.status !== 'draft' && event.format === 'knockout') sync = await syncMatches(actor, event, draw, input.reason);
+          if (draw && draw.status !== 'draft' && (event.format === 'knockout' || event.format === 'groups_knockout')) sync = await syncMatches(actor, event, draw, input.reason);
         } catch {
           sync = { ...sync, problems: [CONFIRMED_BUT_NOT_ADVANCED] };
         }

@@ -40,6 +40,7 @@ export function DrawTab({ detail }: { detail: CompetitionEventDetail }) {
             <Publish detail={detail} onDone={(r) => setOutcome(r)} />
           )}
           {outcome ? <SyncOutcomeNote outcome={outcome} detail={detail} /> : null}
+          {published && detail.event.format === 'groups_knockout' ? <MakeKnockout detail={detail} /> : null}
         </section>
       ) : (
         <p className="ps-admin-empty">No draw yet. {confirmed} confirmed {confirmed === 1 ? 'entry' : 'entries'}.</p>
@@ -121,6 +122,41 @@ function MakeDraw({ detail, onMade }: { detail: CompetitionEventDetail; onMade: 
       ) : null}
       <ErrorText text={act.error} />
       <div><Button type="submit" variant={again ? 'quiet' : 'primary'} busy={act.busy}>{again ? 'Make the draw again' : 'Make the draw'}</Button></div>
+    </form>
+  );
+}
+
+// D-150: once the groups are finished, the knockout from the final standings (group winners on the top lines, group mates apart)
+function MakeKnockout({ detail }: { detail: CompetitionEventDetail }) {
+  const { client, actor, notify, bump } = useAdmin();
+  const [advance, setAdvance] = useState('2');
+  const act = useAction();
+  const groupMatches = detail.matches.filter((m) => m.roundCode === 'group');
+  const hasKnockout = detail.matches.some((m) => m.roundCode !== 'group');
+  const open = groupMatches.filter((m) => !m.confirmed).length;
+  if (hasKnockout) return <p className="text-small text-fg-muted" data-make-knockout>The knockout is made. Winners move on by themselves when you confirm each result.</p>;
+  const go = async () => {
+    const a = parseInRange(advance, COMP_LIMITS.advancePerGroup);
+    if (a === null || Number.isNaN(a)) return act.fail('Check the number.', { advance: `Type how many go through from each group, ${COMP_LIMITS.advancePerGroup.min} to ${COMP_LIMITS.advancePerGroup.max}.` });
+    const r = await act.run(() => client.competitionMakeKnockout(actor, { eventId: detail.event.id, advancePerGroup: a, reason: `Knockout made from the group results ${byRole(actor.role)}` }));
+    if (!r) return;
+    notify(`Knockout made: ${r.created} ${r.created === 1 ? 'match' : 'matches'}.`);
+    bump();
+  };
+  return (
+    <form aria-label="Make the knockout" className="ps-admin-row flex flex-col gap-3 p-3" data-make-knockout onSubmit={(e) => { e.preventDefault(); void go(); }}>
+      <H2>Make the knockout</H2>
+      <p className="text-small text-fg-muted">
+        {open > 0
+          ? `${open} group ${open === 1 ? 'match is' : 'matches are'} not confirmed yet. Confirm every group result first.`
+          : 'Every group result is confirmed. The best of each group go into the knockout: group winners on the top lines, players from the same group kept apart for as long as possible.'}
+      </p>
+      <Field label="Go through from each group" htmlFor="ko-advance">
+        <Input id="ko-advance" value={advance} inputMode="numeric" maxLength={2} onChange={setAdvance} error={act.fields['advance']} />
+      </Field>
+      <ErrorText id="ko-advance-error" text={act.fields['advance']} />
+      <ErrorText text={act.error && !act.fields['advance'] ? act.error : null} />
+      <div><Button type="submit" variant="primary" busy={act.busy}>Make the knockout</Button></div>
     </form>
   );
 }

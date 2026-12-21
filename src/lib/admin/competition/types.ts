@@ -586,6 +586,8 @@ export interface CompetitionAdminStore {
   competitionGenerateDraw(actor: Actor, input: GenerateDrawInput): Promise<StoreResult<GenerateDrawResult>>;
   competitionPublishDraw(actor: Actor, input: { eventId: string; drawId: string; reason: string }): Promise<StoreResult<PublishDrawResult>>;
   /** D-143: swap what two places of a DRAFT draw hold (two entries, or an entry and a bye); saved through the same audited RPC. */
+  /** D-150: make the knockout of a groups + knockout event from the final group standings. */
+  competitionMakeKnockout(actor: Actor, input: { eventId: string; advancePerGroup: number; reason: string }): Promise<StoreResult<{ created: number }>>;
   competitionSwapDrawPlaces(actor: Actor, input: { eventId: string; drawId: string; a: number; b: number; reason: string }): Promise<StoreResult<{ drawId: string; slots: CompSlotRow[] }>>;
   competitionSyncMatches(actor: Actor, input: { eventId: string; reason: string }): Promise<StoreResult<MatchSyncOutcome>>;
   competitionSaveMatch(actor: Actor, input: SaveMatchInput): Promise<StoreResult<{ id: string; revision: number }>>;
@@ -620,6 +622,7 @@ export const COMPETITION_STORE_METHODS = [
   'competitionGenerateDraw',
   'competitionPublishDraw',
   'competitionSwapDrawPlaces',
+  'competitionMakeKnockout',
   'competitionSyncMatches',
   'competitionSaveMatch',
   'competitionSchedule',

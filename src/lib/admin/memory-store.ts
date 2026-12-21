@@ -490,6 +490,7 @@ export class MemoryAdminStore implements AdminClient {
   declare readonly competitionGenerateDraw: CompetitionAdminStore['competitionGenerateDraw'];
   declare readonly competitionPublishDraw: CompetitionAdminStore['competitionPublishDraw'];
   declare readonly competitionSwapDrawPlaces: CompetitionAdminStore['competitionSwapDrawPlaces'];
+  declare readonly competitionMakeKnockout: CompetitionAdminStore['competitionMakeKnockout'];
   declare readonly competitionSyncMatches: CompetitionAdminStore['competitionSyncMatches'];
   declare readonly competitionSaveMatch: CompetitionAdminStore['competitionSaveMatch'];
   declare readonly competitionSchedule: CompetitionAdminStore['competitionSchedule'];

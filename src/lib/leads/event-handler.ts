@@ -7,12 +7,18 @@ import { readBodyCapped } from '../security/body';
 import { clientIpFromHeaders } from '../security/client-ip';
 import { normaliseIp, parseHmacKey, pseudonym, randomHex } from '../security/hash';
 import { createSupabaseRest, SupabaseError, type SupabaseRest } from '../supabase/rest';
+import { checkAndRecord, createSupabaseRateStore, type RateRule } from '../security/ratelimit';
 import type { LeadHandlerConfig } from './config';
 import { sameOriginAllowed, type RateLimiterBinding } from './handler';
 
 export const EVENT_BODY_MAX_BYTES = 2048;
 /** Per connection per isolate, per minute. A real visitor produces a handful of events a minute. */
 export const EVENT_RATE_PER_MINUTE = 60;
+/** D-153: limits kept in the database, so they hold across every server instance (the minute window above is per instance). */
+export const EVENT_DB_RULES: { ip: RateRule[]; all: RateRule[] } = {
+  ip: [{ bucket: 'event_ip', windowSec: 3600, max: 600 }],
+  all: [{ bucket: 'event_all', windowSec: 86_400, max: 20_000 }],
+};
 
 export interface EventHandlerDeps {
   config: LeadHandlerConfig;
@@ -118,6 +124,16 @@ export function createEventHandler(deps: EventHandlerDeps, state: EventState = c
       } else {
         w.n += 1;
         if (w.n > EVENT_RATE_PER_MINUTE) return err(429, 'rate_limited');
+      }
+
+      // D-153: the database limits (per address per hour, and all visitors per day); a counter failure lets the event through, as
+      // the lead forms do, because a lost page-view count is worse than one extra row
+      try {
+        const store = createSupabaseRateStore(db);
+        if (!(await checkAndRecord(store, EVENT_DB_RULES.ip, ipHash, now)).allowed) return err(429, 'rate_limited');
+        if (!(await checkAndRecord(store, EVENT_DB_RULES.all, 'all', now)).allowed) return err(429, 'rate_limited');
+      } catch {
+        log({ evt: 'event', outcome: 'rate_store_error', status: 0 });
       }
 
       const ua = (request.headers.get('user-agent') ?? '').slice(0, 200);

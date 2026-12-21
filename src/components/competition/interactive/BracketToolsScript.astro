@@ -1,0 +1,9 @@
+---
+// The round buttons and "Find a player" of ../BracketView.astro (D-151): shows the hidden toolbar, scrolls to a round, highlights
+// matches by part of a printed name. Nothing is fetched or stored; without JavaScript the draw is unchanged.
+// Kept apart from the markup-only building blocks in the folder above (tests/competition-ui/helpers.test.ts), like MatchFilterScript.
+---
+<script>
+  import { initBracketTools } from '../../../lib/competition/public/bracket-tools';
+  initBracketTools();
+</script>

@@ -529,3 +529,36 @@ export function entryRows(items: readonly EntryItem[] | null | undefined): Entry
       withdrawn: out,
     }));
 }
+
+// ----------------------------------------------------------------------------- D-152: the players of a tournament
+
+export interface TournamentPlayerItem {
+  name: string;
+  events: { title: string; path: string }[];
+}
+
+/**
+ * The NAMED players of a tournament, A to Z, with the events they play, from the entry lists the event pages already show (an
+ * event lists its entries once its draw is published). Protected players (not confirmed adults, everyone in a junior event) are
+ * left out entirely (D-012, fail closed); `someProtected` says whether anyone was left out, without a count or a name.
+ */
+export function tournamentPlayers(events: readonly { title: string; path: string; junior: boolean; entries: readonly EntryItem[] }[]): { players: TournamentPlayerItem[]; someProtected: boolean } {
+  const byName = new Map<string, TournamentPlayerItem>();
+  let someProtected = false;
+  for (const e of events) {
+    for (const entry of e.entries) {
+      for (const p of entry.players) {
+        const name = typeof p.name === 'string' ? p.name.trim() : '';
+        if (e.junior || isProtectedPlayer(p) || name === '') {
+          someProtected = true;
+          continue;
+        }
+        const key = name.toLowerCase();
+        const item = byName.get(key) ?? { name, events: [] };
+        if (!item.events.some((x) => x.path === e.path)) item.events.push({ title: e.title, path: e.path });
+        byName.set(key, item);
+      }
+    }
+  }
+  return { players: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-IN')), someProtected };
+}

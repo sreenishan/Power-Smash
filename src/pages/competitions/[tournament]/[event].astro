@@ -22,6 +22,7 @@ import CalendarDays from '@lucide/astro/icons/calendar-days';
 import EmptyState from '../../../components/ui/EmptyState.astro';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import BracketView from '../../../components/competition/BracketView.astro';
+import BracketToolsScript from '../../../components/competition/interactive/BracketToolsScript.astro';
 import EntryList from '../../../components/competition/EntryList.astro';
 import MatchScoreboard from '../../../components/competition/MatchScoreboard.astro';
 import ScheduleTable from '../../../components/competition/ScheduleTable.astro';
@@ -175,5 +176,6 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
       </ul>
     )}
   </Section>
+  {e.bracket && <BracketToolsScript />}
 </BaseLayout>
 

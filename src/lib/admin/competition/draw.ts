@@ -10,9 +10,12 @@
 //   The knockout stage after the groups needs the group standings (not built yet): it is added by hand for now.
 import { BYE, applyResult, createBracket, type Bracket } from '../../competition/brackets';
 import { bracketSizeFor, groupsThenKnockout, MAX_BRACKET_SIZE, roundRobin, singleElimination } from '../../competition/draws';
+import { knockoutQualifierLines } from '../../competition/draws/groups-knockout';
+import { knockoutRoundCodes } from '../../competition/draws/bracket';
+import { computeStandings, type StandingResult, type Standings } from '../../competition/public/standings';
 import { shuffle } from '../../competition/draws/bracket';
 import { seededRandom, type Entry, type MatchResult, type RoundCode, type Side } from '../../competition/types';
-import type { CompEntryRow, CompEventRow, CompMatchRow, CompPlayerRef, CompSlotRow, SaveMatchRecord } from './types';
+import type { CompEntryRow, CompEventRow, CompGameRow, CompMatchRow, CompPlayerRef, CompSlotRow, SaveMatchRecord } from './types';
 
 export const DECIDED_OR_ABANDONED = new Set(['completed', 'walkover', 'retired', 'abandoned']);
 const EDITABLE = new Set(['scheduled', 'ready', 'postponed']);
@@ -83,7 +86,7 @@ export function planDraw(event: CompEventRow, confirmed: readonly CompEntryRow[]
   for (const group of g.draw.groups) for (const id of group.entryIds) slots.push({ position: slots.length + 1, entryId: id, group: group.name });
   const notes = [
     `${g.draw.groups.length} groups: ${g.draw.groups.map((x) => `group ${x.name} has ${x.entryIds.length}`).join(', ')}.`,
-    `The top ${advance} of each group go to the knockout. Add the knockout matches once the groups are finished.`,
+    `The top ${advance} of each group go to the knockout. When every group result is confirmed, press "Make the knockout" on this tab.`,
   ];
   return { ok: true, slots, notes };
 }
@@ -106,8 +109,12 @@ export interface MatchSyncPlan {
 
 /** The knockout bracket of a draw with every CONFIRMED result applied (winners advance only on a confirmed result). */
 export function bracketFor(slots: readonly CompSlotRow[], matches: readonly CompMatchRow[]): { bracket: Bracket | null; problems: string[] } {
-  const lines = [...slots].sort((a, b) => a.position - b.position).map((s) => s.entryId ?? BYE);
-  const made = createBracket(lines);
+  return bracketForLines([...slots].sort((a, b) => a.position - b.position).map((s) => s.entryId ?? BYE), matches);
+}
+
+/** bracketFor over plain lines (an entry id or BYE); match k of the bracket is the stored match number k. */
+export function bracketForLines(lines: readonly string[], matches: readonly CompMatchRow[]): { bracket: Bracket | null; problems: string[] } {
+  const made = createBracket([...lines]);
   if (!made.ok) return { bracket: null, problems: [made.message] };
   let bracket = made.bracket;
   const problems: string[] = [];
@@ -163,7 +170,108 @@ export function plannedMatches(event: CompEventRow, slots: readonly CompSlotRow[
       }
     }
   }
+  // D-150: the knockout after the groups, once it has been made (its matches are numbered on from the last group match)
+  if (event.format === 'groups_knockout') {
+    const lines = storedKnockoutLines(planned.length, matches);
+    if (lines) planned.push(...knockoutPlanned(lines, planned.length, matches).planned);
+  }
   return { planned, problems };
+}
+
+const ROUND_SIZE: Partial<Record<RoundCode, number>> = { F: 2, SF: 4, QF: 8, R16: 16, R32: 32, R64: 64, R128: 128 };
+
+/** The knockout matches of a list of lines, numbered from `offset` + 1 (byes get no row), with every confirmed result applied. */
+export function knockoutPlanned(lines: readonly string[], offset: number, matches: readonly CompMatchRow[]): { planned: PlannedMatch[]; problems: string[] } {
+  const shifted = matches.filter((m) => m.matchNumber > offset).map((m) => ({ ...m, matchNumber: m.matchNumber - offset }));
+  const { bracket, problems } = bracketForLines(lines, shifted);
+  if (!bracket) return { planned: [], problems };
+  const planned: PlannedMatch[] = [];
+  bracket.matches.forEach((m, i) => {
+    if (m.state === 'bye' || m.state === 'void') return;
+    planned.push({ matchNumber: offset + i + 1, roundCode: m.round, groupLabel: null, sideA: m.a.kind === 'entry' ? m.a.entryId : null, sideB: m.b.kind === 'entry' ? m.b.entryId : null });
+  });
+  return { planned, problems };
+}
+
+/**
+ * The knockout lines of a groups event, read back from its stored knockout matches (made by competitionMakeKnockout): the first
+ * knockout round holds both sides of each played pair; a pair with a bye has no row, and its player already stands in the
+ * next-round match. Null when there is no knockout yet or the stored matches do not follow that layout (added by hand).
+ */
+export function storedKnockoutLines(groupMatches: number, matches: readonly CompMatchRow[]): string[] | null {
+  const ko = matches.filter((m) => m.matchNumber > groupMatches && m.roundCode !== 'group');
+  if (ko.length === 0) return null;
+  const first = ko.reduce((x, m) => ((ROUND_SIZE[m.roundCode] ?? 0) > (ROUND_SIZE[x.roundCode] ?? 0) ? m : x));
+  const size = ROUND_SIZE[first.roundCode];
+  if (!size) return null;
+  const codes = knockoutRoundCodes(size);
+  const byNumber = new Map(ko.map((m) => [m.matchNumber - groupMatches, m]));
+  // every stored row must sit where the layout puts it
+  let start = 0;
+  const roundOf = new Map<number, RoundCode>();
+  codes.forEach((c, r) => {
+    const count = size / 2 ** (r + 1);
+    for (let k = 1; k <= count; k++) roundOf.set(start + k, c);
+    start += count;
+  });
+  for (const [n, m] of byNumber) if (roundOf.get(n) !== m.roundCode) return null;
+  const lines: string[] = [];
+  for (let k = 1; k <= size / 2; k++) {
+    const row = byNumber.get(k);
+    if (row) {
+      if (row.sideA === null || row.sideB === null) return null;
+      lines.push(row.sideA, row.sideB);
+      continue;
+    }
+    if (size === 2) return null;
+    const next = byNumber.get(size / 2 + Math.ceil(k / 2));
+    const who = next ? (k % 2 === 1 ? next.sideA : next.sideB) : null;
+    if (who === null) return null;
+    lines.push(who, BYE);
+  }
+  return lines;
+}
+
+/**
+ * D-150: the knockout lines from the final group standings: group places from the 'seeded' layout, filled with the entry in that
+ * place. Refused while a group is unfinished or two entries share a place that decides who goes through or where.
+ */
+export function knockoutLinesFromStandings(groups: ReadonlyMap<string, Standings>, advancePerGroup: number): { ok: true; lines: string[] } | { ok: false; reason: string } {
+  const labels = [...groups.keys()].sort();
+  const layout = knockoutQualifierLines(labels.length, advancePerGroup);
+  if (!layout.ok) return { ok: false, reason: layout.message };
+  for (const label of labels) {
+    const st = groups.get(label) as Standings;
+    if (!st.complete) return { ok: false, reason: `Group ${label} is not finished: confirm every group result first.` };
+    if (st.rows.length <= advancePerGroup) return { ok: false, reason: `Group ${label} has only ${st.rows.length}, so fewer than ${st.rows.length} must go through.` };
+    const tie = st.rows.find((r) => r.tied && r.position <= advancePerGroup);
+    if (tie) return { ok: false, reason: `Group ${label} has a tie for place ${tie.position}. Decide it (for example by lots) and add the knockout by hand.` };
+  }
+  const letter = new Map(labels.map((l, i) => [String.fromCharCode(65 + i), l]));
+  const lines: string[] = [];
+  for (const q of layout.lines) {
+    if (q === null) { lines.push(BYE); continue; }
+    const st = groups.get(letter.get(q.group) as string) as Standings;
+    const row = st.rows.find((r) => r.position === q.position);
+    if (!row) return { ok: false, reason: `Group ${q.group} has nobody in place ${q.position}.` };
+    lines.push(row.entryId);
+  }
+  return { ok: true, lines };
+}
+
+/** The standings of every group of a groups draw from its confirmed results (games for the tie rules). */
+export function groupStandings(slots: readonly CompSlotRow[], matches: readonly CompMatchRow[], games: readonly CompGameRow[]): Map<string, Standings> {
+  const members = new Map<string, string[]>();
+  for (const s of [...slots].sort((a, b) => a.position - b.position)) {
+    if (s.group === null || s.entryId === null) continue;
+    members.set(s.group, [...(members.get(s.group) ?? []), s.entryId]);
+  }
+  const gamesOf = new Map<string, CompGameRow[]>();
+  for (const g of games) gamesOf.set(g.matchId, [...(gamesOf.get(g.matchId) ?? []), g]);
+  const results: StandingResult[] = matches
+    .filter((m) => m.roundCode === 'group' && m.confirmed && m.sideA !== null && m.sideB !== null)
+    .map((m) => ({ a: m.sideA as string, b: m.sideB as string, status: m.status, winner: m.winnerSide, games: (gamesOf.get(m.id) ?? []).sort((x, y) => x.gameNumber - y.gameNumber).map((g) => ({ a: g.a, b: g.b, finished: g.finished })) }));
+  return new Map([...members].map(([label, ids]) => [label, computeStandings(ids, results)]));
 }
 
 /** What to create or change so the stored matches follow the draw (and, for a knockout, every confirmed result). Idempotent. */
