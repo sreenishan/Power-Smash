@@ -12,6 +12,7 @@ import { okResult } from '../../../lib/admin/types';
 import { AgeBadge, Badge, Button, Confirm, Empty, Field, cardCls, inputCls, useAdmin, useAsync } from '../../ui';
 import { COMP_LIMITS, ENTRY_STATUS_LABEL, ownerEntryName, parseInRange, playersNeeded, publicEntryName, reasonProblem } from './logic';
 import { ErrorText, H2, Input, Note, ReasonField, useAction, useCompetitionCaps, byRole } from './shared';
+import { BULK_MAX_LINES, matchName, parseBulkEntries, planBulkEntries, type LinePlan, type NameMatch } from './bulk-entries';
 
 const OPEN = new Set(['pending', 'confirmed', 'waitlisted']);
 const SEED_ERROR = `A seed is a whole number from ${COMP_LIMITS.seed.min} to ${COMP_LIMITS.seed.max}, or empty for no seed.`;
@@ -27,7 +28,7 @@ export function EntriesTab({ detail }: { detail: CompetitionEventDetail }) {
         {confirmed} confirmed, {live.length - confirmed} waiting. Only confirmed entries go into the draw.
         {detail.draw?.status === 'draft' ? ' A draft draw is removed when you confirm, reject or withdraw an entry or change a seed: make it again afterwards.' : ''}
       </p>
-      {published ? <Note tone="warn">The draw is published. A new entry cannot join it; a withdrawn player stays in the draw and their next match is recorded as a walkover.</Note> : <AddEntry detail={detail} />}
+      {published ? <Note tone="warn">The draw is published. A new entry cannot join it; a withdrawn player stays in the draw and their next match is recorded as a walkover.</Note> : <><AddEntry detail={detail} /><BulkEntries detail={detail} /></>}
       <section aria-labelledby="entries-h" className="flex flex-col gap-3">
         <H2 id="entries-h">Entries ({live.length})</H2>
         {live.length === 0 ? <Empty>No entries yet.</Empty> : live.map((e) => <EntryCard key={e.id} e={e} detail={detail} />)}
@@ -397,5 +398,150 @@ export function NewPlayer({ tournamentId, typed, onAdded }: { tournamentId: stri
         />
       ) : null}
     </div>
+  );
+}
+
+// ----------------------------------------------------------------------------- D-144: many entries at once
+
+type BulkOutcome = { line: number; label: string; ok: boolean; text: string };
+
+function BulkEntries({ detail }: { detail: CompetitionEventDetail }) {
+  const { client, actor, notify, bump } = useAdmin();
+  const caps = useCompetitionCaps();
+  const need = playersNeeded(detail.event.category) as 1 | 2;
+  const [text, setText] = useState('');
+  const [status, setStatus] = useState<'confirmed' | 'pending'>('confirmed');
+  const [plan, setPlan] = useState<LinePlan[] | null>(null);
+  const [done, setDone] = useState<BulkOutcome[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (caps.playerSearch === null) return null;
+  const entered = new Set(detail.entries.filter((e) => OPEN.has(e.status)).flatMap((e) => e.players.map((p) => p.id)));
+
+  const lookUp = async (name: string): Promise<NameMatch | null> => {
+    if (caps.playerSearch === 'owner') {
+      const r = await client.searchPlayers({ query: name, limit: SEARCH_PAGE, offset: 0 });
+      return r.ok ? matchName(name, r.data.items) : null;
+    }
+    const r = await client.competitionSearchPlayers(actor, { tournamentId: detail.tournament.id, q: name, limit: SEARCH_PAGE, offset: 0 });
+    return r.ok ? matchName(name, r.data.items) : null;
+  };
+
+  const check = async () => {
+    setDone(null);
+    setError(null);
+    const parsed = parseBulkEntries(text, need);
+    if (parsed.lines.length === 0) return setError('Paste at least one line, or pick a file.');
+    setBusy(true);
+    const matches = new Map<string, NameMatch>();
+    let failed = 0;
+    for (const l of parsed.lines) {
+      if (l.problem) continue;
+      for (const n of l.names) {
+        const key = normalizeName(n) ?? n;
+        if (matches.has(key)) continue;
+        const m = await lookUp(n);
+        if (m) matches.set(key, m);
+        else { failed += 1; matches.set(key, { kind: 'several', count: 0 }); }
+      }
+    }
+    setBusy(false);
+    setPlan(planBulkEntries(parsed.lines, matches, entered));
+    if (failed > 0) setError('Some names could not be looked up. Those lines are left out; try again.');
+    else if (parsed.tooMany) setError(`Only the first ${BULK_MAX_LINES} lines are used. Add the rest afterwards.`);
+  };
+
+  const addAll = async () => {
+    if (!plan) return;
+    setBusy(true);
+    const made = new Map<string, string>();
+    const out: BulkOutcome[] = [];
+    for (const p of plan) {
+      if (p.action === 'skip') { out.push({ line: p.line, label: p.label, ok: false, text: p.why }); continue; }
+      const ids: string[] = [];
+      let problem: string | null = null;
+      for (const m of p.players) {
+        if (m.kind === 'existing') { ids.push(m.id); continue; }
+        if (m.kind !== 'new') { problem = 'Pick this player by hand.'; break; }
+        const key = normalizeName(m.name) ?? m.name;
+        const known = made.get(key);
+        if (known) { ids.push(known); continue; }
+        const r = await client.competitionCreatePlayer(actor, { tournamentId: detail.tournament.id, name: m.name, reason: `New player added from a list ${byRole(actor.role)}` });
+        if (!r.ok) { problem = r.errors?.['name'] ?? r.errors?.['form'] ?? `Could not add ${m.name} as a new player.`; break; }
+        made.set(key, r.data.id);
+        ids.push(r.data.id);
+      }
+      if (problem) { out.push({ line: p.line, label: p.label, ok: false, text: problem }); continue; }
+      const r = await client.competitionAddEntry(actor, { eventId: detail.event.id, players: ids, seed: p.seed, status, reason: `Entry added from a list ${byRole(actor.role)}` });
+      out.push({ line: p.line, label: p.label, ok: r.ok, text: r.ok ? 'Added.' : r.errors?.['form'] ?? r.errors?.['players'] ?? r.errors?.['seed'] ?? 'Not added. Try this one by hand.' });
+    }
+    setBusy(false);
+    setDone(out);
+    setPlan(null);
+    const added = out.filter((o) => o.ok).length;
+    notify(`${added} ${added === 1 ? 'entry' : 'entries'} added.`);
+    if (added > 0) { setText(''); bump(); }
+  };
+
+  const pickFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 200_000) return setError('That file is too big. Use a list of up to 200 lines.');
+    setText(await file.text());
+    setPlan(null);
+  };
+
+  const adds = plan?.filter((p) => p.action === 'add').length ?? 0;
+  return (
+    <details className={`${cardCls} !py-2`} data-bulk-entries>
+      <summary className="min-h-tap cursor-pointer py-2 font-semibold">Add many entries at once</summary>
+      <div className="mt-2 flex flex-col gap-3">
+        <p className="text-small text-fg-muted">
+          One entry per line. {need === 1 ? 'Singles: the player name, e.g. "Asha Kumar".' : 'Doubles: both names with a comma between, e.g. "Asha Kumar, Bala Murugan".'} A seed number may go at the end of a line. You can paste from a spreadsheet or pick a CSV file. Names that match a player exactly use that player; other names are added as new players.
+        </p>
+        <Field label="The list" htmlFor="bulk-list">
+          <textarea id="bulk-list" className={`${inputCls} min-h-[8rem] font-mono`} value={text} onChange={(e) => { setText(e.target.value); setPlan(null); }} />
+        </Field>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Or pick a CSV file" htmlFor="bulk-file">
+            <input id="bulk-file" type="file" accept=".csv,.txt,text/csv,text/plain" className="block min-h-tap text-small" onChange={(e) => void pickFile(e.target.files?.[0])} />
+          </Field>
+          <Field label="Add them as" htmlFor="bulk-status">
+            <select id="bulk-status" className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+              <option value="confirmed">{ENTRY_STATUS_LABEL.confirmed}</option>
+              <option value="pending">{ENTRY_STATUS_LABEL.pending}</option>
+            </select>
+          </Field>
+        </div>
+        <ErrorText text={error} />
+        <div><Button onClick={() => void check()} busy={busy && plan === null}>Check the list</Button></div>
+        {plan ? (
+          <>
+            <ul aria-label="What will happen" className="ps-admin-list">
+              {plan.map((p) => (
+                <li key={p.line} className="!items-start">
+                  <span className="min-w-0 break-words"><span className="ps-num text-small text-fg-muted">{p.line}. </span>{p.label}</span>
+                  {p.action === 'add' ? (
+                    <Badge tone="good">{p.players.some((m) => m.kind === 'new') ? 'Add (new player)' : 'Add'}{p.seed ? ` · seed ${p.seed}` : ''}</Badge>
+                  ) : (
+                    <Badge tone="warn">{`Left out: ${p.why}`}</Badge>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div><Button variant="primary" disabled={adds === 0} busy={busy} onClick={() => void addAll()}>{`Add ${adds} ${adds === 1 ? 'entry' : 'entries'}`}</Button></div>
+          </>
+        ) : null}
+        {done ? (
+          <ul aria-label="What happened" className="ps-admin-list" role="status">
+            {done.map((o) => (
+              <li key={o.line} className="!items-start">
+                <span className="min-w-0 break-words"><span className="ps-num text-small text-fg-muted">{o.line}. </span>{o.label}</span>
+                <Badge tone={o.ok ? 'good' : 'warn'}>{o.text}</Badge>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </details>
   );
 }

@@ -8,6 +8,17 @@ Update this file in every vertical slice (spec section 0 rule 11). Write for the
 
 Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is partly done and Milestone M1 (the money pages and the enquiry funnel) is built and reviewed, both as of 2026-10-21. As of 2026-10-22 the code for Milestone M2 (archive engine: sync, parser, identity, database, public pages, minimal admin) and a large part of Milestone M3 (admin screens, sponsor placements, QR posters, two new forms) is also built and reviewed by three reviewers (41 findings), but only against pretend services and a local database. Three independent reviewers found 58 problems in M1 and the fixes are in (the list is under "Fixed"); a retest confirmed 48 fixed, 1 accepted, 4 waiting for an owner decision and 5 still open, and raised 15 new minor findings (`docs/SPEC_AUDIT.md` section 9). Nothing here is public: there is no deployment, no commit yet and no live page, and no real account, secret or message was used. The "Not done yet" list at the end says what is still waiting for you or for a deploy.
 
+### Added (2026-12-21, branch feature/complete-platform, not live yet)
+
+- **Change a draft draw by hand** (Draw tab, "Change places by hand"): swap two players, or move a player into a bye, before you publish.
+- **Add many entries at once** (Entries tab): paste a list or pick a CSV file; the admin checks every line first and tells you which ones it will add, which players are new and which lines it leaves out.
+- **Mark a tournament completed or cancelled**, and set it back (Tournaments screen). Works on the live admin after the 0032 database change is applied.
+- **No double booking**: moving a match by hand is refused if the court, or a player, already has a match within 30 minutes.
+- **Only winners go into later rounds** when a match is edited by hand.
+- **Share on WhatsApp** buttons on the tournament, event and tournament details pages.
+- **Safer AI search**: only this website's search page can use it, a few searches a minute, so nobody can run up the AI bill.
+- `PROJECT_COMPLETION_CHECKLIST.md` lists what is done, what waits for you, and what is for later.
+
 ### Changed
 
 - 2026-12-19 **New "liquid glass" look for the whole website and the admin** (D-142, from D-135): a near-black background with see-through dark cards instead of bright white ones, bright green buttons everywhere, a frosted top bar and a floating bottom bar on phones. Everything added this week (organizer details, tournament pages, poster upload, Approve and Reject, Edit page details, search) uses it. Also: the tournament form's tips no longer say posters cannot be uploaded; tidier figure tiles and organizer details; lighter effects on phones so older phones scroll smoothly, and "reduce transparency" in phone settings now gives solid cards.

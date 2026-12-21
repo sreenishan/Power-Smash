@@ -917,7 +917,7 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
       guard(async () => {
         const rows = await select<{ id: string; name: string; series_key: string; edition_year: number | null; region: TournamentCandidate['region']; is_promoted: boolean; source: TournamentCandidate['source']; visibility: TournamentCandidate['visibility']; status: TournamentCandidate['status']; matches: { count: number }[] | null; covered_by_power_smash?: boolean; tournament_permissions?: unknown }>(
           'tournaments',
-          'select=id,name,series_key,edition_year,region,is_promoted,source,visibility,status,covered_by_power_smash,matches(count),tournament_permissions(status)&status=in.(published,completed)&order=start_date.desc.nullslast,created_at.desc&limit=200',
+          'select=id,name,series_key,edition_year,region,is_promoted,source,visibility,status,covered_by_power_smash,matches(count),tournament_permissions(status)&status=in.(published,completed,cancelled)&order=start_date.desc.nullslast,created_at.desc&limit=200',
         );
         return okResult<TournamentCandidate[]>(rows.map((r) => ({ id: r.id, name: r.name, seriesKey: r.series_key, editionYear: r.edition_year, matchCount: r.matches?.[0]?.count ?? 0, region: r.region, isPromoted: r.is_promoted, source: r.source, visibility: r.visibility, status: r.status, filmingPermission: permissionStatusOf(r.tournament_permissions), coveredByPowerSmash: r.covered_by_power_smash === true })));
       }),
@@ -974,6 +974,11 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
       guard(async () => {
         const out = await rpc<{ id: string; region: 'tamil_nadu' | 'unknown'; visibility: string }>('admin_set_tournament_region', { p_actor: actor.userId, p_id: input.id, p_region: input.region, p_reason: input.reason });
         return okResult({ id: out.id, region: out.region, visibility: out.visibility });
+      }),
+    setTournamentStatus: (actor, input) =>
+      guard(async () => {
+        const out = await rpc<{ id: string; status: string }>('admin_set_tournament_status', { p_actor: actor.userId, p_id: input.id, p_status: input.status, p_reason: input.reason });
+        return okResult({ id: out.id, status: out.status });
       }),
     decideTournament: (actor, input) =>
       guard(async () => {

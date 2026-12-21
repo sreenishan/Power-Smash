@@ -489,6 +489,7 @@ export class MemoryAdminStore implements AdminClient {
   declare readonly competitionSetEntry: CompetitionAdminStore['competitionSetEntry'];
   declare readonly competitionGenerateDraw: CompetitionAdminStore['competitionGenerateDraw'];
   declare readonly competitionPublishDraw: CompetitionAdminStore['competitionPublishDraw'];
+  declare readonly competitionSwapDrawPlaces: CompetitionAdminStore['competitionSwapDrawPlaces'];
   declare readonly competitionSyncMatches: CompetitionAdminStore['competitionSyncMatches'];
   declare readonly competitionSaveMatch: CompetitionAdminStore['competitionSaveMatch'];
   declare readonly competitionSchedule: CompetitionAdminStore['competitionSchedule'];
@@ -787,7 +788,7 @@ export class MemoryAdminStore implements AdminClient {
   }
 
   async listApprovedTournaments(): Promise<StoreResult<TournamentCandidate[]>> {
-    return okResult(this.state.tournaments.filter((t) => t.status === 'published' || t.status === 'completed').map((t) => this.withPermission(t)));
+    return okResult(this.state.tournaments.filter((t) => t.status === 'published' || t.status === 'completed' || t.status === 'cancelled').map((t) => this.withPermission(t)));
   }
 
   async getFilmingPermission(opts: { tournamentId: string }): Promise<StoreResult<FilmingPermission>> {
@@ -1042,6 +1043,17 @@ export class MemoryAdminStore implements AdminClient {
     this.audit(actor, `tournament.${input.decision}`, 'tournament', t.id, input.reason);
     this.markDirty();
     return okResult({ id: t.id });
+  }
+
+  async setTournamentStatus(actor: Actor, input: { id: string; status: 'published' | 'completed' | 'cancelled'; reason: string }): Promise<StoreResult<{ id: string; status: string }>> {
+    const t = this.state.tournaments.find((x) => x.id === input.id);
+    if (!t) return failResult('NOT_FOUND');
+    if (t.status !== 'published' && t.status !== 'completed' && t.status !== 'cancelled') return failResult('INVALID', { form: 'Approve the tournament before marking it completed or cancelled.' });
+    if (t.status === input.status) return okResult({ id: t.id, status: t.status });
+    t.status = input.status;
+    this.audit(actor, 'tournament.set_status', 'tournament', t.id, input.reason);
+    this.markDirty();
+    return okResult({ id: t.id, status: t.status });
   }
 
   // ------------------------------------------------------------ settings

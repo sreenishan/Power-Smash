@@ -20,6 +20,7 @@ import { titleWithBrand } from '../../../lib/seo';
 import type { ListOnlyTournament } from '../../../lib/competition/public/model';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
 import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
+import ShareBar from '../../../components/archive/ShareBar.astro';
 
 interface Props {
   t: ListOnlyTournament;
@@ -54,7 +55,9 @@ const facts: Array<{ icon: typeof CalendarDays; label: string; value: string }> 
   jsonLd={jsonLd}
 >
   <CompetitionSampleNotice source={source} />
-  <PageHero tone="dark" title={t.name} lead={place ? `${when} · ${place}` : when} crumbs={[{ name: 'Tournaments', href: ROUTES.tournaments }, { name: t.name }]} />
+  <PageHero tone="dark" title={t.name} lead={place ? `${when} · ${place}` : when} crumbs={[{ name: 'Tournaments', href: ROUTES.tournaments }, { name: t.name }]}>
+    <ShareBar text={`${t.name} on Power Smash ${absoluteUrl(t.path, Astro.site ?? Astro.url)}`} source="tournament-listing" />
+  </PageHero>
 
   <Section labelledBy="details-title" compact>
     <div class:list={['grid items-start gap-8', t.posterUrl && 'md:grid-cols-[minmax(0,1fr)_20rem]']}>

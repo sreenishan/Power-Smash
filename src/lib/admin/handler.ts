@@ -62,7 +62,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const smallInt = (min: number, max: number) => z.number().int().min(min).max(max);
 const ruleset = z
-  .object({ gamesToWin: smallInt(1, 9), pointsToWin: smallInt(1, 99), winBy: smallInt(1, 99), pointCap: smallInt(1, 99).nullable(), intervalAt: smallInt(1, 99).nullable(), changeEndsInDecidingGameAt: smallInt(1, 99).nullable() })
+  .object({ gamesToWin: smallInt(1, 3), pointsToWin: smallInt(1, 30), winBy: smallInt(1, 10), pointCap: smallInt(1, 30).nullable(), intervalAt: smallInt(1, 29).nullable(), changeEndsInDecidingGameAt: smallInt(1, 29).nullable() }) // D-147: the same limits as 0017 app.competition_ruleset_problem
   .strict();
 
 const COMPETITION_SCHEMAS = {
@@ -83,6 +83,7 @@ const COMPETITION_SCHEMAS = {
     .object({ eventId: uuid, seed: smallInt(0, 4294967295).nullable().optional(), separateClubs: z.boolean(), seeds: smallInt(0, 64), groupCount: smallInt(1, 26).nullable().optional(), advancePerGroup: smallInt(1, 64).nullable().optional(), reason })
     .strict(),
   'competition.publishDraw': z.object({ eventId: uuid, drawId: uuid, reason }).strict(),
+  'competition.swapDrawPlaces': z.object({ eventId: uuid, drawId: uuid, a: smallInt(1, 1024), b: smallInt(1, 1024), reason }).strict(),
   'competition.syncMatches': z.object({ eventId: uuid, reason }).strict(),
   'competition.saveMatch': z
     .object({
@@ -183,6 +184,7 @@ const SCHEMAS: Record<AdminActionName, z.ZodType> = {
   'profileRequests.resolve': z.object({ id: uuid, decision: z.enum(['resolve', 'reject']), reason }).strict(),
   'tournaments.candidates': empty,
   'tournaments.decide': z.object({ id: uuid, decision: z.enum(['promote', 'reject', 'hide']), reason }).strict(),
+  'tournaments.setStatus': z.object({ id: uuid, status: z.enum(['published', 'completed', 'cancelled']), reason }).strict(),
   'tournaments.approved': empty,
   'tournaments.previewSubmission': z.object({ leadId: uuid }).strict(),
   'tournaments.addSubmission': z.object({ leadId: uuid, reason }).strict(),
@@ -498,6 +500,7 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'profileRequests.resolve': return fromStore(await s.resolveProfileRequest(actor, input), cors);
     case 'tournaments.candidates': return fromStore(await s.listTournamentCandidates(), cors);
     case 'tournaments.decide': return fromStore(await s.decideTournament(actor, input), cors);
+    case 'tournaments.setStatus': return fromStore(await s.setTournamentStatus(actor, input), cors);
     case 'tournaments.approved': return fromStore(await s.listApprovedTournaments(), cors);
     case 'tournaments.previewSubmission': return fromStore(await s.previewSubmission(input), cors);
     case 'tournaments.addSubmission': return fromStore(await s.addSubmission(actor, input), cors);
@@ -550,6 +553,7 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'competition.setEntry': return fromStore(await s.competitionSetEntry(actor, input), cors);
     case 'competition.generateDraw': return fromStore(await s.competitionGenerateDraw(actor, input), cors);
     case 'competition.publishDraw': return fromStore(await s.competitionPublishDraw(actor, input), cors);
+    case 'competition.swapDrawPlaces': return fromStore(await s.competitionSwapDrawPlaces(actor, input), cors);
     case 'competition.syncMatches': return fromStore(await s.competitionSyncMatches(actor, input), cors);
     case 'competition.saveMatch': return fromStore(await s.competitionSaveMatch(actor, input), cors);
     case 'competition.schedule': return fromStore(await s.competitionSchedule(actor, input), cors);

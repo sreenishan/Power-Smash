@@ -369,6 +369,8 @@ export interface AdminStore
 
   listTournamentCandidates(): Promise<StoreResult<TournamentCandidate[]>>;
   decideTournament(actor: Actor, input: { id: string; decision: 'promote' | 'reject' | 'hide'; reason: string }): Promise<StoreResult<{ id: string }>>;
+  /** D-146 (0032): an approved tournament is running ('published'), completed or cancelled; any of the three can be set back. */
+  setTournamentStatus(actor: Actor, input: { id: string; status: 'published' | 'completed' | 'cancelled'; reason: string }): Promise<StoreResult<{ id: string; status: string }>>;
   /** Approved tournaments (published or completed), newest first, so their details can be corrected (D-102). */
   listApprovedTournaments(): Promise<StoreResult<TournamentCandidate[]>>;
   /** What adding an organizer's tournament_submission lead to the tournament list would create (D-103). No contact detail. */

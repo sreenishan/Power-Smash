@@ -1919,3 +1919,24 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - Polish on the way: the "Good to know" box on /tournaments/submit/ no longer says posters cannot be uploaded (D-139 made that untrue); a lone last figure tile on a tournament page fills its row; the organizer details sit in two columns on wider screens.
 - Older phones: blur stays on the floating layers only (header, menu, bottom bar, dialogs, toasts) and is lighter on phone-size screens (10px instead of 18px). Fixed: "reduce transparency" in the phone's settings did not make the glass solid, because its rule was weaker than the colour rule; it now uses the same selectors.
 - Not done: spec 5.3 and docs/BRAND.md still describe the earlier palette.
+
+## D-143 A draft draw can be changed by hand (2026-12-21)
+- Draw tab > "Change places by hand": swap two entries, or move an entry into an empty place (a bye). Only while the draw is a draft; saved through the same audited `admin_save_draw` (0019), so no migration. Each place keeps its group. Refused: a first-round knockout match with nobody in it, a bracket the engine cannot build, a group left with fewer than two entries. After a change the draw number no longer reproduces the draw (the audit log keeps each change). Action `competition.swapDrawPlaces` (owner; organizers with run access).
+
+## D-144 Many entries at once (2026-12-21)
+- Entries tab > "Add many entries at once": paste a list or pick a CSV file, one entry per line ("Name" or "Name 1, Name 2", optional seed). Checked first, then added one by one through the ordinary add-entry action (no new server action). Only an exact name match reuses a player; no match makes a new provisional player; several matches are left out for a by-hand pick. Lines already entered, repeated in the list, with a phone number or email, or over 200 lines are left out. CSV only, no xlsx (platform plan decision).
+
+## D-145 A match moved by hand may not double-book a court or a player (2026-12-21)
+- `competition.saveMatch` refuses a court, or any player of either side, already used by another match of the tournament within 30 minutes of the new start (CLASH_MINUTES; decided, abandoned, cancelled and postponed matches ignored). TypeScript check only; a database exclusion constraint is a later option.
+
+## D-146 Mark a tournament completed or cancelled (0032, 2026-12-21)
+- New owner-only audited RPC `admin_set_tournament_status` moves an approved tournament between published, completed and cancelled; every move can be set back; nothing is deleted. A pending or rejected tournament is refused. The public views show an organizer-submitted tournament only while published or completed (0006), so cancelling one takes it off the site until set back. Migration applied to production only with the owner's yes.
+
+## D-147 Limits on /api/ai-search and matching score limits (2026-12-21)
+- From the security audit: the AI search endpoint takes same-origin browser calls only, 10 a minute per address and 300 an hour in all per server instance, body up to 2 KB. The admin request check for an event's scoring rules now matches the database limits of 0017 (1-3 games, points 1-30, lead 1-10, cap up to 30).
+
+## D-148 Only winners go into later knockout rounds by hand (2026-12-21)
+- From the security audit: saving a later-round match of a published knockout draw accepts only the entries already there and the winners of the confirmed matches that feed it.
+
+## D-149 Share on WhatsApp on competition pages (2026-12-21)
+- The tournament hub, event and listing pages get the existing ShareBar (waShareLink). The text holds only the tournament or event name and the page address, never a player name.

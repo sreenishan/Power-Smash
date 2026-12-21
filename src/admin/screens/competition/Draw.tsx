@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { CompetitionEventDetail, GenerateDrawResult, PublishDrawResult, MatchSyncOutcome } from '../../../lib/admin/competition/types';
 import { formatInstantIst } from '../../../lib/dates';
 import { gamesText, isByeMatch, isWinner, outcomeNote, seedText, slotText, type BracketColumn, type BracketMatchView } from '../../../components/competition/helpers';
-import { Badge, Button, Confirm, Field, Icon, cardCls, cx, useAdmin } from '../../ui';
+import { Badge, Button, Confirm, Field, Icon, cardCls, cx, inputCls, useAdmin } from '../../ui';
 import { bracketMatchSummary, COMP_LIMITS, compHash, DRAW_STATUS_LABEL, groupPreview, knockoutPreview, parseDrawNumber, parseInRange, UPDATE_MATCHES_LABEL, type PreviewMode } from './logic';
 import { ErrorText, H2, Input, Note, useAction, byRole } from './shared';
 import { SyncOutcomeNote } from './UpdateMatches';
@@ -33,6 +33,7 @@ export function DrawTab({ detail }: { detail: CompetitionEventDetail }) {
             </ul>
           ) : null}
           <DrawPreview detail={detail} />
+          {!published ? <SwapPlaces detail={detail} /> : null}
           {published ? (
             <p className="text-small text-fg-muted">The draw is published and cannot change. To bring the matches in line with it, use &quot;{UPDATE_MATCHES_LABEL}&quot; at the top of this event.</p>
           ) : (
@@ -121,6 +122,60 @@ function MakeDraw({ detail, onMade }: { detail: CompetitionEventDetail; onMade: 
       <ErrorText text={act.error} />
       <div><Button type="submit" variant={again ? 'quiet' : 'primary'} busy={act.busy}>{again ? 'Make the draw again' : 'Make the draw'}</Button></div>
     </form>
+  );
+}
+
+// D-143: change a draft draw by hand (swap two entries, or move one into an empty place). Saved at once; the draw number then makes the
+// draw as it was before the change, so the note says so.
+export function placeWords(format: string, slot: { position: number; entryId: string | null; group: string | null }, names: ReadonlyMap<string, string>): string {
+  const who = slot.entryId === null ? 'empty (bye)' : names.get(slot.entryId) ?? 'unknown entry';
+  if (format === 'knockout') return `Line ${slot.position}: ${who}`;
+  return slot.group ? `Group ${slot.group}, place ${slot.position}: ${who}` : `Place ${slot.position}: ${who}`;
+}
+
+function SwapPlaces({ detail }: { detail: CompetitionEventDetail }) {
+  const { client, actor, notify, bump } = useAdmin();
+  const draw = detail.draw!;
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const act = useAction();
+  const names = new Map(detail.entries.map((e) => [e.id, e.players.map((p) => p.displayName).join(' & ')]));
+  const slots = [...draw.slots].sort((x, y) => x.position - y.position);
+  const options = slots.map((s) => ({ value: String(s.position), label: placeWords(detail.event.format, s, names) }));
+  const go = async () => {
+    if (a === '' || b === '') return act.fail('Pick both places.', {});
+    const r = await act.run(() =>
+      client.competitionSwapDrawPlaces(actor, { eventId: detail.event.id, drawId: draw.id, a: Number(a), b: Number(b), reason: `Draw places changed by hand ${byRole(actor.role)}` }),
+    );
+    if (!r) return;
+    setA('');
+    setB('');
+    notify('Places changed. The draw number now makes the draw as it was before your change.');
+    bump();
+  };
+  return (
+    <details className="ps-admin-row px-3 py-2" data-swap-places>
+      <summary className="min-h-tap cursor-pointer py-2 font-semibold">Change places by hand</summary>
+      <form aria-label="Change places by hand" className="mt-2 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void go(); }}>
+        <p className="text-small text-fg-muted">Swap two players, or move a player into an empty place (a bye). The change is saved at once and can be changed again until you publish.</p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="This place" htmlFor="swap-a">
+            <select id="swap-a" className={inputCls} value={a} onChange={(e) => setA(e.target.value)}>
+              <option value="">Pick a place</option>
+              {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Swap with" htmlFor="swap-b">
+            <select id="swap-b" className={inputCls} value={b} onChange={(e) => setB(e.target.value)}>
+              <option value="">Pick a place</option>
+              {options.filter((o) => o.value !== a).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </Field>
+        </div>
+        <ErrorText text={act.error} />
+        <div><Button type="submit" busy={act.busy}>Swap the two places</Button></div>
+      </form>
+    </details>
   );
 }
 
