@@ -22,7 +22,7 @@ begin
   foreach fn in array array[
     'public.admin_merge_players(text,uuid,uuid,text,boolean)',
     'public.admin_rename_player(text,uuid,text,text,text,text)',
-    'public.admin_set_age_status(text,uuid[],text,text,text)',
+    'public.admin_set_age_status(text,uuid[],text,text,text,boolean)',
     'public.admin_release_suppression(text,uuid,text)',
     'public.admin_update_video(text,text,jsonb,boolean,text)',
     'public.admin_update_match(text,uuid,jsonb,boolean,text)',
