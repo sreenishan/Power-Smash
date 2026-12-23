@@ -42,6 +42,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 | Winners move on | Done | After a confirmed result |
 | **A loser cannot be put into a later round by hand** | **Done today** (D-148) | Server check on match save (security audit finding) |
 | **Knockout stage after groups made from the standings** | **Done today** (D-150) | Draw tab > "Make the knockout": refused while a group is unfinished or tied on a deciding place; winners then move on by themselves |
+| **Replace a player who dropped out after the draw is published** | **Done 2026-12-23** (D-155, 0035) | Entries > "Add a reserve", then Draw > "Replace a player who dropped out"; refused once that place has started a match (walkover instead) |
 | Unpublish a draw | Later | A published draw is final by design today |
 
 ## 5. Scheduling
@@ -95,6 +96,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 2. ~~Apply migrations 0032 and 0033~~ **Done 2026-12-21**: both applied in the Supabase SQL editor (file fingerprints checked before each run); both self-checks answered `ok`; afterwards 1 owner, no test rows left. The 0033 self-check had one wrong function signature (5 arguments for `admin_set_age_status` instead of 6), fixed before it was run.
    **2026-12-23, found in the live end-to-end test:** migration 0026 (score corrections) had never been applied on live, so "Score this match" failed ("The match could not be loaded", BACKEND_ERROR: the rally log had no `points_a` / `points_b`). Migration 0027 (Realtime broadcast) was only partly applied: its view was there, but its three broadcast functions and two triggers were missing, so open score pages got no instant updates. Both applied 2026-12-23 in the Supabase SQL editor (fingerprints checked), both self-checks answered `ok`, afterwards 1 owner and no test rows left. A check of all 422 functions, tables, views, indexes and triggers of 0001-0033 then found nothing else missing (existence only, not each body's version).
    **2026-12-23, later:** migration 0034 (D-154: hiding a tournament takes its live matches off open score pages at once) applied in the SQL editor (fingerprint checked). Its self-check needed one fix first (Supabase's `realtime.send` adds an `id` to each message), then answered `ok`; no test rows left. Proven live: Hide took the live match off an open /scores/ page 0.7 s after Yes.
+   **2026-12-23, later still:** migration 0035 (D-155, replace a player in a published draw) applied in the SQL editor (fingerprint checked); its self-check answered `ok` on its first run; afterwards 1 owner, no test rows or audit rows left.
 3. Razorpay online entry fees: needs the owner's Razorpay account, KYC and keys (not started).
 4. Legal wording switches (posters, organizer details, saved drafts, Turnstile): owner and lawyer.
 5. G K N S / POWER SMASH organizer details: owner fills "Edit page details".
