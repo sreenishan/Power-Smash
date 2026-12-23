@@ -11,6 +11,9 @@ Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is part
 ### Changed (2026-12-23, deploy tool)
 - The Vercel deploy tool 65.2 to 69.1 (Dependabot #59). Four major versions, read release by release: none changes the three commands this project runs (the production deploy, the private preview, and the secrets loader on the owner PC). From version 66 the tool is a native program in its own package, so the first run of the secrets loader after this update downloads about 148 MB on the owner PC (`npm run vercel:install`). Its second version pin, in the secrets loader, is updated too. Security advisories in the tool's own parts fall from 38 to 36 (critical 2 to 1).
 
+### Changed (2026-12-23, tournament lists)
+- **Tournaments look like match tickets** on the Tournaments page and on Home. Each one shows the day in a big lime block, how soon it is ("In 4 days", "Tomorrow", "Happening now"), the name, organizer, place, entry fee, age groups, categories and poster, and a **Register** button when the organizer gave a link. A detail nobody gave is left out; a coming tournament without a place says "Place not given yet". Past tournaments are quieter and have no fee or Register button.
+
 ### Added (2026-12-23)
 
 - **Replace a player who dropped out** (Draw tab, after the draw is published): pick the place and the replacement (a reserve on the waiting list, or a new pair you add first). The replacement takes the place and its matches, as long as that place has not started a match; after that a walkover is still the way. Database change 0035, waiting for your yes to apply.

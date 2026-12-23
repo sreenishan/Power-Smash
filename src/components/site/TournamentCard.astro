@@ -1,46 +1,359 @@
 ---
-// Tournament card for /tournaments and the Home teaser (spec 5.5 TournamentCard: date block, level badge, place).
-// Dates are IST calendar dates and are formatted only through src/lib/dates.ts. The link uses the canonical slash form (R-LINKS).
-// Optional: `phase` adds a "Happening now" chip for a tournament running today; `featured` adds the owner's "Featured" ribbon (spec 7.6).
-import { formatDateRange } from '../../lib/dates';
+// Tournament ticket for /tournaments and the Home teaser (D-157; spec 5.5 TournamentCard: date block, level badge, place). Made for a
+// visitor who sees the tournament for the first time: a lime date block, then name, place, categories, age groups, entry fee and the
+// organizer, the approved poster, and a Register button when the organizer gave a link. What it says comes from tournamentTicket()
+// (src/lib/tournament-ticket.ts); a detail nobody gave is left out. The layout follows the ticket's own width (container query): one
+// row on a wide page, stacked on a phone or two abreast. The whole ticket opens the tournament's page; Register sits above that link.
+import ChevronRight from '@lucide/astro/icons/chevron-right';
+import ExternalLink from '@lucide/astro/icons/external-link';
+import IndianRupee from '@lucide/astro/icons/indian-rupee';
+import MapPin from '@lucide/astro/icons/map-pin';
+import Users from '@lucide/astro/icons/users';
+import Button from '../ui/Button.astro';
+import type { ListingDetails } from '../../lib/contracts/listing-details';
+import { tournamentTicket } from '../../lib/tournament-ticket';
 import { path } from '../../lib/urls';
-import { tournamentPlace, tournamentStatusLabel, type TournamentPhase, type TournamentRecord } from '../../content/tournaments';
+import type { TournamentRecord } from '../../content/tournaments';
 
 interface Props {
   tournament: TournamentRecord;
+  /** Today's IST calendar date (todayIst()). */
+  today: string;
   headingLevel?: 2 | 3;
-  phase?: TournamentPhase;
   featured?: boolean;
   /** Where the card links (default the owner list's /tournaments/<slug>/; an admin tournament links to its draws and results).
       null = the tournament has no page yet (an approved organizer listing with no event, D-137): the name is shown without a link. */
   href?: string | null;
-  /** The approved poster's public address (D-139): a small picture beside the name. Never for the owner's own list. */
+  /** The approved poster's public address (D-139). Never for the owner's own list. */
   posterUrl?: string | null;
+  /** The organizer's own details (D-141), or null. */
+  details?: ListingDetails | null;
 }
-const { tournament: t, headingLevel = 3, phase, featured = false, href, posterUrl = null } = Astro.props;
+const { tournament: t, today, headingLevel = 3, featured = false, href, posterUrl = null, details = null } = Astro.props;
 const link = href === null ? null : (href ?? path(`/tournaments/${t.slug}`));
 const Tag = headingLevel === 2 ? 'h2' : 'h3';
-const place = tournamentPlace(t);
-const statusLabel = tournamentStatusLabel(t);
+const k = tournamentTicket(t, details, today);
+const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPowerSmash;
 ---
-<article class:list={['ps-card ps-card-accent relative flex h-full flex-col p-5 pt-6', link && 'ps-card-hover']}>
-  {featured && (
-    <p class="absolute right-0 top-0 rounded-bl-md bg-ps-volt px-3 py-1 font-[family-name:var(--ps-font-display)] text-small font-extrabold uppercase tracking-wider text-ps-ink">Featured</p>
-  )}
-  <div class="flex items-start gap-4">
-    <div class="min-w-0 flex-1">
-      <p class="ps-eyebrow ps-num">{formatDateRange(t.startDate, t.endDate)}</p>
-      <Tag class="mt-2 break-words text-h4">{link ? <a href={link} class="text-heading no-underline after:absolute after:inset-0 hover:underline">{t.name}</a> : <span class="text-heading">{t.name}</span>}</Tag>
-      {place && <p class="mt-2 text-fg-muted">{place}</p>}
+<div class="ticket-box">
+  <article class:list={['ticket', link && 'has-link', (k.phase === 'past' || k.status === 'Cancelled') && 'is-quiet']}>
+    <div class="ticket-date">
+      <p class="sr-only">{k.when}</p>
+      <div class="ticket-date-in" aria-hidden="true">
+        <span class="ticket-weekday">{k.badge.weekday}</span>
+        <span class:list={['ticket-day ps-num', k.badge.days.length > 2 && 'is-range']}>{k.badge.days}</span>
+        <span class="ticket-month ps-num">{k.badge.month}</span>
+        {k.badge.until && <span class="ticket-until ps-num">{k.badge.until}</span>}
+      </div>
     </div>
-    {posterUrl && (
-      <img src={posterUrl} alt={`Poster of ${t.name}`} width="72" height="96" loading="lazy" decoding="async" class="h-24 w-[4.5rem] shrink-0 rounded-md border border-line bg-ps-white object-cover" />
+
+    <div class="ticket-head">
+      {hasChips && (
+        <ul class="ticket-chips">
+          {k.status && <li class="ps-chip ps-chip-live">{k.status}</li>}
+          {k.countdown && <li class:list={['ps-chip', k.phase === 'ongoing' ? 'ticket-now' : 'ticket-soon']}>{k.countdown}</li>}
+          {featured && <li class="ps-chip ticket-soon">Featured</li>}
+          {t.level && <li class="ps-chip ps-chip-court">{t.level}</li>}
+          {t.coveredByPowerSmash && <li class="ps-chip ps-chip-ink">Covered by Power Smash</li>}
+        </ul>
+      )}
+      <Tag class="ticket-name">{link ? <a href={link}>{t.name}</a> : t.name}</Tag>
+      {k.organizer && <p class="ticket-by">By {k.organizer}</p>}
+    </div>
+
+    {posterUrl && <img class="ticket-poster" src={posterUrl} alt={`Poster of ${t.name}`} width="120" height="160" loading="lazy" decoding="async" />}
+
+    <div class="ticket-info">
+      {(k.place || k.placeMissing || k.entryFee || k.ageGroups) && (
+        <ul class="ticket-facts">
+          {(k.place || k.placeMissing) && <li><MapPin size={18} aria-hidden="true" /><span>{k.place ?? 'Place not given yet'}</span></li>}
+          {k.entryFee && <li><IndianRupee size={18} aria-hidden="true" /><span>Entry fee: <b>{k.entryFee}</b></span></li>}
+          {k.ageGroups && <li><Users size={18} aria-hidden="true" /><span>Ages: {k.ageGroups}</span></li>}
+        </ul>
+      )}
+      {k.categories.length > 0 && (
+        <ul class="ticket-cats" aria-label="Categories">
+          {k.categories.map((c) => <li>{c}</li>)}
+          {k.moreCategories > 0 && <li>+{k.moreCategories} more</li>}
+        </ul>
+      )}
+    </div>
+
+    {(link || k.registerUrl) && (
+      <div class="ticket-go">
+        {k.registerUrl && (
+          <Button href={k.registerUrl} variant="primary" external rel="noopener nofollow ugc" class="ticket-register" aria-label={`Register for ${t.name} on the organizer's site (opens in a new tab)`}>
+            Register<ExternalLink size={18} aria-hidden="true" />
+          </Button>
+        )}
+        {/* the name above is the real link and covers the ticket; this only shows where a tap goes */}
+        {link && <span class="ticket-more" aria-hidden="true">{k.detailsLabel}<ChevronRight size={18} /></span>}
+      </div>
     )}
-  </div>
-  <ul class="mt-auto flex flex-wrap gap-2 pt-4">
-    {phase === 'ongoing' && <li class="ps-chip ps-chip-live">Happening now</li>}
-    {statusLabel && <li class="ps-chip ps-chip-live">{statusLabel}</li>}
-    {t.level && <li class="ps-chip ps-chip-court">{t.level}</li>}
-    {t.coveredByPowerSmash && <li class="ps-chip ps-chip-ink">Covered by Power Smash</li>}
-  </ul>
-</article>
+  </article>
+</div>
+
+<style>
+  .ticket-box {
+    container-type: inline-size;
+    height: 100%;
+  }
+  .ticket {
+    --stub: var(--ps-volt);
+    --stub-ink: var(--ps-ink);
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto 1fr;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--ps-glass-edge);
+    border-radius: var(--ps-radius-xl);
+    background: var(--ps-glass-fill), var(--ps-glass-tint);
+    box-shadow: var(--ps-glass-shine), var(--ps-shadow-card);
+    transition: border-color var(--ps-dur-base) var(--ps-ease, ease), transform var(--ps-dur-base) var(--ps-ease, ease);
+  }
+  .ticket.is-quiet {
+    --stub: rgb(255 255 255 / 0.09);
+    --stub-ink: var(--ps-fog);
+  }
+  .ticket.has-link:hover {
+    border-color: var(--ps-volt);
+    transform: translateY(-2px);
+  }
+
+  /* phone: the date is a band across the top, cut on the slant of the logo with one more stroke beside it */
+  .ticket-date {
+    --cut: 1rem;
+    --edge: 78%;
+    position: relative;
+    grid-column: 1 / -1;
+    color: var(--stub-ink);
+  }
+  .ticket-date::before,
+  .ticket-date::after {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--edge);
+    background: var(--stub);
+    content: "";
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+  }
+  .ticket-date::after {
+    left: calc(var(--edge) - var(--cut) + 0.375rem);
+    width: calc(var(--cut) + 0.375rem);
+    clip-path: polygon(var(--cut) 0, 100% 0, 0.375rem 100%, 0 100%);
+  }
+  /* no z-index: the name's link covers the date too, so a tap there opens the tournament */
+  .ticket-date-in {
+    position: relative;
+    display: flex;
+    max-width: 74%;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+    padding: 0.5rem 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .ticket-day {
+    order: -1;
+    font-family: var(--ps-font-display);
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .ticket-month,
+  .ticket-until {
+    order: -1;
+  }
+
+  .ticket-head,
+  .ticket-info {
+    min-width: 0;
+    padding: 1.125rem 1.25rem 0;
+  }
+  .ticket-info {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+  .ticket-head:not(:has(+ .ticket-poster)) {
+    grid-column: 1 / -1;
+  }
+  .ticket-chips,
+  .ticket-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ticket-chips {
+    margin-bottom: 0.75rem;
+  }
+  .ticket-soon {
+    border-color: rgb(198 244 50 / 0.45);
+    color: var(--ps-volt);
+  }
+  .ticket-now {
+    border-color: transparent;
+    background: var(--ps-live);
+    color: var(--ps-white);
+  }
+  .ticket-name {
+    overflow-wrap: anywhere;
+    font-size: clamp(1.25rem, 1rem + 2cqi, 1.75rem);
+    line-height: 1.2;
+    text-wrap: balance;
+    color: var(--ps-white);
+  }
+  .ticket-name a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .ticket-name a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+  .ticket-name a:focus-visible {
+    outline: none;
+  }
+  .ticket:has(.ticket-name a:focus-visible) {
+    outline: 3px solid var(--ps-focus);
+    outline-offset: 2px;
+  }
+  .ticket-by {
+    margin-top: 0.25rem;
+    color: var(--ps-mist);
+  }
+  .ticket-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.5rem;
+    margin-top: 0.75rem;
+    color: var(--ps-fog);
+  }
+  .ticket-facts li {
+    display: flex;
+    min-width: 0;
+    gap: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+  .ticket-facts :global(svg) {
+    flex: none;
+    margin-top: 0.25rem;
+    color: var(--ps-volt);
+  }
+  .ticket-cats {
+    gap: 0.375rem;
+    margin-top: 0.875rem;
+    font-size: 0.875rem;
+  }
+  .ticket-cats li {
+    padding: 0.125rem 0.625rem;
+    border-radius: var(--ps-radius-sm);
+    background: rgb(255 255 255 / 0.08);
+    color: var(--ps-fog);
+  }
+  .ticket-poster {
+    width: 5.5rem;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    margin: 1.125rem 1.25rem 0 0;
+    border-radius: var(--ps-radius-md);
+    object-fit: cover;
+  }
+  .ticket-go {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    align-self: end;
+    gap: 0.5rem 1.25rem;
+    padding: 1rem 1.25rem 1.125rem;
+  }
+  .ticket-go :global(.ticket-register) {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 10rem;
+    max-width: 22rem;
+    gap: 0.5rem;
+  }
+  .ticket-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 700;
+    color: var(--ps-volt);
+  }
+
+  /* wide: one row, the date block standing at the left */
+  @container (min-width: 54rem) {
+    .ticket {
+      grid-template-columns: 11.5rem minmax(0, 1fr) auto auto;
+      grid-template-rows: 1fr auto;
+    }
+    .ticket-date {
+      --cut: 2rem;
+      --edge: 10.25rem;
+      display: grid;
+      grid-row: 1 / -1;
+      grid-column: 1;
+      align-items: center;
+    }
+    .ticket-date-in {
+      display: grid;
+      max-width: 78%;
+      gap: 0.125rem;
+      padding: 1.25rem 0 1.25rem 1.5rem;
+    }
+    .ticket-day,
+    .ticket-month,
+    .ticket-until {
+      order: 0;
+    }
+    .ticket-day {
+      font-size: 3.5rem;
+      line-height: 1;
+    }
+    .ticket-day.is-range {
+      font-size: 2.25rem;
+      line-height: 1.2;
+    }
+    .ticket-head,
+    .ticket-head:not(:has(+ .ticket-poster)) {
+      grid-row: 1;
+      grid-column: 2;
+      align-self: end;
+      padding: 1.5rem 1.5rem 0 0.75rem;
+    }
+    .ticket-info {
+      grid-row: 2;
+      grid-column: 2;
+      padding: 0 1.5rem 1.5rem 0.75rem;
+    }
+    .ticket-poster {
+      grid-row: 1 / -1;
+      grid-column: 3;
+      align-self: center;
+      width: 6.5rem;
+      margin: 1.25rem 0;
+    }
+    .ticket-go {
+      grid-row: 1 / -1;
+      grid-column: 4;
+      flex-direction: column;
+      align-self: center;
+      min-width: 12.5rem;
+      padding: 1.5rem;
+    }
+    .ticket-go :global(.ticket-register) {
+      flex: none;
+      width: 100%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ticket.has-link:hover {
+      transform: none;
+    }
+  }
+</style>
