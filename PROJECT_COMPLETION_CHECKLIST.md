@@ -91,7 +91,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 
 ## 9. Blocked on the owner
 
-1. **Merge `feature/finish-platform` to main and deploy** (production): needs the owner's yes.
+1. ~~Merge `feature/finish-platform` to main and deploy~~ **Done 2026-12-21**: merged in PR #61 and deployed.
 2. ~~Apply migrations 0032 and 0033~~ **Done 2026-12-21**: both applied in the Supabase SQL editor (file fingerprints checked before each run); both self-checks answered `ok`; afterwards 1 owner, no test rows left. The 0033 self-check had one wrong function signature (5 arguments for `admin_set_age_status` instead of 6), fixed before it was run.
    **2026-12-23, found in the live end-to-end test:** migration 0026 (score corrections) had never been applied on live, so "Score this match" failed ("The match could not be loaded", BACKEND_ERROR: the rally log had no `points_a` / `points_b`). Migration 0027 (Realtime broadcast) was only partly applied: its view was there, but its three broadcast functions and two triggers were missing, so open score pages got no instant updates. Both applied 2026-12-23 in the Supabase SQL editor (fingerprints checked), both self-checks answered `ok`, afterwards 1 owner and no test rows left. A check of all 422 functions, tables, views, indexes and triggers of 0001-0033 then found nothing else missing (existence only, not each body's version).
    **2026-12-23, later:** migration 0034 (D-154: hiding a tournament takes its live matches off open score pages at once) applied in the SQL editor (fingerprint checked). Its self-check needed one fix first (Supabase's `realtime.send` adds an `id` to each message), then answered `ok`; no test rows left. Proven live: Hide took the live match off an open /scores/ page 0.7 s after Yes.
@@ -100,7 +100,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 5. G K N S / POWER SMASH organizer details: owner fills "Edit page details".
 6. Confirm who authored PR #56 (feature/kiran) merged to main.
 7. Organizer and scorer accounts: switch on only when the owner wants others to score.
-8. BRAND.md still describes the pre-glass palette (docs only).
+8. ~~BRAND.md still describes the pre-glass palette~~ **Done 2026-12-23**: BRAND.md now opens with the current liquid glass look (colours, glass, contrast); spec section 5.3 still describes the earlier palette.
 9. Staging preview: PR #60's preview job stopped itself because Vercel Authentication is off on the Vercel project (its guard refuses a preview that could become public). Nothing was deployed. To get previews, the owner sets Vercel > Project > Settings > Deployment Protection > Vercel Authentication to "All Deployments" (may need a paid Vercel plan), or reviews the change in the local preview instead.
 
 ## 10. Test and build record (this branch)
