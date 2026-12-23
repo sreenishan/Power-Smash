@@ -35,12 +35,13 @@ export function DrawTab({ detail }: { detail: CompetitionEventDetail }) {
           <DrawPreview detail={detail} />
           {!published ? <SwapPlaces detail={detail} /> : null}
           {published ? (
-            <p className="text-small text-fg-muted">The draw is published and cannot change. To bring the matches in line with it, use &quot;{UPDATE_MATCHES_LABEL}&quot; at the top of this event.</p>
+            <p className="text-small text-fg-muted">The draw is published and cannot change, except to put a replacement in for a player who dropped out (below). To bring the matches in line with it, use &quot;{UPDATE_MATCHES_LABEL}&quot; at the top of this event.</p>
           ) : (
             <Publish detail={detail} onDone={(r) => setOutcome(r)} />
           )}
           {outcome ? <SyncOutcomeNote outcome={outcome} detail={detail} /> : null}
           {published && detail.event.format === 'groups_knockout' ? <MakeKnockout detail={detail} /> : null}
+          {published ? <ReplaceEntry detail={detail} /> : null}
         </section>
       ) : (
         <p className="ps-admin-empty">No draw yet. {confirmed} confirmed {confirmed === 1 ? 'entry' : 'entries'}.</p>
@@ -161,6 +162,90 @@ function MakeKnockout({ detail }: { detail: CompetitionEventDetail }) {
   );
 }
 
+// D-155: after the draw is published, a replacement can take the place of an entry that dropped out, while that place has not played
+const UNPLAYED = new Set(['scheduled', 'ready', 'postponed']);
+
+/** The places of a published draw a replacement may take (an entry whose every match is unplayed), and the entries that may replace. */
+export function replacementChoices(detail: CompetitionEventDetail): { places: { entryId: string; position: number; group: string | null; withdrawn: boolean }[]; replacements: string[] } {
+  const draw = detail.draw;
+  if (!draw || draw.status === 'draft') return { places: [], replacements: [] };
+  const inDraw = new Set(draw.slots.map((s) => s.entryId).filter((x): x is string => x !== null));
+  const status = new Map(detail.entries.map((e) => [e.id, e.status]));
+  const played = (entry: string) => detail.matches.some((m) => (m.sideA === entry || m.sideB === entry) && (m.confirmed || !UNPLAYED.has(m.status)));
+  const places = [...draw.slots]
+    .sort((x, y) => x.position - y.position)
+    .filter((s): s is typeof s & { entryId: string } => s.entryId !== null && !played(s.entryId))
+    .map((s) => ({ entryId: s.entryId, position: s.position, group: s.group, withdrawn: status.get(s.entryId) === 'withdrawn' }));
+  const replacements = detail.entries.filter((e) => !inDraw.has(e.id) && ['pending', 'confirmed', 'waitlisted'].includes(e.status)).map((e) => e.id);
+  return { places, replacements };
+}
+
+function ReplaceEntry({ detail }: { detail: CompetitionEventDetail }) {
+  const { client, actor, notify, bump } = useAdmin();
+  const [place, setPlace] = useState('');
+  const [rep, setRep] = useState('');
+  const [asking, setAsking] = useState(false);
+  const act = useAction();
+  const names = new Map(detail.entries.map((e) => [e.id, e.players.map((p) => p.displayName).join(' & ')]));
+  const statusOf = new Map(detail.entries.map((e) => [e.id, e.status]));
+  const { places, replacements } = replacementChoices(detail);
+  const placeLabel = (p: (typeof places)[number]) => `${placeWords(detail.event.format, { position: p.position, entryId: p.entryId, group: p.group }, names)}${p.withdrawn ? ' (withdrawn)' : ''}`;
+  const chosen = places.find((p) => p.entryId === place);
+  const go = async () => {
+    const r = await act.run(() => client.competitionReplaceDrawEntry(actor, { eventId: detail.event.id, oldEntryId: place, newEntryId: rep, reason: `Replacement put into the published draw ${byRole(actor.role)}` }));
+    setAsking(false);
+    if (!r) return;
+    setPlace('');
+    setRep('');
+    notify(`Replacement made. ${r.matchesChanged} ${r.matchesChanged === 1 ? 'match now shows' : 'matches now show'} the new name. Press "Update the website" to show it on the site.`);
+    bump();
+  };
+  return (
+    <details className="ps-admin-row px-3 py-2" data-replace-entry>
+      <summary className="min-h-tap cursor-pointer py-2 font-semibold">Replace a player who dropped out</summary>
+      <div className="mt-2 flex flex-col gap-3">
+        <p className="text-small text-fg-muted">
+          The replacement takes the place and its matches. Only a place that has not started a match can be replaced; after that, record a walkover. Add the replacement in the Entries tab first (for a new doubles partner: withdraw the old pair there, then add the new pair).
+        </p>
+        {places.length === 0 ? (
+          <p className="text-small">Every place in the draw has already started or played a match.</p>
+        ) : replacements.length === 0 ? (
+          <p className="text-small">There is nobody to put in yet. Add the replacement in the Entries tab (waiting list is fine), then come back here.</p>
+        ) : (
+          <form aria-label="Replace a player who dropped out" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (place === '' || rep === '') { act.fail('Pick the place and the replacement.', {}); return; } setAsking(true); }}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="The place" htmlFor="replace-place">
+                <select id="replace-place" className={inputCls} value={place} onChange={(e) => setPlace(e.target.value)}>
+                  <option value="">Pick a place</option>
+                  {places.map((p) => <option key={p.entryId} value={p.entryId}>{placeLabel(p)}</option>)}
+                </select>
+              </Field>
+              <Field label="Put in" htmlFor="replace-new">
+                <select id="replace-new" className={inputCls} value={rep} onChange={(e) => setRep(e.target.value)}>
+                  <option value="">Pick the replacement</option>
+                  {replacements.map((id) => <option key={id} value={id}>{`${names.get(id) ?? 'unknown entry'}${statusOf.get(id) === 'waitlisted' ? ' (waiting list)' : statusOf.get(id) === 'pending' ? ' (pending)' : ''}`}</option>)}
+                </select>
+              </Field>
+            </div>
+            <ErrorText text={act.error} />
+            <div><Button type="submit" busy={act.busy}>Replace</Button></div>
+          </form>
+        )}
+        {asking && chosen ? (
+          <Confirm
+            title="Put the replacement in?"
+            body={<>{names.get(rep) ?? 'The replacement'} takes {placeLabel(chosen)}{chosen.withdrawn ? '' : ', and that entry is withdrawn'}. This cannot be undone here.</>}
+            confirmLabel="Yes, replace"
+            busy={act.busy}
+            onConfirm={() => void go()}
+            onCancel={() => setAsking(false)}
+          />
+        ) : null}
+      </div>
+    </details>
+  );
+}
+
 // D-143: change a draft draw by hand (swap two entries, or move one into an empty place). Saved at once; the draw number then makes the
 // draw as it was before the change, so the note says so.
 export function placeWords(format: string, slot: { position: number; entryId: string | null; group: string | null }, names: ReadonlyMap<string, string>): string {
@@ -242,7 +327,7 @@ function Publish({ detail, onDone }: { detail: CompetitionEventDetail; onDone: (
           title="Publish this draw?"
           body={
             <>
-              <strong>A published draw cannot be changed or made again.</strong> The matches are made from it now, and no new entry can join. Check the names and positions first. It is not on the website until the public competition pages are switched on.
+              <strong>A published draw cannot be made again or rearranged.</strong> The matches are made from it now. After this, the only change is putting a reserve in for a player who drops out. Check the names and positions first. It is not on the website until the public competition pages are switched on.
             </>
           }
           confirmLabel="Publish the draw"

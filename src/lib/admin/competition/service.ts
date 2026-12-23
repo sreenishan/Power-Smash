@@ -331,6 +331,21 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         return okResult({ drawId: saved.id, slots: plan.slots });
       }),
 
+    // D-155: a replacement takes a withdrawn entry's place in a published draw (the database checks every rule again, under the event lock)
+    competitionReplaceDrawEntry: (actor, input) =>
+      guard(async () => {
+        const event = await loadEvent(input.eventId);
+        const draw = await b.getDraw(event.id);
+        if (!draw || draw.status === 'draft') return refuse('The draw is not published yet. Use "Change places by hand" instead.');
+        if (!draw.slots.some((s) => s.entryId === input.oldEntryId)) return refuse('That entry is not in the draw.');
+        if (draw.slots.some((s) => s.entryId === input.newEntryId)) return refuse('The replacement is already in the draw.');
+        const entries = await b.listEntries([event.id]);
+        const rep = entries.find((e) => e.id === input.newEntryId);
+        if (!rep) return refuse('The replacement is not an entry of this event.', 'newEntryId');
+        if (!['pending', 'confirmed', 'waitlisted'].includes(rep.status)) return refuse('The replacement entry is withdrawn or rejected. Add it again first.', 'newEntryId');
+        return okResult(await b.replaceDrawEntry(actor, input.oldEntryId, input.newEntryId, input.reason));
+      }),
+
     // D-150: the knockout after the groups, from the final group standings; winners then move on like any knockout
     competitionMakeKnockout: (actor, input) =>
       guard(async () => {

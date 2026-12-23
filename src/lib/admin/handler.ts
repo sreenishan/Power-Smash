@@ -84,6 +84,7 @@ const COMPETITION_SCHEMAS = {
     .strict(),
   'competition.publishDraw': z.object({ eventId: uuid, drawId: uuid, reason }).strict(),
   'competition.makeKnockout': z.object({ eventId: uuid, advancePerGroup: smallInt(1, 64), reason }).strict(),
+  'competition.replaceDrawEntry': z.object({ eventId: uuid, oldEntryId: uuid, newEntryId: uuid, reason }).strict(),
   'competition.swapDrawPlaces': z.object({ eventId: uuid, drawId: uuid, a: smallInt(1, 1024), b: smallInt(1, 1024), reason }).strict(),
   'competition.syncMatches': z.object({ eventId: uuid, reason }).strict(),
   'competition.saveMatch': z
@@ -555,6 +556,7 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'competition.generateDraw': return fromStore(await s.competitionGenerateDraw(actor, input), cors);
     case 'competition.publishDraw': return fromStore(await s.competitionPublishDraw(actor, input), cors);
     case 'competition.makeKnockout': return fromStore(await s.competitionMakeKnockout(actor, input), cors);
+    case 'competition.replaceDrawEntry': return fromStore(await s.competitionReplaceDrawEntry(actor, input), cors);
     case 'competition.swapDrawPlaces': return fromStore(await s.competitionSwapDrawPlaces(actor, input), cors);
     case 'competition.syncMatches': return fromStore(await s.competitionSyncMatches(actor, input), cors);
     case 'competition.saveMatch': return fromStore(await s.competitionSaveMatch(actor, input), cors);

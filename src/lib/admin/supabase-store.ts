@@ -104,6 +104,8 @@ const COMPETITION_DETAIL_RPCS = new Set<string>([
   'admin_save_event', 'admin_add_entry', 'admin_withdraw_entry', 'admin_set_entry', 'admin_save_draw', 'admin_publish_draw', 'admin_save_match', 'admin_record_result', 'admin_confirm_result', 'admin_save_ranking_snapshot', 'admin_publish_ranking_snapshot', 'admin_save_venue', 'admin_save_court', 'admin_set_ranking_points',
   // 0024: an organizer's player search and new player raise only our own sentences too
   'admin_competition_search_players', 'admin_competition_create_player',
+  // 0035 (D-155): a replacement in a published draw
+  'admin_replace_draw_entry',
   // platform waves 4 and 5: their RPCs also raise only our own sentences (0019 accounts, 0020 registrations, 0021 live scores, 0022 international, 0023 notices)
   ...ACCOUNT_RPCS,
   'admin_set_registration_settings', 'admin_set_event_registration', 'admin_verify_registration_payment', 'admin_convert_registration', 'admin_reject_registration',

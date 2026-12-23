@@ -50,6 +50,7 @@ export const METHOD_ACTION = {
   competitionPublishDraw: 'competition.publishDraw',
   competitionSwapDrawPlaces: 'competition.swapDrawPlaces',
   competitionMakeKnockout: 'competition.makeKnockout',
+  competitionReplaceDrawEntry: 'competition.replaceDrawEntry',
   competitionSyncMatches: 'competition.syncMatches',
   competitionSaveMatch: 'competition.saveMatch',
   competitionSchedule: 'competition.schedule',
@@ -109,6 +110,11 @@ export function targetsOf(action: string, input: Record<string, unknown>): Scope
     case 'competition.withdrawEntry':
     case 'competition.setEntry':
       add('entry', input['entryId']);
+      break;
+    case 'competition.replaceDrawEntry':
+      add('event', input['eventId']);
+      add('entry', input['oldEntryId']);
+      add('entry', input['newEntryId']);
       break;
     case 'competition.publishDraw':
     case 'competition.swapDrawPlaces':
@@ -244,6 +250,7 @@ export function createScopedCompetitionStore(inner: CompetitionAdminStore, actor
     competitionPublishDraw: (_a, input) => gate('competitionPublishDraw', o(input), () => inner.competitionPublishDraw(asActor, input)),
     competitionSwapDrawPlaces: (_a, input) => gate('competitionSwapDrawPlaces', o(input), () => inner.competitionSwapDrawPlaces(asActor, input)),
     competitionMakeKnockout: (_a, input) => gate('competitionMakeKnockout', o(input), () => inner.competitionMakeKnockout(asActor, input)),
+    competitionReplaceDrawEntry: (_a, input) => gate('competitionReplaceDrawEntry', o(input), () => inner.competitionReplaceDrawEntry(asActor, input)),
     competitionSyncMatches: (_a, input) => gate('competitionSyncMatches', o(input), () => inner.competitionSyncMatches(asActor, input)),
     competitionSaveMatch: (_a, input) => gate('competitionSaveMatch', o(input), () => inner.competitionSaveMatch(asActor, input)),
     competitionSchedule: (_a, input) => gate('competitionSchedule', o(input), () => inner.competitionSchedule(asActor, input)),

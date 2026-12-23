@@ -271,6 +271,42 @@ export function createMemoryCompetitionBackend(d: MemoryCompetitionDeps): Compet
       return { id, status: 'withdrawn' as const, inPublishedDraw: inDraw };
     },
 
+    // D-155 (0035 admin_replace_draw_entry): a replacement takes a withdrawn entry's place in a published draw, while that place is unplayed
+    async replaceDrawEntry(actor, oldId, newId, reason) {
+      reasonOk(reason);
+      if (oldId === newId) invalid('choose another entry as the replacement');
+      const old = st().entries.find((x) => x.id === oldId) ?? notFound('entry not found');
+      const rep = st().entries.find((x) => x.id === newId) ?? notFound('the replacement entry was not found');
+      const e = event(old.eventId);
+      if (rep.eventId !== e.id) invalid('the replacement must be an entry of the same event');
+      const draw = drawOf(e.id);
+      if (!draw || draw.status === 'draft') invalid('the draw is not published; change places by hand instead');
+      const slot = draw!.slots.find((s) => s.entryId === oldId);
+      if (!slot) invalid('the entry is not in the draw');
+      if (draw!.slots.some((s) => s.entryId === newId)) invalid('the replacement is already in the draw');
+      if (!HOLDS_PLACE.has(rep.status)) invalid(`the replacement entry is ${rep.status}; add it again first`);
+      const mine = st().matches.filter((m) => m.eventId === e.id && (m.sideA === oldId || m.sideB === oldId));
+      const gamesOf = new Set(st().games.map((g) => g.matchId));
+      if (mine.some((m) => m.confirmed || !EDITABLE.has(m.status) || gamesOf.has(m.id))) {
+        invalid('the entry has already started or played a match, so it cannot be replaced; record a walkover instead');
+      }
+      const withdrawn = old.status !== 'withdrawn' && old.status !== 'rejected';
+      if (withdrawn) old.status = 'withdrawn';
+      if (!ACTIVE.has(rep.status) && e.capacity !== null && st().entries.filter((x) => x.eventId === e.id && ACTIVE.has(x.status)).length >= e.capacity) {
+        invalid(`the event is full (capacity ${e.capacity})`);
+      }
+      rep.status = 'confirmed';
+      slot!.entryId = newId;
+      for (const m of mine) {
+        if (m.sideA === oldId) m.sideA = newId;
+        if (m.sideB === oldId) m.sideB = newId;
+        m.revision += 1;
+      }
+      d.audit(actor, 'competition.replace_draw_entry', 'draws', draw!.id, reason);
+      d.markDirty();
+      return { drawId: draw!.id, position: slot!.position, oldEntryId: oldId, newEntryId: newId, oldWithdrawn: withdrawn, matchesChanged: mine.length };
+    },
+
     async setEntry(actor, id, r, reason) {
       reasonOk(reason);
       const en = st().entries.find((x) => x.id === id) ?? notFound('entry not found');
