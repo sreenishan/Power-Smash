@@ -270,6 +270,8 @@ export interface CompetitionBackend {
   deleteEvent(actor: Actor, eventId: string, reason: string): Promise<{ id: string; tournamentId: string }>;
   addEntry(actor: Actor, eventId: string, record: AddEntryRecord, reason: string): Promise<{ id: string; status: string }>;
   withdrawEntry(actor: Actor, entryId: string, reason: string): Promise<{ id: string; status: 'withdrawn'; inPublishedDraw: boolean }>;
+  /** D-155 (0035): a replacement takes a withdrawn entry's place in a published draw, while that place is unplayed. */
+  replaceDrawEntry(actor: Actor, oldEntryId: string, newEntryId: string, reason: string): Promise<ReplaceDrawEntryResult>;
   setEntry(actor: Actor, entryId: string, record: SetEntryRecord, reason: string): Promise<{ id: string; status: string; seed: number | null; draftDrawCleared: boolean }>;
   saveDraw(actor: Actor, eventId: string, record: SaveDrawRecord, reason: string): Promise<{ id: string; status: 'draft'; slots: number }>;
   publishDraw(actor: Actor, drawId: string, reason: string): Promise<{ id: string; status: 'published' }>;
@@ -374,6 +376,18 @@ export interface CompetitionDrawDto {
   status: DrawStatus;
   publishedAt: string | null;
   slots: CompSlotRow[];
+}
+
+/** D-155: what admin_replace_draw_entry (0035) reports. */
+export interface ReplaceDrawEntryResult {
+  drawId: string;
+  position: number;
+  oldEntryId: string;
+  newEntryId: string;
+  /** The leaving entry was still active and was withdrawn by this call. */
+  oldWithdrawn: boolean;
+  /** Unplayed matches that now have the replacement on the leaving entry's side. */
+  matchesChanged: number;
 }
 
 export interface CompetitionEventDetail {
@@ -589,6 +603,8 @@ export interface CompetitionAdminStore {
   /** D-150: make the knockout of a groups + knockout event from the final group standings. */
   competitionMakeKnockout(actor: Actor, input: { eventId: string; advancePerGroup: number; reason: string }): Promise<StoreResult<{ created: number }>>;
   competitionSwapDrawPlaces(actor: Actor, input: { eventId: string; drawId: string; a: number; b: number; reason: string }): Promise<StoreResult<{ drawId: string; slots: CompSlotRow[] }>>;
+  /** D-155: put a replacement into a PUBLISHED draw in place of a withdrawn entry whose matches are all unplayed. */
+  competitionReplaceDrawEntry(actor: Actor, input: { eventId: string; oldEntryId: string; newEntryId: string; reason: string }): Promise<StoreResult<ReplaceDrawEntryResult>>;
   competitionSyncMatches(actor: Actor, input: { eventId: string; reason: string }): Promise<StoreResult<MatchSyncOutcome>>;
   competitionSaveMatch(actor: Actor, input: SaveMatchInput): Promise<StoreResult<{ id: string; revision: number }>>;
   competitionSchedule(actor: Actor, input: ScheduleInput): Promise<StoreResult<ScheduleResultDto>>;
@@ -623,6 +639,7 @@ export const COMPETITION_STORE_METHODS = [
   'competitionPublishDraw',
   'competitionSwapDrawPlaces',
   'competitionMakeKnockout',
+  'competitionReplaceDrawEntry',
   'competitionSyncMatches',
   'competitionSaveMatch',
   'competitionSchedule',

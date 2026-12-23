@@ -39,7 +39,7 @@ async function makeAndPublishMsDraw(page: Page): Promise<void> {
   await expect(page.getByText('Draw number 42', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Publish the draw' }).click();
   const dlg = page.getByRole('alertdialog', { name: 'Publish this draw?' });
-  await expect(dlg.getByText('A published draw cannot be changed or made again.')).toBeVisible();
+  await expect(dlg.getByText('A published draw cannot be made again or rearranged.')).toBeVisible();
   await dlg.getByRole('button', { name: 'Publish the draw' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Draw published.' })).toBeVisible();
 }

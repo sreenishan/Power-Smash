@@ -85,6 +85,29 @@ describe('competition screens render (server render, fictional seed)', () => {
     expect(html).toMatch(/aria-label="Match MS SF match 1"/);
   });
 
+  it('D-155: after publishing, entries offers "Add a reserve" (waiting list, no seed) and the draw tab the replacement form', async () => {
+    const { client, render } = setup();
+    const made = ok(await client.competitionGenerateDraw(ACTOR, { eventId: COMP_SEED.eventMs, seed: 42, separateClubs: false, seeds: 2, reason: R }));
+    ok(await client.competitionPublishDraw(ACTOR, { eventId: COMP_SEED.eventMs, drawId: made.drawId, reason: R }));
+    let d = ok(await client.competitionEvent({ eventId: COMP_SEED.eventMs }, ACTOR));
+    const entries = render(createElement(EntriesTab, { detail: d }));
+    expect(text(entries)).toContain('Add the reserve');
+    expect(entries).toContain('aria-label="Add a reserve"');
+    expect(entries).not.toContain('id="entry-seed"');
+    expect(text(render(createElement(DrawTab, { detail: d })))).toContain('There is nobody to put in yet');
+    // a reserve on the waiting list: the draw tab now offers the places and the reserve
+    const player = d.entries[0]!.players[0]!.id;
+    ok(await client.competitionWithdrawEntry(ACTOR, { entryId: d.entries[0]!.id, reason: R }));
+    ok(await client.competitionAddEntry(ACTOR, { eventId: COMP_SEED.eventMs, players: [player], seed: null, status: 'waitlisted', reason: R }));
+    d = ok(await client.competitionEvent({ eventId: COMP_SEED.eventMs }, ACTOR));
+    const draw = render(createElement(DrawTab, { detail: d }));
+    expect(draw).toContain('aria-label="Replace a player who dropped out"');
+    expect(text(draw)).toContain('(withdrawn)');
+    expect(text(draw)).toContain('(waiting list)');
+    expect(draw).toMatch(/<label[^>]*for="replace-place"/);
+    expect(draw).not.toContain('role="alertdialog"');
+  });
+
   it('update matches: hidden while the draw is a draft; after publishing the event screen offers "Update matches" and the draw tab points at it', async () => {
     const { client, render } = setup();
     const made = ok(await client.competitionGenerateDraw(ACTOR, { eventId: COMP_SEED.eventMs, seed: 42, separateClubs: false, seeds: 2, reason: R }));

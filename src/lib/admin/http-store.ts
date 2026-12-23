@@ -156,6 +156,7 @@ export function createHttpAdminStore(opts: HttpStoreOptions): AdminClient {
     competitionPublishDraw: noActor('competition.publishDraw'),
     competitionSwapDrawPlaces: noActor('competition.swapDrawPlaces'),
     competitionMakeKnockout: noActor('competition.makeKnockout'),
+    competitionReplaceDrawEntry: noActor('competition.replaceDrawEntry'),
     competitionSyncMatches: noActor('competition.syncMatches'),
     competitionSaveMatch: noActor('competition.saveMatch'),
     competitionSchedule: noActor('competition.schedule'),

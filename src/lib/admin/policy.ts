@@ -106,6 +106,7 @@ export const ADMIN_ACTIONS = {
   'competition.publishDraw': ownerWrite,
   'competition.swapDrawPlaces': ownerWrite,
   'competition.makeKnockout': ownerWrite,
+  'competition.replaceDrawEntry': ownerWrite,
   'competition.syncMatches': ownerWrite,
   'competition.saveMatch': ownerWrite,
   'competition.schedule': ownerWrite,

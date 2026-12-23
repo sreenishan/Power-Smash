@@ -28,7 +28,12 @@ export function EntriesTab({ detail }: { detail: CompetitionEventDetail }) {
         {confirmed} confirmed, {live.length - confirmed} waiting. Only confirmed entries go into the draw.
         {detail.draw?.status === 'draft' ? ' A draft draw is removed when you confirm, reject or withdraw an entry or change a seed: make it again afterwards.' : ''}
       </p>
-      {published ? <Note tone="warn">The draw is published. A new entry cannot join it; a withdrawn player stays in the draw and their next match is recorded as a walkover.</Note> : <><AddEntry detail={detail} /><BulkEntries detail={detail} /></>}
+      {published ? (
+        <>
+          <Note tone="warn">The draw is published. A new entry does not join it by itself: add a reserve below, then use &quot;Replace a player who dropped out&quot; in the Draw tab. A withdrawn player who is not replaced stays in the draw and their next match is recorded as a walkover.</Note>
+          <AddEntry detail={detail} reserveOnly />
+        </>
+      ) : <><AddEntry detail={detail} /><BulkEntries detail={detail} /></>}
       <section aria-labelledby="entries-h" className="flex flex-col gap-3">
         <H2 id="entries-h">Entries ({live.length})</H2>
         {live.length === 0 ? <Empty>No entries yet.</Empty> : live.map((e) => <EntryCard key={e.id} e={e} detail={detail} />)}
@@ -245,7 +250,8 @@ export function SearchOutcome(props: {
 
 const NO_SEARCH = Promise.resolve(okResult(null));
 
-function AddEntry({ detail }: { detail: CompetitionEventDetail }) {
+// D-155: after the draw is published, an entry is added as a reserve (waiting list, no seed) for "Replace a player who dropped out"
+function AddEntry({ detail, reserveOnly = false }: { detail: CompetitionEventDetail; reserveOnly?: boolean }) {
   const { client, actor, notify, bump } = useAdmin();
   const caps = useCompetitionCaps();
   const need = playersNeeded(detail.event.category);
@@ -253,7 +259,7 @@ function AddEntry({ detail }: { detail: CompetitionEventDetail }) {
   const [offset, setOffset] = useState(0);
   const [picked, setPicked] = useState<EntryChoice[]>([]);
   const [seed, setSeed] = useState('');
-  const [status, setStatus] = useState<'confirmed' | 'pending' | 'waitlisted'>('confirmed');
+  const [status, setStatus] = useState<'confirmed' | 'pending' | 'waitlisted'>(reserveOnly ? 'waitlisted' : 'confirmed');
   const act = useAction();
   const q = query.trim();
   // the owner keeps the full Players search; an organizer gets the scoped one of 0024 (id, name and named-or-protected only), and it
@@ -280,9 +286,9 @@ function AddEntry({ detail }: { detail: CompetitionEventDetail }) {
     if (picked.length !== need) return act.fail(need === 1 ? 'Choose one player.' : 'Choose two players for the pair.', { players: need === 1 ? 'Choose one player.' : 'Choose two players.' });
     const n = parseInRange(seed, COMP_LIMITS.seed);
     if (n !== null && Number.isNaN(n)) return act.fail('Check the seed.', { seed: SEED_ERROR });
-    const r = await act.run(() => client.competitionAddEntry(actor, { eventId: detail.event.id, players: picked.map((p) => p.id), seed: n, status, reason: `Entry added ${byRole(actor.role)}` }));
+    const r = await act.run(() => client.competitionAddEntry(actor, { eventId: detail.event.id, players: picked.map((p) => p.id), seed: reserveOnly ? null : n, status: reserveOnly ? 'waitlisted' : status, reason: reserveOnly ? `Reserve added ${byRole(actor.role)}` : `Entry added ${byRole(actor.role)}` }));
     if (!r) return;
-    notify('Entry added.');
+    notify(reserveOnly ? 'Reserve added. Put them in from the Draw tab: "Replace a player who dropped out".' : 'Entry added.');
     setPicked([]);
     setSeed('');
     setQuery('');
@@ -290,8 +296,9 @@ function AddEntry({ detail }: { detail: CompetitionEventDetail }) {
   };
 
   return (
-    <form aria-label="Add an entry" className={`${cardCls} flex flex-col gap-3`} onSubmit={(ev) => { ev.preventDefault(); void add(); }}>
-      <H2>Add an entry</H2>
+    <form aria-label={reserveOnly ? 'Add a reserve' : 'Add an entry'} className={`${cardCls} flex flex-col gap-3`} onSubmit={(ev) => { ev.preventDefault(); void add(); }}>
+      <H2>{reserveOnly ? 'Add a reserve' : 'Add an entry'}</H2>
+      {reserveOnly ? <p className="text-small text-fg-muted">A reserve goes on the waiting list. For a new doubles partner, withdraw the old pair first, then add the new pair here.</p> : null}
       <p className="text-small text-fg-muted">
         {need === 1 ? 'Singles: choose one player.' : 'Doubles: choose two players.'}{' '}
         {caps.playerSearch === 'owner'
@@ -333,7 +340,7 @@ function AddEntry({ detail }: { detail: CompetitionEventDetail }) {
         </>
       ) : null}
       <ErrorText id="entry-find-error" text={act.fields['players']} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {reserveOnly ? null : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Seed (optional)" htmlFor="entry-seed" hint={`1 for the top seed, up to ${COMP_LIMITS.seed.max}. Leave empty for no seed.`}>
           <Input id="entry-seed" value={seed} inputMode="numeric" maxLength={3} onChange={setSeed} error={act.fields['seed']} />
         </Field>
@@ -344,10 +351,10 @@ function AddEntry({ detail }: { detail: CompetitionEventDetail }) {
             <option value="waitlisted">{ENTRY_STATUS_LABEL.waitlisted}</option>
           </select>
         </Field>
-      </div>
+      </div>}
       <ErrorText id="entry-seed-error" text={act.fields['seed']} />
       <ErrorText text={act.error} />
-      <div><Button type="submit" variant="primary" busy={act.busy}>Add the entry</Button></div>
+      <div><Button type="submit" variant="primary" busy={act.busy}>{reserveOnly ? 'Add the reserve' : 'Add the entry'}</Button></div>
     </form>
   );
 }
