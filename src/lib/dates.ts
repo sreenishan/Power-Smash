@@ -55,6 +55,27 @@ export function formatDateRange(startIso: string, endIso?: string | null): strin
   return `${longDate.format(start)} – ${longDate.format(end)}`;
 }
 
+const shortWeekday = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, weekday: 'short' });
+const shortMonth = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, month: 'short' });
+const shortMonthYear = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, month: 'short', year: 'numeric' });
+
+/** The date block of a tournament ticket: "Sat – Sun" / "27–28" / "Dec 2026"; over a month end "Fri – Mon" / "30" / "Oct" / "to 2 Nov 2026". */
+export interface DateBadge {
+  weekday: string;
+  days: string;
+  month: string;
+  until: string | null;
+}
+export function dateBadge(startIso: string, endIso?: string | null): DateBadge {
+  const start = istNoon(startIso);
+  if (!endIso || endIso === startIso) return { weekday: shortWeekday.format(start), days: dayOnly.format(start), month: shortMonthYear.format(start), until: null };
+  const end = istNoon(endIso);
+  const weekday = `${shortWeekday.format(start)} – ${shortWeekday.format(end)}`;
+  if (startIso.slice(0, 7) === endIso.slice(0, 7)) return { weekday, days: `${dayOnly.format(start)}–${dayOnly.format(end)}`, month: shortMonthYear.format(end), until: null };
+  const sameYear = startIso.slice(0, 4) === endIso.slice(0, 4);
+  return { weekday, days: dayOnly.format(start), month: (sameYear ? shortMonth : shortMonthYear).format(start), until: `to ${dayOnly.format(end)} ${shortMonthYear.format(end)}` };
+}
+
 /** Today's calendar date in Asia/Kolkata as YYYY-MM-DD (the build runs on UTC; the audience does not). */
 export function todayIst(now: Date = new Date()): string {
   return isoParts.format(now); // en-CA formats as YYYY-MM-DD

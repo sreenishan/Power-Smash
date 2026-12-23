@@ -1976,3 +1976,9 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - **Clubs**: `api.public_competition_entry_clubs` (0036) gives the academy of named players in published draws, nothing for an entry with a protected player. The page model checks again. The read is optional, so the site builds before 0036 is applied. The admin gets the academy with the entry; a scorer never gets it for a masked player.
 - **Public pages**: "Print the draw" and print styles; the match list filters by round and has "In progress" apart from "Still to play" (a static page still never says "Live", D-113).
 - Not built: keeping one club apart inside groups (the brief asks for round 1 of a knockout only), third-place match, plate, qualifying.
+
+## D-157 Tournament tickets in the lists (2026-12-23)
+- The owner asked for a listing that tells a first-time visitor about a tournament at a glance, with another site's cards as a reference. The idea was taken (one wide row per tournament, date and place at once, a Register button), not the look: ours is a ticket with a lime date block cut on the slant of the logo. No carousel: it hides tournaments.
+- `src/lib/tournament-ticket.ts` decides what a ticket says; `TournamentCard.astro` only lays it out (container query, so one component serves wide, two-abreast and phone). The organizer's details (D-141, already public on the tournament's page and already checked) now also reach the lists.
+- Register only before the first day, never for a cancelled or postponed tournament, and for the owner's own records only with `showContact`. Nothing is guessed: missing details are left out.
+- "In 4 days" is counted at build time, like "Happening now" (D-030); the nightly deploy refreshes it.

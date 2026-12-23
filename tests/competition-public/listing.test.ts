@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TournamentRecord } from '../../src/content/tournaments';
 import { splitTournaments } from '../../src/content/tournaments';
-import { hrefLookup, listedTournaments } from '../../src/lib/competition/public/listing';
+import { detailsLookup, hrefLookup, listedTournaments } from '../../src/lib/competition/public/listing';
 import type { CompetitionSite, CompetitionTournamentPage } from '../../src/lib/competition/public/model';
 
 const owner = (over: Partial<TournamentRecord> = {}): TournamentRecord => ({
@@ -52,6 +52,12 @@ describe('listedTournaments', () => {
     const t = list[1]!.tournament;
     expect(t).toMatchObject({ name: 'Demo Cup 2026', startDate: '2026-12-27', endDate: '2026-12-28', venue: 'Test Arena', city: 'Mockpet', status: 'scheduled', showContact: false, contact: null, coveredByPowerSmash: false });
     expect(t.categories).toEqual(["Men's singles", "Women's doubles"]);
+  });
+
+  it("carries the organizer's details to the card (D-157), and none for the owner's own list", () => {
+    const details = { organization: 'Demo Club', categories: null, ageGroups: null, entryFee: '500', registrationDetails: null, registrationLink: 'https://example.com/r' };
+    const list = listedTournaments([owner()], site([comp({ details })]));
+    expect(list.map((x) => detailsLookup(list)(x.tournament))).toEqual([null, details]);
   });
 
   it('lists a tournament once when the owner also listed it (same address and first day)', () => {

@@ -1,0 +1,77 @@
+// What a tournament ticket says (D-157), as one pure function so a test can check it: when, where, what is played, what it costs and
+// how to enter, for a visitor who sees the tournament for the first time. Only what the organizer or the owner gave is shown; nothing
+// is guessed. The dates are IST calendar dates; "In 4 days" is counted at build time (the nightly deploy refreshes it, D-030).
+import { publicContact, tournamentPhase, tournamentStatusLabel, type TournamentPhase, type TournamentRecord } from '../content/tournaments';
+import type { ListingDetails } from './contracts/listing-details';
+import { dateBadge, daysBetween, formatDateRange, type DateBadge } from './dates';
+
+/** Category chips shown on a ticket; the rest is counted ("+3 more"). */
+export const TICKET_CATEGORIES = 6;
+
+export interface TournamentTicket {
+  phase: TournamentPhase;
+  /** The full date in words, for screen readers. */
+  when: string;
+  badge: DateBadge;
+  /** "Happening now", "Tomorrow", "In 4 days"; null when it is far away, over, cancelled or postponed. */
+  countdown: string | null;
+  status: 'Cancelled' | 'Postponed' | null;
+  /** Null when the record has none; `placeMissing` is true only while it still matters (not over, not cancelled). */
+  place: string | null;
+  placeMissing: boolean;
+  categories: string[];
+  moreCategories: number;
+  ageGroups: string | null;
+  entryFee: string | null;
+  organizer: string | null;
+  /** The organizer's https registration link, only before the first day and never for a cancelled or postponed tournament. */
+  registerUrl: string | null;
+  /** The words of the details button. */
+  detailsLabel: string;
+}
+
+const clean = (v: string | null | undefined): string | null => {
+  const t = v?.replace(/\s+/g, ' ').trim();
+  return t ? t : null;
+};
+const unique = (values: readonly (string | null)[]): string[] => {
+  const seen = new Set<string>();
+  return values.filter((v): v is string => {
+    if (v === null || seen.has(v.toLowerCase())) return false;
+    seen.add(v.toLowerCase());
+    return true;
+  });
+};
+
+function countdownText(t: TournamentRecord, phase: TournamentPhase, today: string): string | null {
+  if (phase === 'ongoing') return 'Happening now';
+  if (phase === 'past') return null;
+  const days = daysBetween(today, t.startDate);
+  return days === 1 ? 'Tomorrow' : days <= 30 ? `In ${days} days` : null;
+}
+
+export function tournamentTicket(t: TournamentRecord, details: ListingDetails | null, today: string): TournamentTicket {
+  const phase = tournamentPhase(t, today);
+  const status = tournamentStatusLabel(t);
+  const place = unique([clean(t.venue), clean(t.city), clean(t.district)]).join(', ') || null;
+  // the owner's categories first; the organizer's own words only when there are none
+  const own = unique(t.categories.map(clean));
+  const categories = own.length > 0 ? own : unique((details?.categories ?? '').split(/[,;\n]/).map(clean));
+  const open = phase === 'upcoming' && status === null;
+  return {
+    phase,
+    when: formatDateRange(t.startDate, t.endDate),
+    badge: dateBadge(t.startDate, t.endDate),
+    countdown: status === null ? countdownText(t, phase, today) : null,
+    status,
+    place,
+    placeMissing: place === null && phase !== 'past' && status !== 'Cancelled',
+    categories: categories.slice(0, TICKET_CATEGORIES),
+    moreCategories: Math.max(0, categories.length - TICKET_CATEGORIES),
+    ageGroups: clean(details?.ageGroups),
+    entryFee: phase === 'past' ? null : clean(details?.entryFee),
+    organizer: clean(t.organizerName) ?? clean(details?.organization),
+    registerUrl: open ? (publicContact(t)?.registrationUrl ?? details?.registrationLink ?? null) : null,
+    detailsLabel: open && clean(details?.registrationDetails) ? 'See how to enter' : 'See details',
+  };
+}

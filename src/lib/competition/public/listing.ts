@@ -12,6 +12,7 @@ import type { TournamentRecord, TournamentStatus } from '../../../content/tourna
 import { isIsoDate } from '../../dates';
 import { path } from '../../urls';
 import { CATEGORY_LABELS } from '../../archive/labels';
+import type { ListingDetails } from '../../contracts/listing-details';
 import type { CompetitionSite } from './model';
 
 export interface ListedTournament {
@@ -20,6 +21,8 @@ export interface ListedTournament {
   href: string | null;
   /** The approved poster's public address (D-139), or null. The owner's own list has none here. */
   posterUrl: string | null;
+  /** D-157: the organizer's own details (fee, categories, registration link; D-141 rules already applied), or null. */
+  details: ListingDetails | null;
 }
 
 const STATUS: Readonly<Record<string, TournamentStatus>> = { cancelled: 'cancelled', postponed: 'postponed' };
@@ -29,7 +32,7 @@ const LEVEL_LABELS: Readonly<Record<string, string>> = {
 
 /** The owner's list plus the approved admin tournaments, each with the address its card links to. */
 export function listedTournaments(owner: readonly TournamentRecord[], site: Pick<CompetitionSite, 'source' | 'tournaments'> & Partial<Pick<CompetitionSite, 'listOnly'>>): ListedTournament[] {
-  const out: ListedTournament[] = owner.map((t) => ({ tournament: t, href: path(`/tournaments/${t.slug}/`), posterUrl: null }));
+  const out: ListedTournament[] = owner.map((t) => ({ tournament: t, href: path(`/tournaments/${t.slug}/`), posterUrl: null, details: null }));
   if (site.source === 'seed') return out;
   const ownerKeys = new Set(owner.map((t) => `${t.slug}|${t.startDate}`));
   for (const c of site.tournaments) {
@@ -56,6 +59,7 @@ export function listedTournaments(owner: readonly TournamentRecord[], site: Pick
       },
       href: c.path,
       posterUrl: c.posterUrl ?? null,
+      details: c.details ?? null,
     });
   }
   for (const c of site.listOnly ?? []) {
@@ -81,6 +85,7 @@ export function listedTournaments(owner: readonly TournamentRecord[], site: Pick
       },
       href: c.path,
       posterUrl: c.posterUrl ?? null,
+      details: c.details ?? null,
     });
   }
   return out;
@@ -89,6 +94,12 @@ export function listedTournaments(owner: readonly TournamentRecord[], site: Pick
 /** A lookup from a card's record to its poster address (D-139); null when it has none. */
 export function posterLookup(list: readonly ListedTournament[]): (t: TournamentRecord) => string | null {
   const map = new Map(list.map((x) => [x.tournament, x.posterUrl] as const));
+  return (t) => map.get(t) ?? null;
+}
+
+/** A lookup from a card's record to the organizer's details (D-157); null when it has none. */
+export function detailsLookup(list: readonly ListedTournament[]): (t: TournamentRecord) => ListingDetails | null {
+  const map = new Map(list.map((x) => [x.tournament, x.details] as const));
   return (t) => map.get(t) ?? null;
 }
 

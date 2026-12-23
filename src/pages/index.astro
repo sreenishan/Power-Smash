@@ -32,7 +32,7 @@ import CompetitionSampleNotice from './competitions/_parts/CompetitionSampleNoti
 import { liveScoresInBuild } from '../lib/live-scores/in-build';
 import { loadCompetitionSite } from '../lib/competition/public/load';
 import { latestResults } from '../lib/competition/public/model';
-import { hrefLookup, listedTournaments, posterLookup } from '../lib/competition/public/listing';
+import { detailsLookup, hrefLookup, listedTournaments, posterLookup } from '../lib/competition/public/listing';
 
 assertValidTournaments();
 // The owner's list plus the tournaments approved in the admin (listing.ts): each card links to its own page or to its draws.
@@ -40,7 +40,9 @@ const competition = await loadCompetitionSite();
 const listed = listedTournaments(tournaments, competition);
 const hrefOf = hrefLookup(listed);
 const posterOf = posterLookup(listed);
-const { upcoming } = splitTournaments(listed.map((x) => x.tournament), todayIst());
+const detailsOf = detailsLookup(listed);
+const today = todayIst();
+const { upcoming } = splitTournaments(listed.map((x) => x.tournament), today);
 const teaserTournaments = upcoming.slice(0, 3);
 
 // D-024 suggests leading with tournament promotion, finals-day coverage (Essential) and the sponsor starter (Rally Partner).
@@ -183,8 +185,8 @@ const routes = [
     {teaserTournaments.length > 0 ? (
       <>
         <SectionHeading id="tournaments-title" title="Upcoming tournaments" />
-        <ul class="mt-8 grid gap-6 lg:grid-cols-3">
-          {teaserTournaments.map((t) => <li><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} /></li>)}
+        <ul class="mt-8 grid gap-5">
+          {teaserTournaments.map((t) => <li><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} today={today} /></li>)}
         </ul>
         <div class="ps-actions mt-8">
           <Button href={ROUTES.submitTournament} variant="primary">List your tournament - free</Button>
