@@ -33,7 +33,7 @@ import { parseSecretsText, printableName, realGit, secretsFileProblem } from './
 import { VERCEL_MISSING_TEXT, resolveLockedVercel } from './lib/vercel-cli.mjs';
 
 /** The Vercel CLI version this project uses everywhere (deploy.yml and preview.yml pin the same one). */
-export const VERCEL_CLI_VERSION = '65.2.0';
+export const VERCEL_CLI_VERSION = '69.1.0';
 
 /**
  * The line that explains a failed send. A tool may print warnings first (the Vercel CLI warns that the bare environment argument and
