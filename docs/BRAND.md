@@ -1,6 +1,6 @@
 # Brand kit (M0 draft)
 
-Status: **draft for the owner's approval (OT-23)**. Built in M0 from spec sections 5 and 19 and D-002.
+Status: **draft for the owner's approval (OT-23)**; the live site now uses the liquid glass look (next section after "What exists"). Built in M0 from spec sections 5 and 19 and D-002.
 Everything here is original work. There is no photo of a player and no broadcast, federation or third-party mark.
 Preview it on a phone: open `docs/brand-preview.html` (one file, no network needed).
 
@@ -29,6 +29,23 @@ The site works with the SVGs, but these need a raster and wait for an approved t
 Candidate routes, none tried: a one-off Node script with an approved package (for example `@resvg/resvg-js` or `sharp`), or
 the Microsoft Edge that ships with Windows 10 run headless (`msedge --headless --screenshot`), which needs no install but
 needs the lead's okay under rule 3. The SVGs are the masters; the rasters are derived.
+
+## Current look: liquid glass (live since 2026-12-19, D-142)
+
+**Read this first.** The live site and the admin use the liquid glass look, not the light M0 palette described in the rest of this file. `src/styles/glass.css` is loaded LAST by `global.css` and re-skins everything; edit it first. The older sections below stay as the record of the layer underneath (the tokens still exist in `src/styles/tokens.css`), and the contrast table further down was measured for that light palette, not for glass.
+
+- **Page:** near-black `--ps-charcoal` `#0B1013`, with a soft body gradient. One dark look for everyone (`color-scheme: dark`); the light and dark theme selectors all give the same colours.
+- **Surfaces:** every former white surface (cards, notes, light bands, light heroes) is dark see-through glass: `--ps-glass-tint` `rgb(18 26 30 / 0.62)` with a faint white gradient, a thin white edge and a soft inner shine. Solid fallback `--ps-glass-solid` `#141C20` when blur or transparency is off (including the phone's "reduce transparency" setting).
+- **Blur:** only on floating layers (header, phone menu, bottom bar, dialogs, toasts): 18px, 10px on phone-size screens. Cards and bands have no blur, so low-end phones stay fast.
+- **Text:** body `--ps-fog` `#E8EEEC`, secondary `--ps-mist` `#A7B6BA`, headings white.
+- **Accent:** electric lime `--ps-volt` `#C6F432` for links, focus rings and the main button (ink `#0B1416` text on it); hover `--ps-volt-hover` `#DAF87A`.
+- **Status colours:** green text `--ps-court-bright` `#5FD3A5`, amber `--ps-amber` `#F5B942` (waiting, check this), red text `--ps-live-bright` `#FF9B91`; each has a see-through tint for its background. LIVE badge fills stay `--ps-live` `#C62A1F`.
+- **Control edges:** inputs and outline buttons use `--ps-steel` `#6F8489` (3:1 or better).
+- **Kept white on purpose:** printable posters, the OBS score overlay and the authenticator QR code.
+
+**Contrast** (measured 2026-12-18 on the glass over the page, brightest corner / hovered; AA needs 4.5:1 for text, 3:1 for edges): fog 12.4 / 11.1, mist 7.0 / 6.2, volt 11.4 / 10.2, court-bright 7.9 / 7.0, live-bright 7.2 / 6.4, amber 8.3 / 7.4, white 14.6 / 13.0, steel edge 3.7 / 3.3; ink on the lime button 11.7 to 16.5; court-bright on its tint 6.0, live-bright on its tint 5.8. The source of these figures is the comment at the end of `src/styles/glass.css`.
+
+**Differences from the tables below:** `--ps-feather` is now `#ECFDF5` and `--ps-border` `#BBF7D0` in `tokens.css` (both used only on the few remaining light surfaces); the page is no longer feather. Spec section 5.3 also still describes the earlier palette.
 
 ## Colour tokens
 
