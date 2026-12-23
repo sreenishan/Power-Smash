@@ -12,6 +12,8 @@ import { BackLink, H2, OwnerJob, PublicSwitchNote, useCompetitionCaps } from './
 const EventDetail = lazy(() => import('./EventDetail').then((m) => ({ default: m.EventDetail })));
 const EventForm = lazy(() => import('./EventForm').then((m) => ({ default: m.EventFormScreen })));
 const TournamentSchedule = lazy(() => import('./Schedule').then((m) => ({ default: m.TournamentSchedule })));
+const DrawSheet = lazy(() => import('./DrawSheet').then((m) => ({ default: m.DrawSheet })));
+const OrderOfPlay = lazy(() => import('./OrderOfPlay').then((m) => ({ default: m.OrderOfPlay })));
 const Rankings = lazy(() => import('./Rankings').then((m) => ({ default: m.Rankings })));
 
 function useCompView(): CompView {
@@ -44,6 +46,8 @@ export function Competitions() {
       {v.view === 'newEvent' ? (caps.addEvent ? <EventForm key={`new-${v.tournamentId}`} tournamentId={v.tournamentId} eventId={null} /> : ownerJob(EVENT_SETUP_IS_ORGANIZERS)) : null}
       {v.view === 'editEvent' ? (caps.editEvent ? <EventForm key={`edit-${v.eventId}`} tournamentId={null} eventId={v.eventId} /> : ownerJob(EVENT_SETUP_IS_ORGANIZERS)) : null}
       {v.view === 'tournament' ? <TournamentSchedule key={v.tournamentId} tournamentId={v.tournamentId} /> : null}
+      {v.view === 'sheet' ? <DrawSheet key={v.eventId} eventId={v.eventId} /> : null}
+      {v.view === 'order' ? <OrderOfPlay key={v.tournamentId} tournamentId={v.tournamentId} /> : null}
       {v.view === 'rankings' ? (caps.rankings ? <Rankings /> : ownerJob(RANKINGS_ARE_OWNERS)) : null}
     </Suspense>
   );
@@ -107,10 +111,11 @@ function TournamentCard({ t }: { t: CompetitionTournamentDto }) {
           {t.events.map((e) => <EventRow key={e.id} e={e} />)}
         </ul>
       )}
-      {caps.addEvent || caps.courts || caps.schedule ? (
+      {t.events.length > 0 || caps.addEvent || caps.courts || caps.schedule ? (
         <div className="mt-4 grid grid-cols-1 gap-2 border-t border-line pt-4 sm:flex sm:flex-wrap">
           {caps.addEvent ? <a href={compHash({ view: 'newEvent', tournamentId: t.id })} className={btnCls('primary', true)}>Add an event</a> : null}
           {caps.courts || caps.schedule ? <a href={compHash({ view: 'tournament', tournamentId: t.id })} className={btnCls('quiet', true)}>Courts and schedule</a> : null}
+          {t.events.length > 0 ? <a href={compHash({ view: 'order', tournamentId: t.id })} className={btnCls('quiet', true)}>Order of play</a> : null}
         </div>
       ) : null}
     </article>

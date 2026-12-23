@@ -38,6 +38,8 @@ import type {
 } from '../db';
 import {
   eventLabel,
+  sideClub,
+  sideHasProtected,
   type BracketMatchView,
   type BracketRoundView,
   type EntryItem,
@@ -51,7 +53,7 @@ import { tournamentFigures, tournamentPhase, type TournamentFigures, type Tourna
 import { eventIsJunior, publicSide, rankingIsShowable, rankingRowIsShowable, type ProtectEvent, type SideFace } from './protect';
 import { computeStandings, type StandingResult, type StandingRow } from './standings';
 import { knockoutPodium, roundRobinPodium, type Podium } from './podium';
-import type { CompetitionEventRow, CompetitionSource, CompetitionTournamentRow, RawCompetitionData } from './provider';
+import type { CompetitionEventRow, CompetitionSource, CompetitionTournamentRow, EntryClubRow, RawCompetitionData } from './provider';
 
 export interface ResultView {
   id: string;
@@ -244,6 +246,7 @@ interface EventContext {
   slots: PublicCompetitionDrawSlot[];
   matches: PublicCompetitionMatch[];
   gamesByMatch: Map<string, PublicCompetitionMatchGame[]>;
+  clubs: ReadonlyMap<string, EntryClubRow>;
 }
 
 function buildEventParts(ctx: EventContext) {
@@ -255,10 +258,23 @@ function buildEventParts(ctx: EventContext) {
     if (m.side_a_entry && !faces.has(m.side_a_entry)) faces.set(m.side_a_entry, { face: sideFace(m, 'A'), seed: null });
     if (m.side_b_entry && !faces.has(m.side_b_entry)) faces.set(m.side_b_entry, { face: sideFace(m, 'B'), seed: null });
   }
-  const playersOf = (entryId: string | null): PlayerRef[] => publicSide(entryId ? faces.get(entryId)?.face : null, ev);
+  // D-156: a club is added only to a side the page names in full (publicSide decided), never beside "Protected player"
+  const playersOf = (entryId: string | null): PlayerRef[] => {
+    const players = publicSide(entryId ? faces.get(entryId)?.face : null, ev);
+    const row = entryId ? ctx.clubs.get(entryId) : undefined;
+    if (!row || sideHasProtected(players)) return players;
+    return players.map((p, i) => {
+      const club = (i === 0 ? row.player1_club : row.player2_club)?.trim();
+      return club ? { ...p, club } : p;
+    });
+  };
   const gamesOf = (matchId: string, swap: boolean): GameScore[] =>
     (ctx.gamesByMatch.get(matchId) ?? []).map((g) => (swap ? { a: g.points_b, b: g.points_a } : { a: g.points_a, b: g.points_b }));
-  const entryItem = (s: PublicCompetitionDrawSlot): EntryItem => ({ id: s.entry_id as string, players: playersOf(s.entry_id), seed: s.seed });
+  const entryItem = (s: PublicCompetitionDrawSlot): EntryItem => {
+    const players = playersOf(s.entry_id);
+    const club = sideClub(players);
+    return { id: s.entry_id as string, players, seed: s.seed, ...(club ? { club } : {}) };
+  };
 
   const drawn = ctx.slots.filter((s) => s.entry_id !== null && s.is_bye !== true);
   const entries = drawn.map(entryItem);
@@ -532,6 +548,7 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
     tournamentsById.set(t.id, t);
   }
 
+  const clubs = new Map((raw.entryClubs ?? []).map((c) => [c.entry_id, c]));
   const slotsByDraw = groupBy(raw.slots, (s) => s.draw_id);
   const drawByEvent = new Map(raw.draws.map((d) => [d.event_id, d]));
   const matchesByEvent = groupBy(raw.matches, (m) => m.event_id);
@@ -579,6 +596,7 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
       slots: draw ? [...(slotsByDraw.get(draw.id) ?? [])] : [],
       matches: [...(matchesByEvent.get(e.id) ?? [])],
       gamesByMatch,
+      clubs,
     });
     page.events.push({
       id: e.id,

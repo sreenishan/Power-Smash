@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { knockoutLinesFromStandings, storedKnockoutLines } from '../../src/lib/admin/competition/draw';
 import type { CompMatchRow } from '../../src/lib/admin/competition/types';
+import { sheetBracket, sheetGroups } from '../../src/admin/screens/competition/logic';
 import { computeStandings } from '../../src/lib/competition/public/standings';
 import { MemoryAdminStore, SEED } from '../../src/lib/admin/memory-store';
 import { makeHandler, makeKeys, NOW, req, signToken } from './_helpers';
@@ -87,5 +88,14 @@ describe('make the knockout (D-150, through the handler)', () => {
     const final = detail.matches.find((x: { roundCode: string }) => x.roundCode === 'F');
     const semiWinners = semis.map((m: { sideA: string; sideB: string }) => ((strength.get(m.sideA) ?? 0) < (strength.get(m.sideB) ?? 0) ? m.sideA : m.sideB));
     expect([final.sideA, final.sideB].sort()).toEqual(semiWinners.sort());
+
+    // D-156: the draw sheet of the same event: both groups as full tables, then the knockout with its own match numbers
+    const groups = sheetGroups(detail, 'owner');
+    expect(groups.map((g) => [g.label, g.rows.length])).toEqual([['Group A', 3], ['Group B', 3]]);
+    expect(groups[0]!.rows.map((r) => r.position).sort()).toEqual(['1', '2', '3']);
+    const sheet = sheetBracket(detail, 'owner');
+    expect(sheet.map((c) => c.matches.length)).toEqual([2, 1]);
+    expect(sheet[0]!.matches.every((m) => m.winner)).toBe(true);
+    expect(sheet[1]!.matches[0]).toMatchObject({ matchNumber: final.matchNumber, a: { kind: 'entry' }, b: { kind: 'entry' } });
   });
 });

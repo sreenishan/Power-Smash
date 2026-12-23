@@ -24,6 +24,8 @@ export const PROTECTED_LABEL = 'Protected player';
 export interface PlayerRef {
   name?: string | null;
   protected?: boolean | null;
+  /** The club or academy, shown only when the whole side may be named (sideClub). */
+  club?: string | null;
 }
 
 /** True unless the caller said, explicitly, that this player is not protected (fail closed). */
@@ -48,6 +50,13 @@ export function sideName(players: readonly PlayerRef[] | null | undefined): stri
 /** True when any player on the side is protected (the component then hides extra details such as the club). */
 export function sideHasProtected(players: readonly PlayerRef[] | null | undefined): boolean {
   return !players || players.length === 0 || players.some(isProtectedPlayer);
+}
+
+/** The club of a side (each club once, joined with " / "), or '' when unknown or when any player on the side is protected (D-012). */
+export function sideClub(players: readonly PlayerRef[] | null | undefined): string {
+  if (sideHasProtected(players)) return '';
+  const clubs = (players ?? []).map((p) => (p.club ?? '').trim().replace(/\s+/g, ' ')).filter((c) => c !== '');
+  return clubs.filter((c, i) => clubs.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i).join(' / ');
 }
 
 export const BYE_LABEL = 'Bye';
@@ -93,6 +102,11 @@ export function bracketRoundRank(code: string): number {
   if (i >= 0) return i;
   if (code === '3P') return knockout.length;
   return knockout.length + 1 + Math.max(0, ROUND_ORDER.indexOf(code));
+}
+
+/** Order of rounds as they are played: groups and leagues first, then the knockout rounds (for the round filters, D-156). */
+export function playRoundRank(code: string): number {
+  return code === 'group' || code === 'league' ? -1 : bracketRoundRank(code);
 }
 
 // ------------------------------------------------------------------ India time
@@ -281,6 +295,8 @@ export interface BracketMatchView {
   games?: readonly GameScore[] | null;
   /** When the match is (or was) on court: an ISO instant with a zone; anything else is ignored. */
   startsAt?: string | null;
+  /** The organiser's match number in the event. */
+  matchNumber?: number | null;
   /** Court label as stored ("1", "Centre court"); shown only when set. */
   court?: string | number | null;
 }
@@ -327,14 +343,19 @@ export function isByeMatch(m: BracketMatchView): boolean {
 
 /** One readable sentence for a bracket match (used as the accessible name of its list item). */
 export function bracketMatchSummary(m: BracketMatchView): string {
-  const a = `${seedText(m.a.kind === 'entry' ? m.a.seed : null)} ${slotText(m.a)}`.trim();
-  const b = `${seedText(m.b.kind === 'entry' ? m.b.seed : null)} ${slotText(m.b)}`.trim();
+  const short = (s: SlotView): string => `${seedText(s.kind === 'entry' ? s.seed : null)} ${slotText(s)}`.trim();
+  const line = (s: SlotView): string => {
+    const club = s.kind === 'entry' ? sideClub(s.players) : '';
+    return club ? `${short(s)} (${club})` : short(s);
+  };
+  const a = line(m.a);
+  const b = line(m.b);
   if (m.a.kind === 'bye' && m.b.kind === 'bye') return 'No match (both lines empty)';
   if (isByeMatch(m)) return `${m.a.kind === 'bye' ? b : a} advances without a match (bye)`;
   const parts = [`${a} versus ${b}`];
   const winA = isWinner('A', m.winner, m.status);
   const winB = isWinner('B', m.winner, m.status);
-  if (winA || winB) parts.push(`winner ${winA ? a : b}`);
+  if (winA || winB) parts.push(`winner ${short(winA ? m.a : m.b)}`);
   const note = outcomeNote(m.status);
   if (note) parts.push(note.toLowerCase());
   const score = gamesText(m.games);

@@ -14,6 +14,7 @@
 // - All logic lives in ./helpers.ts (tested in tests/competition-ui/); this file is markup only.
 import Check from '@lucide/astro/icons/check';
 import MoveHorizontal from '@lucide/astro/icons/move-horizontal';
+import Printer from '@lucide/astro/icons/printer';
 import {
   BYE_LABEL,
   bracketColumns,
@@ -24,6 +25,7 @@ import {
   isWinner,
   outcomeNote,
   seedText,
+  sideClub,
   slotText,
   statusText,
   type BracketRoundView,
@@ -35,10 +37,12 @@ interface Props {
   /** Visible heading of the bracket, for example the event name ("Men's singles"). */
   title: string;
   rounds: readonly BracketRoundView[];
+  /** Printed above the draw on paper only (the tournament and event), where the page around it is left out. */
+  printTitle?: string;
   headingLevel?: 2 | 3;
   id?: string;
 }
-const { title, rounds, headingLevel = 2, id = 'bracket' } = Astro.props;
+const { title, rounds, printTitle, headingLevel = 2, id = 'bracket' } = Astro.props;
 const Tag = headingLevel === 3 ? 'h3' : 'h2';
 const RoundTag = headingLevel === 3 ? 'h4' : 'h3';
 const columns = bracketColumns(rounds);
@@ -47,10 +51,13 @@ const hintId = `${id}-hint`;
 // A doubles pair prints one player per line; the slash stays in the text, glued to the first name by a no-break space.
 const players = (name: string): string[] => name.split(' / ');
 const seedOf = (s: SlotView): string => (s.kind === 'entry' ? seedText(s.seed) : '');
+// D-156: the club under the name; never for a side with a protected player (sideClub).
+const clubOf = (s: SlotView): string => (s.kind === 'entry' ? sideClub(s.players) : '');
 // Connector lines only between two rounds where the later one has exactly half the matches (a clean knockout step).
 const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.matches.length * 2 === columns[i]!.matches.length;
 ---
 <section class="ps-bracket" aria-labelledby={headingId} data-bracket>
+  {printTitle && <p class="ps-bracket-printtitle">{printTitle}</p>}
   <Tag id={headingId} class:list={{ 'text-h3': headingLevel === 3 }}>{title}</Tag>
   <span aria-hidden="true" class:list={['ps-rule', { 'ps-rule-sm': headingLevel === 3 }]}></span>
   {columns.length === 0 ? (
@@ -69,6 +76,7 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
           <input type="search" autocomplete="off" maxlength="60" placeholder="Type a name" data-find class="min-h-[3rem] w-full rounded-md border-2 border-line-strong bg-page px-3 text-body ps-transition hover:border-ps-ink focus-visible:border-ps-court" />
         </label>
         <p class="text-small text-fg-muted" aria-live="polite" data-find-count></p>
+        <div><button type="button" class="ps-btn ps-btn-quiet ps-btn-sm" data-print-draw><Printer size={18} aria-hidden="true" />Print the draw</button></div>
       </div>
       <p id={hintId} class="ps-bracket-hint">
         <MoveHorizontal size={18} aria-hidden="true" />
@@ -99,7 +107,10 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
                             <>
                               <p class="ps-bracket-line">
                                 <span class="ps-bracket-seed ps-num">{seedOf(real)}</span>
-                                <span class="ps-bracket-name">{players(slotText(real)).map((p, i, all) => <span>{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}</span>
+                                <span class="ps-bracket-who">
+                                  <span class="ps-bracket-name">{players(slotText(real)).map((p, i, all) => <span>{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}</span>
+                                  {clubOf(real) && <span class="ps-bracket-club">{clubOf(real)}</span>}
+                                </span>
                               </p>
                               <p class="ps-bracket-note">{m.a.kind === 'bye' && m.b.kind === 'bye' ? 'No match' : `${BYE_LABEL}: advances without a match`}</p>
                             </>
@@ -110,7 +121,10 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
                                 return (
                                   <p class:list={['ps-bracket-line', { 'ps-bracket-winner': win }]}>
                                     <span class="ps-bracket-seed ps-num">{seedOf(slot)}</span>
-                                    <span class="ps-bracket-name">{players(slotText(slot)).map((p, i, all) => <span>{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}</span>
+                                    <span class="ps-bracket-who">
+                                  <span class="ps-bracket-name">{players(slotText(slot)).map((p, i, all) => <span>{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}</span>
+                                  {clubOf(slot) && <span class="ps-bracket-club">{clubOf(slot)}</span>}
+                                </span>
                                     <span class="ps-bracket-mark">{win && <Check size={16} stroke-width={3} />}</span>
                                     {games.length > 0 && (
                                       <span class="ps-bracket-games">
@@ -365,6 +379,21 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
     font-size: 0.875rem;
     font-weight: 500;
   }
+  .ps-bracket-who {
+    min-width: 0;
+  }
+  .ps-bracket-club {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ps-text-caption);
+    line-height: 1.25;
+    color: var(--ps-fg-muted);
+  }
+  .ps-bracket-printtitle {
+    display: none;
+  }
   .ps-bracket-mark {
     display: inline-flex;
     color: var(--ps-link);
@@ -446,6 +475,109 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
   @media (forced-colors: active) {
     .ps-bracket-winner {
       border-left: 3px solid CanvasText;
+    }
+  }
+
+  /* Paper (D-156): black on white, every round across the sheet, no scrolling region and no tools. */
+  @media print {
+    .ps-bracket {
+      --ps-line: #999;
+      --ps-line-strong: #666;
+      --ps-surface: #fff;
+      --ps-heading: #000;
+      --ps-fg: #000;
+      --ps-fg-muted: #333;
+      --ps-link: #000;
+      color: #000;
+    }
+    .ps-bracket-printtitle {
+      display: block;
+      margin: 0 0 0.25rem;
+      font-weight: 700;
+    }
+    .ps-bracket-tools,
+    .ps-bracket-hint {
+      display: none;
+    }
+    .ps-bracket-scroll {
+      --ps-bracket-gap: 1rem;
+      margin-top: 0.5rem;
+      padding: 0;
+      overflow: visible;
+      mask-image: none;
+      animation: none !important;
+    }
+    .ps-bracket-rounds {
+      min-width: 0;
+    }
+    .ps-bracket-round {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+    }
+    .ps-bracket-round-title {
+      font-size: 0.625rem;
+    }
+    .ps-bracket-slot {
+      padding-block: 0.0625rem;
+      opacity: 1 !important;
+      break-inside: avoid;
+    }
+    .ps-bracket-match {
+      padding: 0;
+      box-shadow: none;
+      outline: none !important;
+    }
+    .ps-bracket-line {
+      grid-template-columns: 1.25rem minmax(0, 1fr) 0.75rem auto;
+      column-gap: 0.125rem;
+      min-height: 0;
+      padding: 0.0625rem 0.25rem;
+      line-height: 1.15;
+    }
+    .ps-bracket-name {
+      font-size: 0.625rem;
+    }
+    .ps-bracket-club,
+    .ps-bracket-seed,
+    .ps-bracket-note {
+      font-size: 0.5rem;
+    }
+    .ps-bracket-note {
+      margin-top: 0;
+      padding: 0.0625rem 0.25rem 0 1.5rem;
+      letter-spacing: 0;
+    }
+    .ps-bracket-games {
+      grid-auto-columns: 0.875rem;
+      column-gap: 0.125rem;
+      font-size: 0.625rem;
+    }
+  }
+</style>
+
+<style is:global>
+  /* "Print the draw" puts data-print-draw on <html> while it prints: only the way down to the bracket stays, landscape. */
+  @page ps-draw {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  @media print {
+    html[data-print-draw] {
+      page: ps-draw;
+    }
+    html[data-print-draw],
+    html[data-print-draw] body {
+      background: #fff !important;
+    }
+    html[data-print-draw] body *:not(:has([data-bracket]), [data-bracket], [data-bracket] *) {
+      display: none !important;
+    }
+    html[data-print-draw] body *:has([data-bracket]) {
+      margin: 0 !important;
+      padding: 0 !important;
+      max-width: none !important;
+      background: none !important;
     }
   }
 </style>

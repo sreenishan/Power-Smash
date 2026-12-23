@@ -70,6 +70,8 @@ export interface RawCompetitionData {
   listOnly?: readonly CompetitionTournamentRow[];
   /** D-141: the organizer's listing details of shown tournaments (api.public_tournament_listing_details, 0031). */
   listingDetails?: readonly TournamentListingDetailsRow[];
+  /** D-156: clubs of named players in published draws (api.public_competition_entry_clubs, 0036). */
+  entryClubs?: readonly EntryClubRow[];
   /** Instant (ISO 8601) the snapshot was taken. Injected, never read from a clock inside the model. */
   generatedAt: string;
 }
@@ -87,6 +89,14 @@ export interface TournamentListingDetailsRow {
   registration_url: string | null;
 }
 export const LISTING_DETAILS_COLUMNS = ['tournament_id', 'organization', 'categories_text', 'age_groups_text', 'entry_fee', 'registration_details', 'registration_url'] as const satisfies readonly (keyof TournamentListingDetailsRow)[];
+
+/** One row of api.public_competition_entry_clubs (0036, D-156): only entries the site may name. */
+export interface EntryClubRow {
+  entry_id: string;
+  player1_club: string | null;
+  player2_club: string | null;
+}
+export const ENTRY_CLUB_COLUMNS = ['entry_id', 'player1_club', 'player2_club'] as const satisfies readonly (keyof EntryClubRow)[];
 
 export interface CompetitionProvider {
   /** `seed` or `supabase`. The pages show the sample-data notice when this is `seed`, and the strict build refuses it. */

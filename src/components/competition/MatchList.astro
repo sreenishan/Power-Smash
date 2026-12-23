@@ -1,6 +1,6 @@
 ---
 // Every match of a tournament by day (tournament platform phase 1, the /competitions/<slug>/matches/ page). Server-rendered list;
-// a small script (below) adds filters for event, court, player name and finished / to play. Without JavaScript every match is
+// a small script (below) adds filters for event, round, court, player name and to play / in progress / finished. Without JavaScript every match is
 // listed and the filter form stays hidden, so nothing depends on the script.
 // - One row per match: time and court, the event (a link to its page), round and match number, both sides, and either the score
 //   (confirmed results only, winner marked with a tick and the word "won") or the status as text. A static page never says "Live":
@@ -14,7 +14,7 @@ import Clock from '@lucide/astro/icons/clock';
 import MapPin from '@lucide/astro/icons/map-pin';
 import StatusBadge from './StatusBadge.astro';
 import MatchFilterScript from './interactive/MatchFilterScript.astro';
-import { courtText, gamesText, matchNumberText, matchStatusTone, roundLabel, sideName, statusText, formatTimeIst, TIME_TBC_LABEL, type PlayerRef } from './helpers';
+import { courtText, gamesText, matchNumberText, matchStatusTone, playRoundRank, roundLabel, sideName, statusText, formatTimeIst, TIME_TBC_LABEL, type PlayerRef } from './helpers';
 import type { MatchDay } from '../../lib/competition/public/overview';
 import type { GameScore, MatchStatus, Side } from '../../lib/competition/types';
 
@@ -47,7 +47,13 @@ const total = days.reduce((n, d) => n + d.items.length, 0);
 const courts = [...new Set(days.flatMap((d) => d.items.map((m) => courtText(m.court))))].sort((x, y) => x.localeCompare(y, 'en-IN', { numeric: true }));
 const time = (m: Item): string => (m.startsAt ? formatTimeIst(m.startsAt) : null) || TIME_TBC_LABEL;
 const finished = (m: Item): boolean => m.confirmed || ['completed', 'walkover', 'retired', 'abandoned', 'cancelled'].includes(m.status);
+const state = (m: Item): string => (finished(m) ? 'done' : m.status === 'live' || m.status === 'paused' ? 'playing' : 'toplay');
 const roundText = (m: Item): string => (m.round === 'group' && m.group ? `Group ${m.group}` : roundLabel(m.round));
+// D-156: groups first (A, B, ...), then the knockout rounds in playing order
+const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m), m] as const)).entries()]
+  .filter(([text]) => text !== '')
+  .sort(([x, a], [y, b]) => playRoundRank(a.round) - playRoundRank(b.round) || x.localeCompare(y, 'en-IN', { numeric: true }))
+  .map(([text]) => text);
 ---
 <div class="ps-matches" data-match-list>
   <form class="ps-card ps-matches-filters" aria-label="Filter the matches" data-match-filters hidden>
@@ -61,6 +67,15 @@ const roundText = (m: Item): string => (m.round === 'group' && m.group ? `Group 
         <select id="mf-event" name="event">
           <option value="">All events</option>
           {events.map((e) => <option value={e.code}>{e.title}</option>)}
+        </select>
+      </div>
+    )}
+    {rounds.length > 1 && (
+      <div class="ps-matches-field">
+        <label for="mf-round">Round</label>
+        <select id="mf-round" name="round">
+          <option value="">All rounds</option>
+          {rounds.map((r) => <option value={r}>{r}</option>)}
         </select>
       </div>
     )}
@@ -78,6 +93,7 @@ const roundText = (m: Item): string => (m.round === 'group' && m.group ? `Group 
       <select id="mf-state" name="state">
         <option value="">All matches</option>
         <option value="toplay">Still to play</option>
+        <option value="playing">In progress</option>
         <option value="done">Finished</option>
       </select>
     </div>
@@ -102,7 +118,8 @@ const roundText = (m: Item): string => (m.round === 'group' && m.group ? `Group 
               data-match={m.id}
               data-event={m.eventCode}
               data-court={courtText(m.court)}
-              data-state={finished(m) ? 'done' : 'toplay'}
+              data-round={roundText(m)}
+              data-state={state(m)}
               data-names={`${a} ${b}`.toLowerCase()}
             >
               <div class="ps-matches-when">
@@ -152,7 +169,7 @@ const roundText = (m: Item): string => (m.round === 'group' && m.group ? `Group 
   }
   @media (min-width: 48rem) {
     .ps-matches-filters {
-      grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(9rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
     }
   }
   .ps-matches-field {
@@ -171,7 +188,7 @@ const roundText = (m: Item): string => (m.round === 'group' && m.group ? `Group 
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--ps-line-strong);
     border-radius: var(--ps-radius-md);
-    background: var(--ps-white);
+    background: var(--ps-bg);
     color: var(--ps-fg);
     font: inherit;
   }

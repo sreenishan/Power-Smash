@@ -72,7 +72,7 @@ begin
   if exists (select 1 from pg_class cl join pg_namespace n on n.oid = cl.relnamespace where n.nspname = 'api' and cl.relkind in ('r', 'v', 'm', 'f', 'p') and cl.relname <> all (views || array['public_products', 'public_live_settings', 'public_live_past_streams',
     'public_competition_events', 'public_competition_draws', 'public_competition_draw_slots', 'public_competition_matches',
     'public_competition_match_games', 'public_competition_rankings', 'public_registration_events', 'public_registration_payment', 'public_competition_live',
-    'public_international_events', 'public_site_notices', 'public_notify_settings', 'public_tournament_listing_details'])) then
+    'public_international_events', 'public_site_notices', 'public_notify_settings', 'public_tournament_listing_details', 'public_competition_entry_clubs'])) then
     raise exception 'ASSERT FAIL: schema api holds an object that is not one of the seven archive views or a named later view';
   end if;
   if exists (select 1 from pg_proc pr join pg_namespace n on n.oid = pr.pronamespace where n.nspname = 'api') then
