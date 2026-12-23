@@ -11,7 +11,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 | Create, edit, manage tournaments (name, venue, dates, description, registration details) | Done | Admin Tournaments: New tournament, Details, Edit page details (D-102, D-140, D-141) |
 | Many tournaments | Done | |
 | Status: draft (pending), published, rejected, hidden | Done | Approve / Reject / Hide (D-103, D-137) |
-| Status: completed, cancelled, back to on/upcoming | Done, live (D-146) | Tournaments screen, approved card. Needs migration 0032 applied (owner approval) before it works on the live admin |
+| Status: completed, cancelled, back to on/upcoming | Done, live (D-146) | Tournaments screen, approved card. Migration 0032 applied 2026-12-21 |
 | Organizer details prefill for tournaments approved before D-141 | Later | Owner fills "Edit page details" by hand meanwhile |
 
 ## 2. Players
@@ -82,7 +82,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 | /api/ai-search had no origin check, rate limit or body cap (spends the Groq quota) | Medium | **Done today** (D-147): same-origin only, 10 a minute per address, 300 an hour in all, 2 KB body |
 | Moving a match by hand could double-book a court | Medium | **Done today** (D-145) |
 | A loser could be placed in a later round by hand | Medium | **Done today** (D-148) |
-| Old archive functions (0006) do not check the owner inside the database | Medium (defence in depth) | **Done today** (D-153, migration 0033, nine functions; not applied yet) |
+| Old archive functions (0006) do not check the owner inside the database | Medium (defence in depth) | **Done today** (D-153, migration 0033, nine functions; applied 2026-12-21) |
 | /api/event has only a per-instance limit | Medium | **Done today** (D-153): 600 an hour per address and 20,000 a day in all, kept in the database |
 | Live score broadcast channels are public: someone with the public key could push fake scores to other visitors' screens (display only, the database is safe) | Medium | **Needs owner**: switch the Realtime channel to private in Supabase (dashboard setting plus a small code change) |
 | Free-text entry info on tournaments has no phone/email check in SQL | Low | **Done today** (0033, new or changed rows) |
@@ -92,7 +92,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 ## 9. Blocked on the owner
 
 1. **Merge `feature/finish-platform` to main and deploy** (production): needs the owner's yes.
-2. **Apply migrations 0032, then 0033** in the Supabase SQL editor, each followed by its check in `supabase/checks/` (expect `ok: ...assertions passed`). Until 0032 is applied, the completed/cancelled buttons on the live admin answer with an error.
+2. ~~Apply migrations 0032 and 0033~~ **Done 2026-12-21**: both applied in the Supabase SQL editor (file fingerprints checked before each run); both self-checks answered `ok`; afterwards 1 owner, no test rows left. The 0033 self-check had one wrong function signature (5 arguments for `admin_set_age_status` instead of 6), fixed before it was run.
 3. Razorpay online entry fees: needs the owner's Razorpay account, KYC and keys (not started).
 4. Legal wording switches (posters, organizer details, saved drafts, Turnstile): owner and lawyer.
 5. G K N S / POWER SMASH organizer details: owner fills "Edit page details".
