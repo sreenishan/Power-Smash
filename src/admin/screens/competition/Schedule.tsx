@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { CompetitionTournamentDto, ScheduleResultDto } from '../../../lib/admin/competition/types';
 import { formatDate, isIsoDate } from '../../../lib/dates';
 import { formatTimeIst, istDateOf } from '../../../components/competition/helpers';
-import { Badge, Button, Confirm, Empty, Field, LoadState, cardCls, inputCls, useAdmin, useAsync } from '../../ui';
+import { Badge, btnCls, Button, Confirm, Empty, Field, LoadState, cardCls, inputCls, useAdmin, useAsync } from '../../ui';
 import { COMP_LIMITS, compHash, eventTitle, includedIds, parseInRange, toggleLeftOut, windowsProblems, type WindowDraft } from './logic';
 import { BackLink, ErrorText, H2, Input, Note, OwnerJob, PublicSwitchNote, useAction, useCompetitionCaps, byRole } from './shared';
 
@@ -30,6 +30,7 @@ export function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
           <>
             <h2 className="text-h3 font-bold text-heading">{t.name}: courts and schedule</h2>
             <PublicSwitchNote />
+            <p><a href={compHash({ view: 'order', tournamentId: t.id })} className={btnCls('quiet', true)}>See the order of play</a></p>
             <Courts tournamentId={t.id} />
             {caps.schedule ? <Planner t={t} /> : null}
           </>
@@ -128,7 +129,7 @@ function Planner({ t }: { t: CompetitionTournamentDto }) {
   const courtsQ = useAsync(() => client.competitionCourts({ tournamentId: t.id }), [t.id]);
   const courts = [...(courtsQ.data?.courts ?? [])].sort((a, b) => a.sort - b.sort);
   const [windows, setWindows] = useState<WindowDraft[]>(() => [{ date: t.startDate && isIsoDate(t.startDate) ? t.startDate : '', start: '', end: '' }]);
-  const [duration, setDuration] = useState('');
+  const [duration, setDuration] = useState('30');
   const [rest, setRest] = useState('');
   // The boxes the owner UNticked: a court or event added later is ticked by default.
   const [eventsLeftOut, setEventsLeftOut] = useState<string[]>([]);
@@ -198,7 +199,7 @@ function Planner({ t }: { t: CompetitionTournamentDto }) {
         </fieldset>
         <ErrorText id="plan-windows-error" text={act.fields['windows']} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="One match takes (minutes)" htmlFor="plan-duration" hint={`For example 30. ${COMP_LIMITS.durationMinutes.min} to ${COMP_LIMITS.durationMinutes.max}.`}>
+          <Field label="One match takes (minutes)" htmlFor="plan-duration" hint={`Usually 30. ${COMP_LIMITS.durationMinutes.min} to ${COMP_LIMITS.durationMinutes.max}.`}>
             <Input id="plan-duration" value={duration} inputMode="numeric" maxLength={3} onChange={(v) => { setDuration(v); setPlan(null); }} error={act.fields['duration']} />
           </Field>
           <Field label="Rest between a player's matches (minutes)" htmlFor="plan-rest" hint={`For example 20. ${COMP_LIMITS.restMinutes.min} to ${COMP_LIMITS.restMinutes.max}.`}>

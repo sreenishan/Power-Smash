@@ -32,7 +32,7 @@ import type {
   PublicCompetitionMatchGame,
   PublicCompetitionRanking,
 } from '../db';
-import type { CompetitionEventRow, CompetitionProvider, CompetitionTournamentRow, RawCompetitionData } from './provider';
+import type { CompetitionEventRow, CompetitionProvider, CompetitionTournamentRow, EntryClubRow, RawCompetitionData } from './provider';
 
 export const SEED_GENERATED_AT = '2026-10-30T06:30:00.000Z';
 
@@ -256,6 +256,15 @@ export const SEED_COMPETITION_RANKINGS: readonly PublicCompetitionRanking[] = [
   rank('rs-bs', 'Sample junior ladder', 'BS', 'U15', 1, 80, 2, 'Trial Junior Leak', false),
 ];
 
+/** Clubs (D-156). The junior row is deliberately leaky (the SQL never returns it); the page model must still hide it. */
+export const SEED_ENTRY_CLUBS: readonly EntryClubRow[] = [
+  { entry_id: 'en-ms-1', player1_club: 'Demo Smash Academy', player2_club: null },
+  { entry_id: 'en-ms-2', player1_club: 'Sample Shuttle Club', player2_club: null },
+  { entry_id: 'en-wd-1', player1_club: 'Demo Smash Academy', player2_club: 'Sample Shuttle Club' },
+  { entry_id: 'en-wd-2', player1_club: 'Mock Feathers', player2_club: 'Mock Feathers' },
+  { entry_id: 'en-bs-4', player1_club: 'Trial Junior Club', player2_club: null },
+];
+
 export function seedCompetitionData(): RawCompetitionData {
   return {
     tournaments: SEED_COMPETITION_TOURNAMENTS,
@@ -265,6 +274,7 @@ export function seedCompetitionData(): RawCompetitionData {
     matches: SEED_COMPETITION_MATCHES,
     games: SEED_COMPETITION_GAMES,
     rankings: SEED_COMPETITION_RANKINGS,
+    entryClubs: SEED_ENTRY_CLUBS,
     generatedAt: SEED_GENERATED_AT,
   };
 }

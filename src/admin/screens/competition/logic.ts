@@ -7,12 +7,14 @@
 //   public - what a visitor would see: anyone protected (not adult_confirmed, or any entry of a junior event, D-109) is "Protected
 //            player", through the same fail-closed helpers the public components use (src/components/competition/helpers.ts).
 import { checkResult } from '../../../lib/admin/competition/result';
-import { bracketFor } from '../../../lib/admin/competition/draw';
+import { BYE } from '../../../lib/competition/brackets';
+import { bracketForLines, CLASH_MINUTES, DECIDED_OR_ABANDONED, manualClash, storedKnockoutLines } from '../../../lib/admin/competition/draw';
 import { playersPerEntry, pointsTableProblems } from '../../../lib/admin/competition/validate';
 import type {
   ApprovedPointsTable,
   CompSlotRow,
   CompetitionEntryDto,
+  CompetitionEventDetail,
   CompetitionMatchDto,
   CompetitionRankingRowDto,
   EventFormat,
@@ -29,6 +31,7 @@ import type { StoreResult } from '../../../lib/admin/types';
 import { CATEGORY_LABELS } from '../../../lib/archive/labels';
 import { TOURNAMENT_LEVELS } from '../../../lib/archive/types';
 import { isCompetitionAgeGroup, isJuniorAgeGroup } from '../../../lib/competition/db';
+import { computeStandings } from '../../../lib/competition/public/standings';
 import { DEFAULT_RULESET, maxGames, type Ruleset } from '../../../lib/competition/scoring';
 import { FINISHES } from '../../../lib/competition/stats/ranking';
 import type { Side } from '../../../lib/competition/types';
@@ -39,8 +42,14 @@ import {
   bracketMatchSummary,
   formatDateIst,
   formatTimeIst,
+  gamesText,
+  istDateOf,
+  playRoundRank,
   PROTECTED_LABEL,
+  roundLabel,
+  sideClub,
   sideName,
+  statusText,
   type BracketColumn,
   type BracketMatchView,
   type PlayerRef,
@@ -62,6 +71,8 @@ export type CompView =
   | { view: 'newEvent'; tournamentId: string }
   | { view: 'editEvent'; eventId: string }
   | { view: 'tournament'; tournamentId: string }
+  | { view: 'sheet'; eventId: string }
+  | { view: 'order'; tournamentId: string }
   | { view: 'rankings' };
 
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -76,6 +87,8 @@ export function parseCompHash(hash: string): CompView {
   if (kind === 'event' && okId) return { view: 'event', eventId: id, tab: (EVENT_TABS as readonly string[]).includes(tab ?? '') ? (tab as EventTab) : 'entries' };
   if (kind === 'new' && okId) return { view: 'newEvent', tournamentId: id };
   if (kind === 'edit' && okId) return { view: 'editEvent', eventId: id };
+  if (kind === 'sheet' && okId) return { view: 'sheet', eventId: id };
+  if (kind === 'order' && okId) return { view: 'order', tournamentId: id };
   if (kind === 'tournament' && okId) return { view: 'tournament', tournamentId: id };
   return { view: 'home' };
 }
@@ -92,6 +105,10 @@ export function compHash(v: CompView): string {
       return `#/competitions/edit/${v.eventId}`;
     case 'tournament':
       return `#/competitions/tournament/${v.tournamentId}`;
+    case 'sheet':
+      return `#/competitions/sheet/${v.eventId}`;
+    case 'order':
+      return `#/competitions/order/${v.tournamentId}`;
     case 'rankings':
       return '#/competitions/rankings';
   }
@@ -281,16 +298,21 @@ export function publicEntryName(e: Pick<CompetitionEntryDto, 'players' | 'isProt
 }
 
 function publicRefs(e: Pick<CompetitionEntryDto, 'players' | 'isProtected'>): PlayerRef[] {
-  return e.players.map((p) => (e.isProtected || p.isProtected ? { name: null, protected: true } : { name: p.displayName, protected: false }));
+  return e.players.map((p) => (e.isProtected || p.isProtected ? { name: null, protected: true } : { name: p.displayName, protected: false, club: p.academy ?? null }));
 }
 
 export type PreviewMode = 'owner' | 'public';
+
+/** The players of an entry for one of the two views; the club comes along only where the name does. */
+export function refsFor(e: Pick<CompetitionEntryDto, 'players' | 'isProtected'>, mode: PreviewMode): PlayerRef[] {
+  return mode === 'owner' ? e.players.map((p) => ({ name: p.displayName, protected: false, club: p.academy ?? null })) : publicRefs(e);
+}
 
 function slotFor(entryId: string | null | undefined, entries: ReadonlyMap<string, CompetitionEntryDto>, mode: PreviewMode): SlotView {
   if (!entryId) return { kind: 'tbd' };
   const e = entries.get(entryId);
   if (!e) return { kind: 'entry', players: [{ name: null, protected: true }] };
-  const players = mode === 'owner' ? e.players.map((p) => ({ name: p.displayName, protected: false })) : publicRefs(e);
+  const players = refsFor(e, mode);
   return { kind: 'entry', players, seed: e.seed };
 }
 
@@ -304,8 +326,20 @@ export function knockoutPreview(
   matches: readonly CompetitionMatchDto[],
   mode: PreviewMode,
 ): { columns: BracketColumn[]; problems: string[]; unconfirmed: string[] } {
-  const rows = matches.map((m) => ({ ...m, eventId: '' }));
-  const { bracket, problems } = bracketFor(slots, rows);
+  return bracketPreview([...slots].sort((a, b) => a.position - b.position).map((s) => s.entryId ?? BYE), 0, entries, matches, mode);
+}
+
+/** knockoutPreview over plain lines; the knockout's matches are numbered on from `offset` (the group matches before it, D-150). */
+function bracketPreview(
+  lines: readonly string[],
+  offset: number,
+  entries: readonly CompetitionEntryDto[],
+  allMatches: readonly CompetitionMatchDto[],
+  mode: PreviewMode,
+  confirmedOnly = mode === 'public',
+): { columns: BracketColumn[]; problems: string[]; unconfirmed: string[] } {
+  const matches = allMatches.filter((m) => m.matchNumber > offset).map((m) => ({ ...m, matchNumber: m.matchNumber - offset }));
+  const { bracket, problems } = bracketForLines(lines, matches.map((m) => ({ ...m, eventId: '' })));
   if (!bracket) return { columns: [], problems, unconfirmed: [] };
   /** Owner view only: the bracket ids whose result is shown although it is not confirmed yet (the screen marks them). */
   const unconfirmed: string[] = [];
@@ -315,10 +349,11 @@ export function knockoutPreview(
     const m = bracket.matches[i]!;
     if (m.state === 'void') return null;
     const dto = byNumber.get(i + 1);
-    const show = dto && (mode === 'owner' || dto.confirmed);
+    const show = dto && (!confirmedOnly || dto.confirmed);
     if (show && !dto.confirmed && (dto.winnerSide !== null || dto.games.length > 0)) unconfirmed.push(`${m.id}`);
     const toSlot = (s: (typeof m)['a']): SlotView => (s.kind === 'bye' ? { kind: 'bye' } : s.kind === 'tbd' ? { kind: 'tbd' } : slotFor(s.entryId, byEntry, mode));
-    return { id: `${m.id}`, a: toSlot(m.a), b: toSlot(m.b), status: show ? dto.status : 'scheduled', winner: show ? dto.winnerSide : null, games: show ? dto.games : [] };
+    return { id: `${m.id}`, a: toSlot(m.a), b: toSlot(m.b), status: show ? dto.status : 'scheduled', winner: show ? dto.winnerSide : null, games: show ? dto.games : [],
+      matchNumber: dto ? dto.matchNumber + offset : null, startsAt: dto?.scheduledAt ?? null, court: dto?.courtLabel ?? null };
   };
   const rounds = bracket.rounds.map((code) => ({
     code,
@@ -352,6 +387,222 @@ export function matchSides(m: Pick<CompetitionMatchDto, 'sideA' | 'sideB'>, entr
   const by = new Map(entries.map((e) => [e.id, e]));
   const name = (id: string | null) => (id ? (by.get(id) ? ownerEntryName(by.get(id)!) : 'Unknown entry') : 'To be decided');
   return { a: name(m.sideA), b: name(m.sideB) };
+}
+
+// ----------------------------------------------------------------------------- the draw sheet (D-156)
+
+/** Letters of name and club that fit on one printed line of a 32-line sheet. */
+const SHEET_LINE = 27;
+
+/** 16 first-round matches a sheet, or 8 when a name with its club needs a second line (pairs, long names), so nothing is cut off. */
+export function matchesPerSheet(columns: readonly BracketColumn[]): 8 | 16 {
+  const long = (s: SlotView): boolean => s.kind === 'entry' && sideName(s.players).length + sideClub(s.players).length > SHEET_LINE;
+  return columns.some((c) => c.matches.some((m) => long(m.a) || long(m.b))) ? 8 : 16;
+}
+
+export interface SheetPart {
+  title: string;
+  columns: BracketColumn[];
+}
+
+/**
+ * A bracket cut into sheets that fit a page: `perSheet` first-round matches each (a power of two), every part followed to its
+ * own winner, then one last part with the remaining rounds. A small draw is one part.
+ */
+export function sheetParts(columns: readonly BracketColumn[], perSheet = matchesPerSheet(columns)): SheetPart[] {
+  const main = columns.filter((c) => c.code !== '3P');
+  const first = main[0]?.matches.length ?? 0;
+  if (first <= perSheet) return first === 0 ? [] : [{ title: '', columns: [...columns] }];
+  const count = first / perSheet;
+  const depth = Math.log2(perSheet) + 1;
+  const parts: SheetPart[] = Array.from({ length: count }, (_, p) => ({
+    title: `Part ${p + 1} of ${count}`,
+    columns: main.slice(0, depth).map((c, i) => {
+      const size = perSheet / 2 ** i;
+      return { ...c, matches: c.matches.slice(p * size, (p + 1) * size) };
+    }),
+  }));
+  return [...parts, { title: 'Last rounds', columns: [...main.slice(depth), ...columns.filter((c) => c.code === '3P')] }];
+}
+
+/** The knockout of an event for the draw sheet: the whole draw, or the stage after the groups once it is made. */
+export function sheetBracket(d: CompetitionEventDetail, mode: PreviewMode): BracketColumn[] {
+  if (!d.draw) return [];
+  // confirmed results only, in both views: a printed sheet must not show a winner who may still change
+  if (d.event.format === 'knockout') {
+    const lines = [...d.draw.slots].sort((a, b) => a.position - b.position).map((s) => s.entryId ?? BYE);
+    return bracketPreview(lines, 0, d.entries, d.matches, mode, true).columns;
+  }
+  if (d.event.format !== 'groups_knockout') return [];
+  const sizes = new Map<string, number>();
+  for (const s of d.draw.slots) if (s.group !== null && s.entryId !== null) sizes.set(s.group, (sizes.get(s.group) ?? 0) + 1);
+  const groupMatches = [...sizes.values()].reduce((n, k) => n + (k * (k - 1)) / 2, 0);
+  const lines = storedKnockoutLines(groupMatches, d.matches.map((m) => ({ ...m, eventId: '' })));
+  return lines ? bracketPreview(lines, groupMatches, d.entries, d.matches, mode, true).columns : [];
+}
+
+export interface SheetGroupRow {
+  entryId: string;
+  name: string;
+  club: string;
+  seed: number | null;
+  /** Against each entry of the group in the same order: the score from this row's side, '' while not confirmed, null against itself. */
+  cells: (string | null)[];
+  won: number;
+  games: string;
+  points: string;
+  /** '' until the group has a confirmed result; "=2" when shared. */
+  position: string;
+}
+
+/** The groups (or the one league) of a draw as cross tables with the standings, confirmed results only. */
+export function sheetGroups(d: CompetitionEventDetail, mode: PreviewMode): { label: string; rows: SheetGroupRow[] }[] {
+  if (!d.draw || d.event.format === 'knockout') return [];
+  const members = new Map<string, string[]>();
+  for (const s of [...d.draw.slots].sort((a, b) => a.position - b.position)) {
+    if (s.entryId !== null) members.set(s.group ?? '', [...(members.get(s.group ?? '') ?? []), s.entryId]);
+  }
+  const byId = new Map(d.entries.map((e) => [e.id, e]));
+  const played = d.matches.filter((m) => (m.roundCode === 'group' || m.roundCode === 'league') && m.confirmed && m.sideA !== null && m.sideB !== null);
+  const results = played.map((m) => ({ a: m.sideA as string, b: m.sideB as string, status: m.status, winner: m.winnerSide, games: m.games }));
+  const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+  return [...members].map(([label, ids]) => {
+    const table = new Map(computeStandings(ids, results).rows.map((r) => [r.entryId, r]));
+    const anyPlayed = [...table.values()].some((r) => r.played > 0);
+    return {
+      label: label === '' ? 'Everyone plays everyone' : `Group ${label}`,
+      rows: ids.map((id) => {
+        const e = byId.get(id);
+        const refs = e ? refsFor(e, mode) : [{ name: null, protected: true }];
+        const r = table.get(id);
+        const cells = ids.map((other) => {
+          if (other === id) return null;
+          const m = played.find((x) => (x.sideA === id && x.sideB === other) || (x.sideA === other && x.sideB === id));
+          if (!m) return '';
+          const mine = m.sideA === id;
+          const score = gamesText(m.games.map((g) => (mine ? { a: g.a, b: g.b } : { a: g.b, b: g.a })));
+          return m.status === 'completed' ? score : [statusText(m.status), score].filter(Boolean).join(' ');
+        });
+        return {
+          entryId: id,
+          name: sideName(refs),
+          club: sideClub(refs),
+          seed: e?.seed ?? null,
+          cells,
+          won: r?.won ?? 0,
+          games: signed((r?.gamesWon ?? 0) - (r?.gamesLost ?? 0)),
+          points: signed((r?.pointsWon ?? 0) - (r?.pointsLost ?? 0)),
+          position: r && anyPlayed ? `${r.tied ? '=' : ''}${r.position}` : '',
+        };
+      }),
+    };
+  });
+}
+
+/** How many groups give groups of 3 or 4 (the usual size); 5 entries can only make a 3 and a 2. */
+export function suggestedGroups(entries: number): number {
+  return Math.max(1, Math.ceil(entries / 4));
+}
+
+/** "3 groups of 4", "1 group of 4 and 2 groups of 3", or '' when the numbers do not make groups. */
+export function groupSizesText(entries: number, groups: number | null): string {
+  if (groups === null || !Number.isInteger(groups) || groups < 1 || entries < groups * 2) return '';
+  const small = Math.floor(entries / groups);
+  const big = entries % groups;
+  const part = (n: number, size: number) => `${plural(n, 'group', 'groups')} of ${size}`;
+  return [big > 0 ? part(big, small + 1) : '', part(groups - big, small)].filter(Boolean).join(' and ');
+}
+
+// ----------------------------------------------------------------------------- the order of play of a whole tournament (D-156)
+
+export type PlayState = 'scheduled' | 'live' | 'done';
+export const PLAY_STATE_LABEL: Record<PlayState, string> = { scheduled: 'Scheduled', live: 'Live', done: 'Completed' };
+
+export interface PlayRow {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  label: string;
+  matchNumber: number;
+  round: string;
+  roundRank: number;
+  /** India calendar date, or null while there is no time. */
+  day: string | null;
+  time: string;
+  court: string;
+  a: string;
+  b: string;
+  score: string;
+  status: string;
+  state: PlayState;
+  confirmed: boolean;
+  /** Another match on the same court, or with the same player, too close to this one. */
+  clash: string | null;
+}
+
+export const NO_COURT = 'No court';
+
+/** Every match of the given events in playing order (no time last), each with its clash if it has one. */
+export function orderOfPlay(details: readonly CompetitionEventDetail[]): PlayRow[] {
+  const all = details.flatMap((d) => d.matches.map((m) => ({ d, m, row: { ...m, eventId: d.event.id } })));
+  const rows = all.map((x) => x.row);
+  const players = new Map(details.flatMap((d) => d.entries.map((e) => [e.id, e.players.map((p) => p.id)] as const)));
+  const labels = new Map(all.map((x) => [x.m.id, x.m.label]));
+  return all
+    .sort((x, y) => {
+      const tx = x.m.scheduledAt === null ? Infinity : Date.parse(x.m.scheduledAt);
+      const ty = y.m.scheduledAt === null ? Infinity : Date.parse(y.m.scheduledAt);
+      if (tx !== ty) return tx < ty ? -1 : 1;
+      return (x.m.courtLabel ?? '').localeCompare(y.m.courtLabel ?? '', 'en-IN', { numeric: true }) || x.d.event.category.localeCompare(y.d.event.category) || x.m.matchNumber - y.m.matchNumber;
+    })
+    .map(({ d, m, row }) => {
+      const over = DECIDED_OR_ABANDONED.has(m.status) || m.status === 'cancelled';
+      const sides = matchSides(m, d.entries);
+      return {
+        id: m.id,
+        eventId: d.event.id,
+        eventTitle: eventTitle(d.event),
+        label: m.label,
+        matchNumber: m.matchNumber,
+        round: m.roundCode === 'group' && m.groupLabel ? `Group ${m.groupLabel}` : roundLabel(m.roundCode),
+        roundRank: playRoundRank(m.roundCode),
+        day: istDateOf(m.scheduledAt),
+        time: formatTimeIst(m.scheduledAt) ?? 'No time',
+        court: m.courtLabel ?? NO_COURT,
+        a: sides.a,
+        b: sides.b,
+        score: gamesText(m.games),
+        status: m.status === 'live' ? 'Live' : statusText(m.status),
+        state: over ? 'done' : m.status === 'live' || m.status === 'paused' ? 'live' : 'scheduled',
+        confirmed: m.confirmed,
+        clash: over || m.status === 'postponed' ? null : clashOf(row, rows, players, labels),
+      };
+    });
+}
+
+function clashOf(row: Parameters<typeof manualClash>[0], rows: Parameters<typeof manualClash>[1], players: ReadonlyMap<string, readonly string[]>, labels: ReadonlyMap<string, string>): string | null {
+  return manualClash(row, rows, players, (m) => labels.get(m.id) ?? 'another match', CLASH_MINUTES)?.message ?? null;
+}
+
+export interface PlayFilter {
+  eventId: string;
+  round: string;
+  court: string;
+  state: '' | PlayState;
+}
+export const NO_PLAY_FILTER: PlayFilter = { eventId: '', round: '', court: '', state: '' };
+
+export function filterPlay(rows: readonly PlayRow[], f: PlayFilter): PlayRow[] {
+  return rows.filter((r) => (f.eventId === '' || r.eventId === f.eventId) && (f.round === '' || r.round === f.round) && (f.court === '' || r.court === f.court) && (f.state === '' || r.state === f.state));
+}
+
+/** What the filters can offer, from the matches there are. */
+export function playChoices(rows: readonly PlayRow[]): { rounds: string[]; courts: string[] } {
+  const rank = new Map(rows.map((r) => [r.round, r.roundRank]));
+  return {
+    rounds: [...rank.keys()].sort((x, y) => rank.get(x)! - rank.get(y)! || x.localeCompare(y, 'en-IN', { numeric: true })),
+    courts: [...new Set(rows.map((r) => r.court))].sort((x, y) => Number(x === NO_COURT) - Number(y === NO_COURT) || x.localeCompare(y, 'en-IN', { numeric: true })),
+  };
 }
 
 // ----------------------------------------------------------------------------- results

@@ -45,6 +45,7 @@ function seedRowsByView(extraTournaments: readonly unknown[] = []): Record<strin
     public_competition_matches: raw.matches,
     public_competition_match_games: raw.games,
     public_competition_rankings: raw.rankings,
+    public_competition_entry_clubs: raw.entryClubs ?? [],
     public_tournaments: [...raw.tournaments, ...extraTournaments],
   };
 }
@@ -56,7 +57,7 @@ describe('createCompetitionSupabaseProvider', () => {
     expect(provider.id).toBe('supabase');
     const raw = await provider.load();
     const views = calls.map((c) => c.url.pathname.split('/').pop());
-    expect(new Set(views)).toEqual(new Set([...COMPETITION_VIEWS, 'public_tournaments', 'public_tournament_listing_details']));
+    expect(new Set(views)).toEqual(new Set([...COMPETITION_VIEWS, 'public_tournaments', 'public_tournament_listing_details', 'public_competition_entry_clubs']));
     for (const c of calls) {
       const view = c.url.pathname.split('/').pop() as string;
       expect(c.url.origin).toBe(URL_OK);
@@ -69,6 +70,10 @@ describe('createCompetitionSupabaseProvider', () => {
         // D-141: the organizer's details, explicit columns, no contact column
         expect(select).toBe(LISTING_DETAILS_COLUMNS.join(','));
         expect(select).not.toMatch(/phone|email|contact/);
+        continue;
+      }
+      if (view === 'public_competition_entry_clubs') {
+        expect(select).toBe('entry_id,player1_club,player2_club');
         continue;
       }
       const expected =

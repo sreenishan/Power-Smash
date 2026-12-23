@@ -217,6 +217,7 @@ export const RLS_MATRIX = {
   'api.public_competition_live': { private: false, grants: PUBLIC_VIEW },
   // 0031 (D-141): the organizer's listing details of tournaments the site shows
   'api.public_tournament_listing_details': { private: false, grants: PUBLIC_VIEW },
+  'api.public_competition_entry_clubs': { private: false, grants: PUBLIC_VIEW },
   // 0022_international_links.sql (D-112): published international events whose link is on an allowed website
   'api.public_international_events': { private: false, grants: PUBLIC_VIEW },
   // 0023_notifications.sql (D-114): published public notices in their window; the email sign-up switch

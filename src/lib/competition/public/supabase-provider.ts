@@ -20,7 +20,7 @@ import type {
   PublicCompetitionMatchGame,
   PublicCompetitionRanking,
 } from '../db';
-import { COMPETITION_TOURNAMENT_COLUMNS, LISTING_DETAILS_COLUMNS, type TournamentListingDetailsRow, type CompetitionEventRow, type CompetitionProvider, type CompetitionTournamentRow, type RawCompetitionData } from './provider';
+import { COMPETITION_TOURNAMENT_COLUMNS, ENTRY_CLUB_COLUMNS, LISTING_DETAILS_COLUMNS, type EntryClubRow, type TournamentListingDetailsRow, type CompetitionEventRow, type CompetitionProvider, type CompetitionTournamentRow, type RawCompetitionData } from './provider';
 
 export const REST_PAGE_SIZE = 1000;
 /** A guard against a runaway loop: 200 pages = 200,000 rows. */
@@ -95,11 +95,19 @@ export function createCompetitionSupabaseProvider(opts: CompetitionSupabaseOptio
       } catch (err) {
         console.warn(`competitions: organizer details not read (${(err as Error).message}); pages show the tournament without them.`);
       }
+      // D-156: the same for the clubs (0036): without the view the draw simply shows no clubs
+      let entryClubs: EntryClubRow[] = [];
+      try {
+        entryClubs = await readAllRows<EntryClubRow>(opts, 'public_competition_entry_clubs', ENTRY_CLUB_COLUMNS, 'entry_id.asc');
+      } catch (err) {
+        console.warn(`competitions: clubs not read (${(err as Error).message}); draws show no clubs.`);
+      }
       const used = new Set(events.map((e) => e.tournament_id));
       return {
         tournaments: allTournaments.filter((t) => used.has(t.id)),
         listOnly: allTournaments.filter((t) => !used.has(t.id) && (t.match_count ?? 0) === 0),
         listingDetails,
+        entryClubs,
         events,
         draws,
         slots,

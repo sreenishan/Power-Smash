@@ -134,7 +134,7 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
 
   {hasDraw && (
     <Section tone="surface">
-      <BracketView title={e.format === 'groups_knockout' ? 'Knockout stage' : 'Draw'} rounds={e.bracket ?? []} id="draw" />
+      <BracketView title={e.format === 'groups_knockout' ? 'Knockout stage' : 'Draw'} rounds={e.bracket ?? []} printTitle={`${t.name}: ${e.title} · ${tournamentWhen(t)}${updated ? ` · ${updated}` : ''}`} id="draw" />
     </Section>
   )}
 

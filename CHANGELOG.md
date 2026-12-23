@@ -15,6 +15,12 @@ Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is part
 
 - **Replace a player who dropped out** (Draw tab, after the draw is published): pick the place and the replacement (a reserve on the waiting list, or a new pair you add first). The replacement takes the place and its matches, as long as that place has not started a match; after that a walkover is still the way. Database change 0035, waiting for your yes to apply.
 
+- **Draw sheet** (Draw tab, "Open the draw sheet"): the whole bracket side by side, or the groups as tables, with seeds, clubs, match numbers, times, courts and confirmed scores, and a Print button. It starts with the names the website shows; "All names" is for officials.
+- **Order of play** (Competitions, on each tournament): every match of every event in playing order, with filters for event, round, court and status, a warning when a court or a player is booked twice, and a Print button.
+- **Save and confirm** a result in one press: the winner moves on at once. "Save, confirm later" is still there.
+- Planning the order of play starts at 30 minutes a match, and a groups draw suggests groups of 3 or 4.
+- **Public pages**: "Print the draw" on each draw, clubs under the names (never for a protected player), and Round and "In progress" filters on the Matches page. The clubs need database change 0036, waiting for your yes to apply; until then draws show no clubs.
+
 ### Fixed (2026-12-23, live test)
 
 - **Live scoring on the website works**: the database was missing two earlier changes (0026 and most of 0027). Both are applied; "Score this match" opens and open score pages update within seconds.

@@ -119,6 +119,8 @@ function ResultForm({ m, ruleset, sides, onDone }: { m: CompetitionMatchDto; rul
   // Starts from the saved result (games, ending, walkover winner, retiring side), or an empty form when there is none.
   const [d, setD] = useState<ResultDraft>(() => draftFromMatch(m, Math.min(ruleset.gamesToWin, most)));
   const [touched, setTouched] = useState(HAS_RESULT.has(m.status));
+  const [asking, setAsking] = useState(false);
+  const caps = useCompetitionCaps();
   const act = useAction();
   const check = useMemo(() => liveResultCheck(d, ruleset), [d, ruleset]);
   const p = `res-${m.id}`;
@@ -127,13 +129,18 @@ function ResultForm({ m, ruleset, sides, onDone }: { m: CompetitionMatchDto; rul
     setTouched(true);
   };
   const setGame = (i: number, side: 'a' | 'b', v: string) => update({ ...d, games: d.games.map((g, j) => (j === i ? { ...g, [side]: v } : g)) });
-  const save = async () => {
+  const save = async (andConfirm = false) => {
+    setAsking(false);
     setTouched(true);
     if (!check.ok || !check.record) return act.fail('The result does not add up yet. See the notes above the button.');
     const rec = check.record;
     const r = await act.run(() => client.competitionRecordResult(actor, { matchId: m.id, expectedRevision: m.revision, ...rec, reason: `Result recorded ${byRole(actor.role)}` }));
     if (!r) return;
-    notify('Result saved. Check it, then press "Confirm result".');
+    if (andConfirm) {
+      // D-156: the same two steps in one press. If the second is refused, the result stays saved and waits for "Confirm result".
+      const c = await act.run(() => client.competitionConfirmResult(actor, { matchId: m.id, expectedRevision: r.revision, reason: `Result confirmed ${byRole(actor.role)}` }));
+      notify(c ? confirmResultNotice(c) : 'Result saved, but not confirmed. Press "Confirm result" to try again.');
+    } else notify('Result saved. Check it, then press "Confirm result".');
     bump();
     onDone();
   };
@@ -190,7 +197,20 @@ function ResultForm({ m, ruleset, sides, onDone }: { m: CompetitionMatchDto; rul
         )}
       </div>
       <ErrorText text={act.error} />
-      <div><Button type="submit" variant="primary" busy={act.busy}>Save the result</Button></div>
+      <div className="flex flex-wrap gap-2">
+        {caps.confirmResult ? <Button variant="primary" busy={act.busy} onClick={() => { setTouched(true); if (check.ok) setAsking(true); else act.fail('The result does not add up yet. See the notes above the button.'); }}>Save and confirm</Button> : null}
+        <Button type="submit" variant={caps.confirmResult ? 'quiet' : 'primary'} busy={act.busy}>{caps.confirmResult ? 'Save, confirm later' : 'Save the result'}</Button>
+      </div>
+      {asking && check.ok ? (
+        <Confirm
+          title={`Save and confirm ${m.label}?`}
+          body={<><strong>A confirmed result cannot be changed.</strong> {outcomeSentence(check, sides, d.status)}{check.winner !== null ? ' The winner moves on in the draw now.' : ''}</>}
+          confirmLabel="Save and confirm"
+          busy={act.busy}
+          onConfirm={() => void save(true)}
+          onCancel={() => setAsking(false)}
+        />
+      ) : null}
     </form>
   );
 }

@@ -191,7 +191,7 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         const entryDtos: CompetitionEntryDto[] = entries.map((e) => {
           const ps = e.players.map((id) => {
             const p = players.get(id);
-            return { id, displayName: p?.displayName ?? 'Unknown player', ageStatus: p?.ageStatus ?? 'unknown', isProtected: !p || !named.has(id) };
+            return { id, displayName: p?.displayName ?? 'Unknown player', ageStatus: p?.ageStatus ?? 'unknown', isProtected: !p || !named.has(id), academy: p?.academy ?? null };
           });
           return { id: e.id, players: ps, seed: e.seed, status: e.status, isProtected: junior || ps.some((p) => p.isProtected) };
         });

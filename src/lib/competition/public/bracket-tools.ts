@@ -14,6 +14,13 @@ export function initBracketTools(): void {
         if (col) scroller.scrollTo({ left: col.offsetLeft - scroller.offsetLeft, behavior });
       });
     }
+    // D-156: print only this draw (the print styles in BracketView.astro hide the rest of the page while the attribute is set)
+    tools.querySelector<HTMLButtonElement>('[data-print-draw]')?.addEventListener('click', () => {
+      const html = document.documentElement;
+      html.setAttribute('data-print-draw', '');
+      window.addEventListener('afterprint', () => html.removeAttribute('data-print-draw'), { once: true });
+      window.print();
+    });
     const input = tools.querySelector<HTMLInputElement>('[data-find]');
     const count = tools.querySelector<HTMLElement>('[data-find-count]');
     const slots = [...root.querySelectorAll<HTMLElement>('.ps-bracket-slot')];

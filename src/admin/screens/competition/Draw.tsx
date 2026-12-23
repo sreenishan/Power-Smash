@@ -5,8 +5,8 @@ import { useState } from 'react';
 import type { CompetitionEventDetail, GenerateDrawResult, PublishDrawResult, MatchSyncOutcome } from '../../../lib/admin/competition/types';
 import { formatInstantIst } from '../../../lib/dates';
 import { gamesText, isByeMatch, isWinner, outcomeNote, seedText, slotText, type BracketColumn, type BracketMatchView } from '../../../components/competition/helpers';
-import { Badge, Button, Confirm, Field, Icon, cardCls, cx, inputCls, useAdmin } from '../../ui';
-import { bracketMatchSummary, COMP_LIMITS, compHash, DRAW_STATUS_LABEL, groupPreview, knockoutPreview, parseDrawNumber, parseInRange, UPDATE_MATCHES_LABEL, type PreviewMode } from './logic';
+import { Badge, btnCls, Button, Confirm, Field, Icon, cardCls, cx, inputCls, useAdmin } from '../../ui';
+import { bracketMatchSummary, COMP_LIMITS, compHash, DRAW_STATUS_LABEL, groupPreview, groupSizesText, knockoutPreview, parseDrawNumber, parseInRange, suggestedGroups, UPDATE_MATCHES_LABEL, type PreviewMode } from './logic';
 import { ErrorText, H2, Input, Note, useAction, byRole } from './shared';
 import { SyncOutcomeNote } from './UpdateMatches';
 
@@ -32,6 +32,7 @@ export function DrawTab({ detail }: { detail: CompetitionEventDetail }) {
               {made.notes.map((n) => <li key={n}>{n}</li>)}
             </ul>
           ) : null}
+          <p><a href={compHash({ view: 'sheet', eventId: detail.event.id })} className={btnCls('quiet', true)}>Open the draw sheet (bracket and print)</a></p>
           <DrawPreview detail={detail} />
           {!published ? <SwapPlaces detail={detail} /> : null}
           {published ? (
@@ -58,7 +59,7 @@ function MakeDraw({ detail, onMade }: { detail: CompetitionEventDetail; onMade: 
   const [number, setNumber] = useState('');
   const [seeds, setSeeds] = useState(String(seededCount));
   const [separate, setSeparate] = useState(true);
-  const [groups, setGroups] = useState('2');
+  const [groups, setGroups] = useState(String(suggestedGroups(confirmedEntries.length)));
   const [advance, setAdvance] = useState('2');
   const act = useAction();
   const fmt = detail.event.format;
@@ -111,7 +112,7 @@ function MakeDraw({ detail, onMade }: { detail: CompetitionEventDetail; onMade: 
       ) : null}
       {fmt === 'groups_knockout' ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Number of groups" htmlFor="draw-groups">
+          <Field label="Number of groups" htmlFor="draw-groups" hint={groupSizesText(confirmedEntries.length, parseInRange(groups, COMP_LIMITS.groupCount)) || 'Groups of 3 or 4 are usual.'}>
             <Input id="draw-groups" value={groups} inputMode="numeric" maxLength={3} onChange={setGroups} error={act.fields['groupCount']} />
           </Field>
           <Field label="Go through from each group" htmlFor="draw-advance">

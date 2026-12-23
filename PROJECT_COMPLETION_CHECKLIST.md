@@ -43,6 +43,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 | **A loser cannot be put into a later round by hand** | **Done today** (D-148) | Server check on match save (security audit finding) |
 | **Knockout stage after groups made from the standings** | **Done today** (D-150) | Draw tab > "Make the knockout": refused while a group is unfinished or tied on a deciding place; winners then move on by themselves |
 | **Replace a player who dropped out after the draw is published** | **Done 2026-12-23** (D-155, 0035) | Entries > "Add a reserve", then Draw > "Replace a player who dropped out"; refused once that place has started a match (walkover instead) |
+| **Draw sheet with print, order of play with filters, save and confirm, clubs in the draw** | **Built 2026-12-23** (D-156) | Clubs on the public draw need 0036 applied |
 | Unpublish a draw | Later | A published draw is final by design today |
 
 ## 5. Scheduling

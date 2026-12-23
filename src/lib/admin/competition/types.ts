@@ -313,6 +313,8 @@ export interface CompetitionPlayerDto {
   ageStatus: AgeStatus;
   /** Not adult_confirmed (D-012): never named on the public site. The owner still sees the name here. */
   isProtected: boolean;
+  /** The club or academy on the player's profile (adults only, D-100); null when unknown. */
+  academy?: string | null;
 }
 
 export interface CompetitionEntryDto {

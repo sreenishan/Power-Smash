@@ -200,7 +200,7 @@ export function maskForScorer(detail: CompetitionEventDetail): CompetitionEventD
   const junior = detail.event.isJunior || detail.tournament.level === 'school_college';
   // a masked player also loses the age status: the scorer's browser never learns who is a minor or unconfirmed
   const mask = (p: CompetitionPlayerDto): CompetitionPlayerDto =>
-    junior || p.ageStatus !== 'adult_confirmed' ? { ...p, displayName: PROTECTED_NAME, ageStatus: 'unknown', isProtected: true } : p;
+    junior || p.ageStatus !== 'adult_confirmed' ? { ...p, displayName: PROTECTED_NAME, ageStatus: 'unknown', isProtected: true, academy: null } : p;
   return { ...detail, entries: detail.entries.map((e) => ({ ...e, players: e.players.map(mask) })) };
 }
 
