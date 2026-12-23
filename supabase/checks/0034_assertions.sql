@@ -102,7 +102,7 @@ begin
       raise exception 'ASSERT FAIL: hiding the tournament did not send gone to the four topics';
     end if;
     if exists (select 1 from realtime.messages where event = 'gone' and payload ->> 'match_id' = m1::text
-                and (select count(*) from jsonb_object_keys(payload)) <> 3) then
+                and (select count(*) from jsonb_object_keys(payload) k where k <> 'id') <> 3) then  -- realtime.send adds an 'id'
       raise exception 'ASSERT FAIL: a gone message carries more than the three ids';
     end if;
     if (select array_agg(distinct topic order by topic) from realtime.messages where event = 'gone' and payload ->> 'match_id' = m1::text)
