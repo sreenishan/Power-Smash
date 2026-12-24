@@ -2036,3 +2036,8 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 ## D-167 The owner sets or takes off a tournament's poster (2026-12-24; amends D-139)
 - An approved tournament has a "Poster" button in the admin. It uses the same private upload, limits and redraw as the listing form; the picture becomes public only when the owner presses "Put it on the website".
 - Owner only, audited, no migration: `admin_set_tournament_poster` (0030) already accepts a file name or null. A poster taken off is no longer linked; its file stays in the public folder until housekeeping.
+
+## D-168 Player lists from Excel and Word files (2026-12-24; amends D-144)
+- The Entries tab reads .xlsx, .docx, .csv and .txt in the browser (`entry-file.ts`), with no new package: both formats are ZIP files with XML inside. The file is never uploaded, and it only fills the list box; the check and the saving are those of D-144.
+- With a heading row, only the name, partner, seed and event columns are used. Phone numbers are never kept. Club and district are not saved either: the database keeps them for confirmed adults only (D-012, D-162).
+- Not read, with a sentence saying what to do: old .xls and .doc files, files with a password, PDF files and photos. Hidden sheets are left out.

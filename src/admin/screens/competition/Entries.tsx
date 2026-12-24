@@ -13,6 +13,7 @@ import { okResult } from '../../../lib/admin/types';
 import { AgeBadge, Badge, Button, Confirm, Empty, Field, cardCls, inputCls, useAdmin, useAsync } from '../../ui';
 import { COMP_LIMITS, ENTRY_STATUS_LABEL, feeSummary, ownerEntryName, parseInRange, PAYMENT_LABEL, paymentOf, playersNeeded, publicEntryName, reasonProblem, websiteFeeNote } from './logic';
 import { ErrorText, H2, Input, Note, ReasonField, useAction, useCompetitionCaps, byRole } from './shared';
+import type { FilePart } from './entry-file';
 import { BULK_MAX_LINES, matchName, parseBulkEntries, planBulkEntries, type LinePlan, type NameMatch } from './bulk-entries';
 
 const OPEN = new Set(['pending', 'confirmed', 'waitlisted']);
@@ -53,7 +54,7 @@ export function EntriesView({ detail, fee }: { detail: CompetitionEventDetail; f
           <Note tone="warn">The draw is published. A new entry does not join it by itself: add a reserve below, then use &quot;Replace a player who dropped out&quot; in the Draw tab. A withdrawn player who is not replaced stays in the draw and their next match is recorded as a walkover.</Note>
           <AddEntry detail={detail} reserveOnly />
         </>
-      ) : <><AddEntry detail={detail} /><BulkEntries detail={detail} /></>}
+      ) : <><BulkEntries detail={detail} /><AddEntry detail={detail} /></>}
       <section aria-labelledby="entries-h" className="flex flex-col gap-3">
         <H2 id="entries-h">Entries ({live.length})</H2>
         {caps.entryPayment && live.length > 0 ? (
@@ -455,15 +456,28 @@ export function NewPlayer({ tournamentId, typed, onAdded }: { tournamentId: stri
   );
 }
 
-// ----------------------------------------------------------------------------- D-144: many entries at once
+// ----------------------------------------------------------------------------- D-144, D-168: many entries at once, from a file or pasted
+
+type EntryFile = typeof import('./entry-file');
+
+/** The words of the file box, shared with the tests. */
+export const ENTRY_FILE_ACCEPT = '.xlsx,.docx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/csv,text/plain';
+const PICK_EVENT = 'This list has more than one event. Choose the one that belongs here.';
+
+/** A file that was read: its sheets or tables, and the part and event chosen. */
+interface PickedFile { reader: EntryFile; fileName: string; parts: FilePart[]; part: number; event: string | null }
 
 type BulkOutcome = { line: number; label: string; ok: boolean; text: string };
 
-function BulkEntries({ detail }: { detail: CompetitionEventDetail }) {
+/** Exported so tests render it. */
+export function BulkEntries({ detail }: { detail: CompetitionEventDetail }) {
   const { client, actor, notify, bump } = useAdmin();
   const caps = useCompetitionCaps();
   const need = playersNeeded(detail.event.category) as 1 | 2;
   const [text, setText] = useState('');
+  const [from, setFrom] = useState<(PickedFile & { events: string[]; unused: string[] }) | null>(null);
+  /** The list box is open: after a file was read, or by hand. */
+  const [typing, setTyping] = useState(false);
   const [status, setStatus] = useState<'confirmed' | 'pending'>('confirmed');
   const [plan, setPlan] = useState<LinePlan[] | null>(null);
   const [done, setDone] = useState<BulkOutcome[] | null>(null);
@@ -500,7 +514,7 @@ function BulkEntries({ detail }: { detail: CompetitionEventDetail }) {
       }
     }
     setBusy(false);
-    setPlan(planBulkEntries(parsed.lines, matches, entered));
+    setPlan(planBulkEntries(parsed.lines, matches, entered, new Set(detail.entries.filter((e) => OPEN.has(e.status) && e.seed !== null).map((e) => e.seed!))));
     if (failed > 0) setError('Some names could not be looked up. Those lines are left out; try again.');
     else if (parsed.tooMany) setError(`Only the first ${BULK_MAX_LINES} lines are used. Add the rest afterwards.`);
   };
@@ -534,30 +548,82 @@ function BulkEntries({ detail }: { detail: CompetitionEventDetail }) {
     setPlan(null);
     const added = out.filter((o) => o.ok).length;
     notify(`${added} ${added === 1 ? 'entry' : 'entries'} added.`);
-    if (added > 0) { setText(''); bump(); }
+    if (added === 0) return;
+    // the lines that were not added stay in the box, ready to be corrected
+    const raw = text.replace(/\r\n?/g, '\n').split('\n');
+    setText(out.filter((o) => !o.ok).map((o) => raw[o.line - 1] ?? '').join('\n'));
+    setFrom(null);
+    bump();
   };
 
+  // the reader is loaded only when a file is picked; the file is read here in the browser and never sent anywhere
   const pickFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 200_000) return setError('That file is too big. Use a list of up to 200 lines.');
-    setText(await file.text());
+    setFrom(null);
+    setText('');
     setPlan(null);
+    setDone(null);
+    setError(null);
+    setBusy(true);
+    let reader: EntryFile | null = null;
+    try {
+      reader = await import('./entry-file');
+      if (file.size > reader.ENTRY_FILE_MAX_BYTES) return setError('That file is too big. Use a file with only the player list.');
+      const parts = await reader.readEntryFile(new Uint8Array(await file.arrayBuffer()));
+      showList({ reader, fileName: file.name, parts, part: 0, event: null });
+    } catch (e) {
+      // the reader's own messages are sentences for the owner; anything else (no network, a file moved away) gets a plain one
+      setError(reader && e instanceof reader.EntryFileError ? e.message : 'This file could not be opened. Try again, or paste the list.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** The chosen sheet and event of the file, written into the list box where it can be corrected. */
+  const showList = (f: PickedFile) => {
+    const table = f.reader.readTable(f.parts[f.part]!.rows);
+    const wait = table.events.length > 1 && f.event === null;
+    setFrom({ ...f, events: table.events, unused: table.unused });
+    setText(wait ? '' : f.reader.tableToList(table, need, table.events.length > 1 ? f.event : null));
+    setPlan(null);
+    setDone(null);
+    setError(null);
+    setTyping(true);
   };
 
   const adds = plan?.filter((p) => p.action === 'add').length ?? 0;
+  const waiting = from !== null && from.events.length > 1 && from.event === null;
   return (
-    <details className={`${cardCls} !py-2`} data-bulk-entries>
-      <summary className="min-h-tap cursor-pointer py-2 font-semibold">Add many entries at once</summary>
-      <div className="mt-2 flex flex-col gap-3">
-        <p className="text-small text-fg-muted">
-          One entry per line. {need === 1 ? 'Singles: the player name, e.g. "Asha Kumar".' : 'Doubles: both names with a comma between, e.g. "Asha Kumar, Bala Murugan".'} A seed number may go at the end of a line. You can paste from a spreadsheet or pick a CSV file. Names that match a player exactly use that player; other names are added as new players.
-        </p>
-        <Field label="The list" htmlFor="bulk-list">
-          <textarea id="bulk-list" className={`${inputCls} min-h-[8rem] font-mono`} value={text} onChange={(e) => { setText(e.target.value); setPlan(null); }} />
+    <section aria-labelledby="bulk-h" className={`${cardCls} flex flex-col gap-3`} data-bulk-entries>
+      <H2 id="bulk-h">Add a list of players</H2>
+      <p className="text-small text-fg-muted">
+        Pick the Excel or Word file the organizer sent. {need === 1 ? 'It needs a column "Name"; a column "Seed" is used too.' : 'It needs the columns "Player 1" and "Player 2" (or "Name" and "Partner"); a column "Seed" is used too.'} You see the list and check it before anything is added.
+      </p>
+      <Field label="Excel, Word or CSV file" htmlFor="bulk-file">
+        <input id="bulk-file" type="file" accept={ENTRY_FILE_ACCEPT} disabled={busy} className="block w-full text-small text-fg-muted file:mr-3 file:min-h-tap file:cursor-pointer file:rounded-full file:border file:border-solid file:border-line-strong file:bg-transparent file:px-4 file:font-semibold file:text-heading" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void pickFile(f); }} />
+      </Field>
+      {from ? <p className="break-words text-small font-semibold" role="status">{`Read from ${from.fileName}.`}{from.unused.length > 0 ? <span className="block font-normal text-fg-muted">{`Not used: ${from.unused.join(', ')}.${actor.role === 'owner' ? ' A club and a district can be added on the Players screen once a player is confirmed as an adult.' : ''}`}</span> : null}</p> : null}
+      {from && from.parts.length > 1 ? (
+        <Field label="Which part of the file?" htmlFor="bulk-part">
+          <select id="bulk-part" className={inputCls} value={from.part} disabled={busy} onChange={(e) => showList({ ...from, part: Number(e.target.value), event: null })}>
+            {from.parts.map((p, i) => <option key={i} value={i}>{`${p.name} (${p.rows.length} ${p.rows.length === 1 ? 'row' : 'rows'})`}</option>)}
+          </select>
         </Field>
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label="Or pick a CSV file" htmlFor="bulk-file">
-            <input id="bulk-file" type="file" accept=".csv,.txt,text/csv,text/plain" className="block min-h-tap text-small" onChange={(e) => void pickFile(e.target.files?.[0])} />
+      ) : null}
+      {from && from.events.length > 1 ? (
+        <Field label="Which event in the list?" htmlFor="bulk-event" hint={waiting ? PICK_EVENT : undefined}>
+          <select id="bulk-event" className={inputCls} value={from.event === null ? '' : from.events.indexOf(from.event)} disabled={busy} onChange={(e) => showList({ ...from, event: e.target.value === '' ? null : from.events[Number(e.target.value)] ?? null })}>
+            <option value="">Choose the event</option>
+            {from.events.map((x, i) => <option key={i} value={i}>{x === '' ? 'Rows with no event written' : x}</option>)}
+          </select>
+        </Field>
+      ) : null}
+      {typing ? null : <div><Button small onClick={() => setTyping(true)}>Paste or type a list instead</Button></div>}
+      <ErrorText text={error} />
+      {typing && !waiting ? (
+        <>
+          <Field label="The list" htmlFor="bulk-list" hint={`One entry per line. ${need === 1 ? 'Singles: the player name, for example "Asha Kumar".' : 'Doubles: both names with a comma between, for example "Asha Kumar, Bala Murugan".'} A seed number may go at the end, after a comma. You can correct the list here.`}>
+            <textarea id="bulk-list" className={`${inputCls} min-h-[8rem] font-mono`} value={text} disabled={busy} onChange={(e) => { setText(e.target.value); setPlan(null); }} />
           </Field>
           <Field label="Add them as" htmlFor="bulk-status">
             <select id="bulk-status" className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
@@ -565,37 +631,37 @@ function BulkEntries({ detail }: { detail: CompetitionEventDetail }) {
               <option value="pending">{ENTRY_STATUS_LABEL.pending}</option>
             </select>
           </Field>
-        </div>
-        <ErrorText text={error} />
-        <div><Button onClick={() => void check()} busy={busy && plan === null}>Check the list</Button></div>
-        {plan ? (
-          <>
-            <ul aria-label="What will happen" className="ps-admin-list">
-              {plan.map((p) => (
-                <li key={p.line} className="!items-start">
-                  <span className="min-w-0 break-words"><span className="ps-num text-small text-fg-muted">{p.line}. </span>{p.label}</span>
-                  {p.action === 'add' ? (
-                    <Badge tone="good">{p.players.some((m) => m.kind === 'new') ? 'Add (new player)' : 'Add'}{p.seed ? ` · seed ${p.seed}` : ''}</Badge>
-                  ) : (
-                    <Badge tone="warn">{`Left out: ${p.why}`}</Badge>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <div><Button variant="primary" disabled={adds === 0} busy={busy} onClick={() => void addAll()}>{`Add ${adds} ${adds === 1 ? 'entry' : 'entries'}`}</Button></div>
-          </>
-        ) : null}
-        {done ? (
-          <ul aria-label="What happened" className="ps-admin-list" role="status">
-            {done.map((o) => (
-              <li key={o.line} className="!items-start">
-                <span className="min-w-0 break-words"><span className="ps-num text-small text-fg-muted">{o.line}. </span>{o.label}</span>
-                <Badge tone={o.ok ? 'good' : 'warn'}>{o.text}</Badge>
+          <p className="text-small text-fg-muted">A name that matches a player exactly uses that player; any other name is added as a new player, shown on the website as &quot;Protected player&quot; until confirmed as an adult.</p>
+          <div><Button variant={plan ? 'quiet' : 'primary'} onClick={() => void check()} busy={busy && plan === null}>Check the list</Button></div>
+        </>
+      ) : null}
+      {plan ? (
+        <>
+          <ul aria-label="What will happen" className="ps-admin-list">
+            {plan.map((p) => (
+              <li key={p.line} className="!items-start">
+                <span className="min-w-0 break-words"><span className="ps-num text-small text-fg-muted">{p.line}. </span>{p.label}</span>
+                {p.action === 'add' ? (
+                  <Badge tone="good">{p.players.some((m) => m.kind === 'new') ? 'Add (new player)' : 'Add'}{p.seed ? ` · seed ${p.seed}` : ''}</Badge>
+                ) : (
+                  <Badge tone="warn">{`Left out: ${p.why}`}</Badge>
+                )}
               </li>
             ))}
           </ul>
-        ) : null}
-      </div>
-    </details>
+          <div><Button variant="primary" disabled={adds === 0} busy={busy} onClick={() => void addAll()}>{`Add ${adds} ${adds === 1 ? 'entry' : 'entries'}`}</Button></div>
+        </>
+      ) : null}
+      {done ? (
+        <ul aria-label="What happened" className="ps-admin-list" role="status">
+          {done.map((o) => (
+            <li key={o.line} className="!items-start">
+              <span className="min-w-0 break-words"><span className="ps-num text-small text-fg-muted">{o.line}. </span>{o.label}</span>
+              <Badge tone={o.ok ? 'good' : 'warn'}>{o.text}</Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }

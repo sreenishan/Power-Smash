@@ -82,8 +82,9 @@ export type LinePlan =
   | { line: number; label: string; action: 'add'; players: NameMatch[]; seed: number | null }
   | { line: number; label: string; action: 'skip'; why: string };
 
-/** What each line will do, given the name matches and the players already entered in this event. */
-export function planBulkEntries(lines: readonly BulkLine[], matches: ReadonlyMap<string, NameMatch>, entered: ReadonlySet<string>): LinePlan[] {
+/** What each line will do, given the name matches and the players and seeds already in this event. */
+export function planBulkEntries(lines: readonly BulkLine[], matches: ReadonlyMap<string, NameMatch>, entered: ReadonlySet<string>, takenSeeds: ReadonlySet<number> = new Set()): LinePlan[] {
+  const seeds = new Set(takenSeeds);
   return lines.map((l) => {
     const label = l.names.join(' & ') || `Line ${l.line}`;
     if (l.problem) return { line: l.line, label, action: 'skip', why: l.problem };
@@ -91,6 +92,9 @@ export function planBulkEntries(lines: readonly BulkLine[], matches: ReadonlyMap
     const several = players.find((p) => p.kind === 'several');
     if (several) return { line: l.line, label, action: 'skip', why: 'Several players have this name. Add this entry by hand and pick the right one.' };
     if (players.some((p) => p.kind === 'existing' && entered.has(p.id))) return { line: l.line, label, action: 'skip', why: 'Already entered in this event.' };
+    // one seed number, one entry: said before anything is added, because the player would be made and the entry then refused
+    if (l.seed !== null && seeds.has(l.seed)) return { line: l.line, label, action: 'skip', why: `Seed ${l.seed} is already used. Change the number in the list.` };
+    if (l.seed !== null) seeds.add(l.seed);
     return { line: l.line, label, action: 'add', players, seed: l.seed };
   });
 }
