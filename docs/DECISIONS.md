@@ -2015,3 +2015,8 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 ## D-163 Player pages switched on (2026-12-24)
 - The owner asked for it and said that the lawyer approved the player page paragraph of the Privacy Policy. `features.playerPages` is true and the policy's "last updated" date is 2026-12-24.
 - The database switch (admin, Settings, "Switch player pages on") is still the owner's own second step. Until then, and until a published draw has confirmed adults, `/players/` says "No player pages yet".
+
+## D-164 "Confirm as adult" also makes the name public (2026-12-24)
+- Before, it saved only the age. The player stayed provisional and hidden, and no admin button changed that, so every name in draws and results read "Protected player" and no player page could appear.
+- Now the same button also clears the provisional mark and makes the name public (`admin_update_player`, no new migration). An adult confirmed earlier can be selected and confirmed once more, which publishes the name.
+- Unchanged: under 18 confirmed, age not known, merged and taken-down players are never named; junior events name nobody (D-012). The database trigger enforces it whatever the admin sends. Undo hides the name again.

@@ -55,9 +55,13 @@ export function inheritForSplit(parent: IdPlayer): Pick<IdPlayer, 'ageStatus' | 
 
 export type ConfirmAdultDecision = { ok: true } | { ok: false; code: 'ALREADY_ADULT' | 'MINOR_CONFIRMED_NEEDS_AGE_PROOF' | 'MERGED' | 'CONSENT_WITHDRAWN' };
 
+/**
+ * May the owner confirm this player as an adult? A confirmed adult who is still provisional or hidden may be confirmed again: that is how
+ * a name that never reached the website gets there (D-164). The store also refuses a player who was taken down (D-014).
+ */
 export function canConfirmAdult(p: IdPlayer): ConfirmAdultDecision {
   if (p.mergedInto) return { ok: false, code: 'MERGED' };
-  if (p.ageStatus === 'adult_confirmed') return { ok: false, code: 'ALREADY_ADULT' };
+  if (p.ageStatus === 'adult_confirmed' && !p.provisional && p.visibility === 'public') return { ok: false, code: 'ALREADY_ADULT' };
   if (p.ageStatus === 'minor_confirmed') return { ok: false, code: 'MINOR_CONFIRMED_NEEDS_AGE_PROOF' };
   if (p.consentStatus === 'withdrawn') return { ok: false, code: 'CONSENT_WITHDRAWN' };
   return { ok: true };

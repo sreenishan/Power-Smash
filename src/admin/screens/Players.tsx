@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { DuplicatePairDto, PlayerSummary } from '../../lib/admin/types';
 import { PROFILE_ADULT_ONLY, PROFILE_LIMITS, validatePlayerProfile, type PlayerProfileFields } from '../../lib/admin/player-profile';
 import { formatShortInstantIst } from '../../lib/dates';
-import { AGE_EXPLAIN, AGE_LABEL } from '../messages';
+import { ADULT_NOT_SHOWN, AGE_EXPLAIN, AGE_LABEL } from '../messages';
 import { AgeBadge, Badge, Button, Confirm, Empty, Field, LoadState, TextInput, cardCls, inputCls, useAdmin, useAsync, useBusy } from '../ui';
 
 type Tab = 'search' | 'duplicates' | 'requests';
@@ -53,7 +53,7 @@ function Search() {
     setAsking(false);
     if (r && check(r)) {
       const { confirmed, rejected } = r.data.result;
-      notify(`${confirmed.length} confirmed as adult.${rejected.length ? ` ${rejected.length} skipped (already adult, under 18 confirmed, or merged).` : ''}`, r.data.undo);
+      notify(`${confirmed.length} confirmed as adult.${confirmed.length ? ' Their names show after the next website update.' : ''}${rejected.length ? ` ${rejected.length} skipped (already on the site, under 18 confirmed, merged, or taken down).` : ''}`, r.data.undo);
       setPicked(new Set());
       setEvidence('');
       bump();
@@ -74,7 +74,7 @@ function Search() {
             <Button onClick={() => setPicked(new Set())}>Clear</Button>
           </div>
           {asking ? (
-            <Confirm title={`Confirm ${picked.size} players as adults?`} body="They get a public profile page once they have enough matches. Only do this when you know they are over 18. Players confirmed under 18 are never changed here." confirmLabel="Confirm as adult" busy={busy} onConfirm={() => { if (evidence.trim().length >= 3) void confirmAdults(); }} onCancel={() => setAsking(false)}>
+            <Confirm title={`Confirm ${picked.size} players as adults?`} body="Their names then show on the website in published draws and results, after the next website update. With player pages switched on they also get a page of their own. Only do this when you know they are 18 or over. Players confirmed under 18 are never changed here." confirmLabel="Confirm as adult" busy={busy} onConfirm={() => { if (evidence.trim().length >= 3) void confirmAdults(); }} onCancel={() => setAsking(false)}>
               <div className="mt-3">
                 <Field label="How do you know? (kept in the audit trail)" htmlFor="adult-evidence">
                   <TextInput id="adult-evidence" value={evidence} onChange={setEvidence} placeholder="For example: owner knows the player, age on entry list" />
@@ -176,7 +176,7 @@ function PlayerRowCard({ p, picked, onToggle }: { p: PlayerSummary; picked: bool
             {p.visibility === 'hidden' ? <Badge>Not on the site</Badge> : <Badge tone="good">On the site</Badge>}
             <span className="text-small text-fg-muted">{p.aliasCount} known spellings</span>
           </p>
-          <p className="mt-1 text-small text-fg-muted">{AGE_LABEL[p.ageStatus]}: {AGE_EXPLAIN[p.ageStatus]}</p>
+          <p className="mt-1 text-small text-fg-muted">{AGE_LABEL[p.ageStatus]}: {adult && (p.provisional || p.visibility === 'hidden') ? ADULT_NOT_SHOWN : AGE_EXPLAIN[p.ageStatus]}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button small onClick={() => setMode(mode === 'rename' ? 'none' : 'rename')}>Rename</Button>
             <Button small onClick={() => setMode(mode === 'split' ? 'none' : 'split')}>Split into two people</Button>
