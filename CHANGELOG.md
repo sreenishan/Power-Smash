@@ -10,7 +10,7 @@ Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is part
 
 ### Added (2026-12-24, tournament platform, branch feature/platform-completion, not live yet)
 
-Needs database changes 0037 and 0038, which wait for your yes and go in before the website update.
+Database changes 0037 and 0038 were applied to the live database on 2026-12-24.
 
 - **A full page set for every tournament**: Overview, Entries, Draws, Order of play, Live courts and Winners, with the rules and the last day to register.
 - **Official seeding and byes** for draws of 4 to 128, clubs and (if you tick it) districts kept apart, three ready scoring formats: 21, 15 and one game to 30.
