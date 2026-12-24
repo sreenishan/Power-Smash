@@ -381,7 +381,8 @@ export function bracketFootText(m: BracketMatchView): string {
     const decided = isWinner('A', m.winner, m.status) || isWinner('B', m.winner, m.status);
     return !decided && displayGames(m.games).length === 0 ? 'Result to be confirmed' : '';
   }
-  if (status === 'scheduled') return bracketWhen(m) ? '' : TIME_TBC_LABEL;
+  // a match still waiting for a player makes no claim about its time: the order of play may have one this card cannot match up
+  if (status === 'scheduled') return bracketWhen(m) ? '' : m.a.kind === 'tbd' || m.b.kind === 'tbd' ? statusText(status) : TIME_TBC_LABEL;
   return statusText(status);
 }
 

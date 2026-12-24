@@ -449,7 +449,8 @@ describe('component sources (markup only, safe)', () => {
 });
 
 describe('the foot of a bracket match (D-165)', () => {
-  const m = { id: 'm', a: { kind: 'tbd' as const }, b: { kind: 'tbd' as const } };
+  const side = { kind: 'entry' as const, players: [] };
+  const m = { id: 'm', a: side, b: side };
   const at = '2026-12-24T02:20:00Z';
   it('time and court apart, each only when known', () => {
     expect(bracketWhen({ startsAt: at })).toContain('7:50');
@@ -463,6 +464,8 @@ describe('the foot of a bracket match (D-165)', () => {
     expect(bracketFootText({ ...m, status: 'scheduled', startsAt: at })).toBe('');
     expect(bracketFootText({ ...m, status: 'scheduled' })).toBe(TIME_TBC_LABEL);
     expect(bracketFootText({ ...m })).toBe(TIME_TBC_LABEL);
+    // still waiting for a player: no claim about the time
+    expect(bracketFootText({ ...m, b: { kind: 'tbd' } })).toBe('Scheduled');
     expect(bracketFootText({ ...m, status: 'walkover', winner: 'A' })).toBe('Walkover');
     expect(bracketFootText({ ...m, status: 'live', startsAt: at })).toBe('In progress');
     expect(bracketFootText({ ...m, status: 'postponed', startsAt: at })).toBe('Postponed');

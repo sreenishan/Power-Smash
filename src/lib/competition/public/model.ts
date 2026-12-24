@@ -563,6 +563,17 @@ function engineBracket(
     if (!progressed) break;
   }
 
+  // A match still waiting for a player has no pair to look it up by, but its time and court may be set already. It is found by the one
+  // side that is known, or as the only match of its round (the final, the third-place match); otherwise it is left out, never guessed.
+  const waitingMatch = (a: Slot, b: Slot, round: string): PublicCompetitionMatch | null => {
+    const open = koMatches.filter((m) => m.round_code === round && !(m.side_a_entry && m.side_b_entry));
+    const known = [a, b].flatMap((s) => (s.kind === 'entry' ? [s.entryId] : []));
+    const mine = open.filter((m) => known.some((id) => m.side_a_entry === id || m.side_b_entry === id));
+    if (mine.length === 1) return mine[0]!;
+    const alone = bracket.matches.filter((x) => x.round === round).length === 1 && koMatches.filter((m) => m.round_code === round).length === 1;
+    return alone ? (open[0] ?? null) : null;
+  };
+
   const rounds = new Map<string, BracketMatchView[]>();
   const applied = new Set<string>();
   const placed = new Set<string>();
@@ -576,6 +587,12 @@ function engineBracket(
       view.video = videoOf(hit.m);
       view.startsAt = hit.m.scheduled_at;
       view.court = hit.m.court_label;
+    } else if (bm.state === 'waiting') {
+      const m = waitingMatch(bm.a, bm.b, bm.round);
+      if (m) {
+        view.startsAt = m.scheduled_at;
+        view.court = m.court_label;
+      }
     }
     if (bm.state === 'decided' || bm.state === 'abandoned') {
       view.status = (bm.result?.status ?? 'completed') as MatchStatus;
