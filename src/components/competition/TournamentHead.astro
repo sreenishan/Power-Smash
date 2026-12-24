@@ -1,0 +1,111 @@
+---
+// The same top band on every tab of a tournament (D-166): poster or trophy, the tournament's name, organizer, place and dates; the tab bar
+// (./TournamentTabs.astro) sits on its lower edge. The one h1 is the tournament's name with the tab in screen-reader words, or, on an
+// event's page (`title`), the event with the tournament's name above it. The default slot holds the page's buttons.
+import CalendarDays from '@lucide/astro/icons/calendar-days';
+import MapPin from '@lucide/astro/icons/map-pin';
+import Trophy from '@lucide/astro/icons/trophy';
+import Breadcrumbs from '../ui/Breadcrumbs.astro';
+import { tournamentPlace, tournamentWhen, type CompetitionTournamentPage } from '../../lib/competition/public/model';
+import { COMPETITION_ROUTES } from '../../lib/urls';
+
+interface Props {
+  t: CompetitionTournamentPage;
+  /** The tab's name for the breadcrumb and the h1; left out on the Overview. */
+  page?: string;
+  /** An event's own page: this is the h1. */
+  title?: string;
+  /** One more line, for example the format of an event. */
+  note?: string;
+}
+const { t, page, title, note } = Astro.props;
+const organizer = (t.details?.organization ?? '').trim();
+const where = [organizer, tournamentPlace(t)].filter((x) => x !== '').join(' | ');
+const crumbs = [{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, ...(page ?? title ? [{ name: t.name, href: t.path }, { name: (page ?? title)! }] : [{ name: t.name }])];
+const hasActions = Astro.slots.has('default');
+---
+<section class="ps-thead ps-surface-court" data-tournament-head>
+  <div class="ps-container">
+    <Breadcrumbs items={crumbs} class="mb-5" />
+    <div class="ps-thead-row">
+      <span class="ps-thead-logo">
+        {t.posterUrl ? <img src={t.posterUrl} alt="" width="96" height="96" decoding="async" /> : <Trophy size={40} aria-hidden="true" />}
+      </span>
+      <div class="min-w-0">
+        {title && <p class="ps-thead-over"><a href={t.path}>{t.name}</a></p>}
+        <h1 class="ps-thead-title">{title ?? t.name}{!title && page && <span class="sr-only">: {page}</span>}</h1>
+        {note && <p class="ps-thead-line">{note}</p>}
+        {where && <p class="ps-thead-line"><MapPin size={16} aria-hidden="true" />{where}</p>}
+        <p class="ps-thead-line ps-num"><CalendarDays size={16} aria-hidden="true" />{tournamentWhen(t)}</p>
+      </div>
+    </div>
+    {hasActions && <div class="ps-actions mt-6"><slot /></div>}
+  </div>
+</section>
+
+<style>
+  .ps-thead {
+    padding-block: 1.5rem 1.75rem;
+    background: var(--ps-court-deep);
+    color: var(--ps-white);
+  }
+  .ps-thead-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .ps-thead-logo {
+    display: inline-flex;
+    width: 3.5rem;
+    height: 3.5rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--ps-radius-sm);
+    background: rgb(255 255 255 / 0.1);
+    color: var(--ps-volt);
+  }
+  .ps-thead-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .ps-thead-title {
+    font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
+    line-height: 1.15;
+    color: var(--ps-white);
+    text-transform: none;
+    overflow-wrap: anywhere;
+  }
+  .ps-thead-over {
+    margin-bottom: 0.25rem;
+    font-size: var(--ps-text-small);
+    font-weight: 700;
+  }
+  .ps-thead-over a {
+    color: var(--ps-volt);
+  }
+  .ps-thead-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    font-size: var(--ps-text-small);
+    color: var(--ps-fog);
+  }
+  .ps-thead-line :global(svg) {
+    margin-top: 0.1875rem;
+    flex: none;
+    color: var(--ps-volt);
+  }
+  @media (min-width: 48rem) {
+    .ps-thead-row {
+      gap: 1.5rem;
+    }
+    .ps-thead-logo {
+      width: 6rem;
+      height: 6rem;
+    }
+  }
+</style>

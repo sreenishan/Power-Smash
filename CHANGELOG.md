@@ -8,6 +8,12 @@ Update this file in every vertical slice (spec section 0 rule 11). Write for the
 
 Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is partly done and Milestone M1 (the money pages and the enquiry funnel) is built and reviewed, both as of 2026-10-21. As of 2026-10-22 the code for Milestone M2 (archive engine: sync, parser, identity, database, public pages, minimal admin) and a large part of Milestone M3 (admin screens, sponsor placements, QR posters, two new forms) is also built and reviewed by three reviewers (41 findings), but only against pretend services and a local database. Three independent reviewers found 58 problems in M1 and the fixes are in (the list is under "Fixed"); a retest confirmed 48 fixed, 1 accepted, 4 waiting for an owner decision and 5 still open, and raised 15 new minor findings (`docs/SPEC_AUDIT.md` section 9). Nothing here is public: there is no deployment, no commit yet and no live page, and no real account, secret or message was used. The "Not done yet" list at the end says what is still waiting for you or for a deploy.
 
+### Changed (2026-12-24, the tournament pages, D-166)
+- Every tab of a tournament has the same top band with folder tabs. The Overview has two columns: figures and dates, general information, organization, venue with a route button, contact, other tournaments.
+- Matches: a day strip, a list by court and a grid with the courts side by side, seeds and every game.
+- New tabs: Players (A to Z with search) and Seeded entries. Draws is one table with size, type, stage and status.
+- Fixed: the Entries page was wider than a phone screen, and a pair of champions could spill out of its card.
+
 ### Changed (2026-12-24, the draw)
 
 - **The draw looks like a tournament draw sheet and comes first on an event's page.** Rounds stand side by side, joined by lines. Each match is a card: partners on their own lines, the seed behind the name, a dot for the winner, the score of every game, and a shaded bar with the time and court. The first round shows the draw's line numbers. The entry list is now below the draw.

@@ -139,9 +139,9 @@ describe('progress and tabs', () => {
 
   it('a tab only when its page has something', () => {
     const keys = (slug: string, live: boolean) => tournamentTabs(tournament(slug), live).map((t) => t.key);
-    expect(keys(OPEN, true)).toEqual(['overview', 'entries', 'draws', 'matches', 'live']);
+    expect(keys(OPEN, true)).toEqual(['overview', 'matches', 'players', 'draws', 'entries', 'seeds', 'live']);
     // over: no courts to follow
-    expect(keys(LEAGUE, true)).toEqual(['overview', 'entries', 'draws', 'matches', 'winners']);
+    expect(keys(LEAGUE, true)).toEqual(['overview', 'matches', 'players', 'draws', 'entries', 'seeds', 'winners']);
     expect(keys(WINTER, false)).not.toContain('winners');
     expect(keys(OPEN, false)).not.toContain('winners');
     expect(keys(OPEN, false)).not.toContain('live');

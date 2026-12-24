@@ -119,6 +119,13 @@ export interface TournamentMatchItem {
   games: GameScore[];
   /** A confirmed result: winner and games are shown. */
   confirmed: boolean;
+  seeds: MatchSeeds;
+}
+
+/** The seeds of both sides, from the published draw. */
+export interface MatchSeeds {
+  a: number | null;
+  b: number | null;
 }
 
 export type EventMatchItem = Omit<TournamentMatchItem, 'eventCode' | 'eventTitle' | 'eventPath'>;
@@ -379,6 +386,7 @@ function buildEventParts(ctx: EventContext) {
         winner: confirmed && DECIDED.includes(m.status) && (m.winner_side === 'A' || m.winner_side === 'B') ? m.winner_side : null,
         games: confirmed ? gamesOf(m.id, false) : [],
         confirmed,
+        seeds: { a: (m.side_a_entry && faces.get(m.side_a_entry)?.seed) || null, b: (m.side_b_entry && faces.get(m.side_b_entry)?.seed) || null },
       };
     });
 

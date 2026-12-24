@@ -38,6 +38,8 @@ describe('competition page sources', () => {
       '[tournament]/index.astro',
       '[tournament]/live.astro',
       '[tournament]/matches.astro',
+      '[tournament]/players.astro',
+      '[tournament]/seeds.astro',
       '[tournament]/winners.astro',
     ]);
     for (const p of pages) expect(files).toContain(p);
@@ -54,7 +56,7 @@ describe('competition page sources', () => {
   });
 
   it('the event, tournament and matches pages say when the snapshot was taken', () => {
-    for (const f of [join(DIR, '[tournament]', '[event].astro'), join(DIR, '_parts', 'TournamentHubPage.astro'), ...['draws.astro', 'entries.astro', 'matches.astro', 'winners.astro'].map((x) => join(DIR, '[tournament]', x))]) {
+    for (const f of [join(DIR, '[tournament]', '[event].astro'), join(DIR, '_parts', 'TournamentHubPage.astro'), ...['draws.astro', 'entries.astro', 'matches.astro', 'players.astro', 'seeds.astro', 'winners.astro'].map((x) => join(DIR, '[tournament]', x))]) {
       const src = read(f);
       expect(src).toContain('updatedText(generatedAt)');
       expect(src).toContain('data-updated-note');
@@ -62,7 +64,7 @@ describe('competition page sources', () => {
   });
 
   it('every page of a tournament carries the tab bar with its own tab, and says Cancelled or Postponed', () => {
-    const tab: Record<string, string> = { 'draws.astro': 'draws', 'entries.astro': 'entries', 'matches.astro': 'matches', 'winners.astro': 'winners' };
+    const tab: Record<string, string> = { 'draws.astro': 'draws', 'entries.astro': 'entries', 'matches.astro': 'matches', 'players.astro': 'players', 'seeds.astro': 'seeds', 'winners.astro': 'winners' };
     for (const [file, key] of Object.entries(tab)) expect(read(join(DIR, '[tournament]', file))).toContain(`<TournamentTabs tournament={t} current="${key}" />`);
     expect(read(join(DIR, '[tournament]', '[event].astro'))).toContain('<TournamentTabs tournament={t} current="draws" within />');
     expect(read(join(DIR, '_parts', 'TournamentHubPage.astro'))).toContain('<TournamentTabs tournament={t} current="overview" />');
@@ -72,6 +74,8 @@ describe('competition page sources', () => {
     // a tab that may be missing has no page either
     expect(read(join(DIR, '[tournament]', 'entries.astro'))).toContain('site.tournaments.filter(hasEntriesTab)');
     expect(read(join(DIR, '[tournament]', 'winners.astro'))).toContain('site.tournaments.filter(hasWinnersTab)');
+    expect(read(join(DIR, '[tournament]', 'players.astro'))).toContain('site.tournaments.filter(hasPlayersTab)');
+    expect(read(join(DIR, '[tournament]', 'seeds.astro'))).toContain('site.tournaments.filter(hasSeedsTab)');
   });
 
   it('the event page: entries once for group events, and no second region named by the bracket heading', () => {

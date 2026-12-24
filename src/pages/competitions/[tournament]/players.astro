@@ -1,0 +1,199 @@
+---
+// The Players tab of a tournament (D-166): every player the site may name, A to Z under their letters, with a letter bar and a search.
+// Built only when somebody may be named (hasPlayersTab, like its tab). Names, clubs and districts only through tournamentPlayers
+// (D-012, D-152): anyone protected is left out, and one line says so without a number.
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Section from '../../../components/ui/Section.astro';
+import PlayerSearchScript from '../../../components/competition/interactive/PlayerSearchScript.astro';
+import { byLetter, tournamentPlayers } from '../../../components/competition/helpers';
+import { competitionPlayersPath } from '../../../lib/competition/public/paths';
+import { playerHref } from '../../../lib/competition/public/player-link';
+import { hasPlayersTab } from '../../../lib/competition/public/tabs';
+import TournamentHead from '../../../components/competition/TournamentHead.astro';
+import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
+import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
+import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
+import { loadCompetitionSite } from '../../../lib/competition/public/load';
+import { updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import type { CompetitionSource } from '../../../lib/competition/public/provider';
+import { titleWithBrand } from '../../../lib/seo';
+
+export const getStaticPaths = (async () => {
+  const site = await loadCompetitionSite();
+  return site.tournaments.filter(hasPlayersTab).map((t) => ({ params: { tournament: t.slug }, props: { t, source: site.source, generatedAt: site.generatedAt } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  t: CompetitionTournamentPage;
+  source: CompetitionSource;
+  generatedAt: string;
+}
+const { t, source, generatedAt } = Astro.props;
+const updated = updatedText(generatedAt);
+const roster = tournamentPlayers(t.events);
+const letters = byLetter(roster.players);
+const idOf = (letter: string): string => (letter === '#' ? 'letter-other' : `letter-${letter}`);
+const total = roster.players.length;
+---
+<BaseLayout
+  title={titleWithBrand(`Players: ${t.name}`)}
+  description={`The players of ${t.name}, A to Z, with the events they play.`}
+  canonicalPath={competitionPlayersPath(t.slug)}
+  noindex={source === 'seed'}
+>
+  <CompetitionSampleNotice source={source} />
+  <TournamentHead t={t} page="Players" />
+  <TournamentTabs tournament={t} current="players" />
+  <TournamentStatusNotice status={t.status} />
+
+  <Section labelledBy="players-title" compact>
+    <div class="ps-card ps-players" data-player-browser>
+      <div class="ps-players-head">
+        <h2 id="players-title" class="text-h3">Players</h2>
+        <form class="ps-players-search" aria-label="Search for players" data-player-search hidden>
+          <label for="ps-player-name" class="sr-only">Search for players</label>
+          <input id="ps-player-name" type="search" autocomplete="off" maxlength="60" placeholder="Search for players" />
+        </form>
+      </div>
+      <p class="ps-players-count ps-num" role="status" aria-live="polite" data-player-count>{total} {total === 1 ? 'player' : 'players'}</p>
+      {letters.length > 1 && (
+        <nav class="ps-players-letters" aria-label="Jump to a letter" data-letters>
+          {letters.map((l) => <a href={`#${idOf(l.letter)}`}>{l.letter}</a>)}
+        </nav>
+      )}
+      <div class="ps-players-list" data-tournament-players>
+        {letters.map((l) => (
+          <section aria-labelledby={idOf(l.letter)} data-letter-group>
+            <h3 id={idOf(l.letter)} class="ps-players-letter">{l.letter}</h3>
+            <ul class="ps-players-names">
+              {l.items.map((p) => {
+                const href = playerHref(p.slug);
+                const from = [p.club, p.district].filter(Boolean).join(', ');
+                return (
+                  <li data-player={p.name.toLowerCase()}>
+                    <span class="ps-players-name">{href ? <a href={href}>{p.name}</a> : p.name}</span>
+                    {from && <span class="ps-players-from">{from}</span>}
+                    <span class="ps-players-events">{p.events.map((e, i) => <>{i > 0 && ', '}<a href={e.path}>{e.title}</a></>)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <p class="ps-players-none" hidden data-no-players>No player fits this search.</p>
+    </div>
+    {roster.someProtected && <p class="mt-6 text-small text-fg-muted">Players under 18, or whose age is not confirmed, are not named here.</p>}
+    {updated && <p class="mt-2 text-small text-fg-muted ps-num" data-updated-note>{updated}.</p>}
+  </Section>
+  <PlayerSearchScript />
+</BaseLayout>
+
+<style>
+  .ps-players {
+    padding: 0;
+  }
+  .ps-players-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    padding: 1.25rem 1.25rem 0.75rem;
+  }
+  .ps-players-search {
+    flex: 0 1 20rem;
+    min-width: min(100%, 14rem);
+  }
+  .ps-players-search[hidden] {
+    display: none;
+  }
+  .ps-players-search input {
+    width: 100%;
+    min-height: var(--ps-tap);
+    padding: 0.5rem 1.125rem;
+    border: 1px solid var(--ps-line-strong);
+    border-radius: var(--ps-radius-pill);
+    background: var(--ps-ink);
+    color: var(--ps-fg);
+    font: inherit;
+  }
+  .ps-players-count {
+    padding: 0 1.25rem 1rem;
+    font-size: var(--ps-text-small);
+    color: var(--ps-fg-muted);
+  }
+  .ps-players-letters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0 1.25rem 1.25rem;
+  }
+  .ps-players-letters[hidden] {
+    display: none;
+  }
+  .ps-players-letters a {
+    display: inline-flex;
+    min-width: var(--ps-tap);
+    min-height: var(--ps-tap);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--ps-radius-sm);
+    background: rgb(255 255 255 / 0.06);
+    font-weight: 800;
+    text-decoration: none;
+  }
+  .ps-players-letters a:hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+  .ps-players-letter {
+    scroll-margin-top: calc(var(--ps-header-h) + 1rem);
+    padding: 0.625rem 1.25rem;
+    background: rgb(255 255 255 / 0.07);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .ps-players-names {
+    display: grid;
+    gap: 1.125rem 2rem;
+    padding: 1.125rem 1.25rem 1.5rem;
+  }
+  .ps-players-names li {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ps-players-names li[hidden],
+  [data-letter-group][hidden] {
+    display: none;
+  }
+  .ps-players-name {
+    display: block;
+    font-weight: 700;
+    color: var(--ps-heading);
+  }
+  .ps-players-from,
+  .ps-players-events {
+    display: block;
+    font-size: var(--ps-text-small);
+    color: var(--ps-fg-muted);
+  }
+  .ps-players-events a {
+    color: inherit;
+    text-decoration-color: var(--ps-line-strong);
+  }
+  .ps-players-none {
+    padding: 1.25rem;
+    color: var(--ps-fg-muted);
+  }
+  @media (min-width: 40rem) {
+    .ps-players-names {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64rem) {
+    .ps-players-names {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

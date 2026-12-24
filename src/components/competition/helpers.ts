@@ -611,6 +611,10 @@ export function entryRows(items: readonly EntryItem[] | null | undefined): Entry
 
 export interface TournamentPlayerItem {
   name: string;
+  /** Club, district and page key only from a side the site names in full (D-156, D-159). */
+  club?: string;
+  district?: string;
+  slug?: string;
   events: { title: string; path: string }[];
 }
 
@@ -632,10 +636,28 @@ export function tournamentPlayers(events: readonly { title: string; path: string
         }
         const key = name.toLowerCase();
         const item = byName.get(key) ?? { name, events: [] };
+        if (!sideHasProtected(entry.players)) {
+          const club = (p.club ?? '').trim();
+          const district = (p.district ?? '').trim();
+          if (club && !item.club) item.club = club;
+          if (district && !item.district) item.district = district;
+          if (p.slug && !item.slug) item.slug = p.slug;
+        }
         if (!item.events.some((x) => x.path === e.path)) item.events.push({ title: e.title, path: e.path });
         byName.set(key, item);
       }
     }
   }
   return { players: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-IN')), someProtected };
+}
+
+/** D-166: an A to Z list under its letters; a name that starts with anything but a letter goes under "#", last. */
+export function byLetter<T extends { name: string }>(items: readonly T[]): { letter: string; items: T[] }[] {
+  const by = new Map<string, T[]>();
+  for (const it of items) {
+    const first = it.name.trim().normalize('NFD').charAt(0).toLocaleUpperCase('en-IN');
+    const letter = /^\p{L}$/u.test(first) ? first : '#';
+    by.set(letter, [...(by.get(letter) ?? []), it]);
+  }
+  return [...by.entries()].sort(([x], [y]) => Number(x === '#') - Number(y === '#') || x.localeCompare(y, 'en-IN')).map(([letter, list]) => ({ letter, items: list }));
 }

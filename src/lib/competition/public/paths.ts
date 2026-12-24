@@ -6,7 +6,7 @@
 //   /competitions/<tournament-slug>/            the events of one tournament
 //   /competitions/<tournament-slug>/<event>/    entries, draw or groups, order of play and results of one event
 //   /competitions/<tournament-slug>/matches/    every match of the tournament by day (event codes are a category code, so never "matches")
-//   /competitions/<tournament-slug>/{entries,draws,live,winners}/   the other tabs of the tournament (D-159)
+//   /competitions/<tournament-slug>/{players,draws,entries,seeds,live,winners}/   the other tabs of the tournament (D-159, D-166)
 //
 // Why a family of its own and not /tournaments/<slug>/<event>/: a /tournaments/<slug>/ page exists only for an owner-entered tournament
 // (src/content/tournaments.ts) or an archive tournament, and archive pages are left out of the release build (D-107). Competition data
@@ -19,6 +19,8 @@ import {
   competitionEventPath,
   competitionLivePath,
   competitionMatchesPath,
+  competitionPlayersPath,
+  competitionSeedsPath,
   competitionTournamentPath,
   competitionWinnersPath,
 } from '../../urls';
@@ -33,6 +35,8 @@ export {
   competitionEventPath,
   competitionLivePath,
   competitionMatchesPath,
+  competitionPlayersPath,
+  competitionSeedsPath,
   competitionTournamentPath,
   competitionWinnersPath,
 };

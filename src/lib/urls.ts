@@ -118,6 +118,8 @@ export const competitionEventPath = (slug: string, code: string): string => path
 export const competitionMatchesPath = (slug: string): string => path(`/competitions/${slug}/matches/`);
 /** The other tabs of a tournament's hub (D-159). Fixed words, so they never meet an event code (a two-letter category code first). */
 export const competitionEntriesPath = (slug: string): string => path(`/competitions/${slug}/entries/`);
+export const competitionPlayersPath = (slug: string): string => path(`/competitions/${slug}/players/`);
+export const competitionSeedsPath = (slug: string): string => path(`/competitions/${slug}/seeds/`);
 export const competitionDrawsPath = (slug: string): string => path(`/competitions/${slug}/draws/`);
 export const competitionLivePath = (slug: string): string => path(`/competitions/${slug}/live/`);
 export const competitionWinnersPath = (slug: string): string => path(`/competitions/${slug}/winners/`);
