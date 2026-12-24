@@ -33,7 +33,7 @@ const place = (p: PlayerPage): string => [p.results?.club ?? p.archive?.academy,
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const facts = (p: PlayerPage): string =>
   [p.results && count(p.results.tournamentCount, 'tournament', 'tournaments'), p.archive && count(p.archive.matchCount, 'match video', 'match videos')].filter(Boolean).join(' · ');
-const lead = anyResults ? 'Players with tournament results on this site.' : 'Players with match videos on the Power Smash channel.';
+const lead = anyResults || !withArchive ? 'Players with tournament results on this site.' : 'Players with match videos on the Power Smash channel.';
 ---
 <BaseLayout
   title={titleWithBrand('Badminton players')}

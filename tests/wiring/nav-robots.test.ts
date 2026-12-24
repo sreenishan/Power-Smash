@@ -23,7 +23,9 @@ describe('archive nav links follow features.archivePages', () => {
   });
   it('the shipped flag is still off (the owner and lawyer approve D-012 first)', () => {
     expect(features.archivePages).toBe(false);
-    expect(headerNavFor().some((l) => /^\/(matches|players)\//.test(l.href))).toBe(false);
+    expect(headerNavFor().some((l) => l.href.startsWith('/matches/'))).toBe(false);
+    // The Players link comes from features.playerPages (D-163), once, and not from the archive.
+    expect(headerNavFor().filter((l) => l.href === '/players/')).toHaveLength(1);
   });
 });
 

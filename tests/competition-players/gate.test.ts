@@ -40,17 +40,18 @@ describe('playerPagesInBuild', () => {
     expect(playerPagesInBuild(STRICT, { ...ON, playerPages: 'true' as unknown as boolean })).toBe(false);
     expect(playerPagesInBuild({}, { competitionPages: false, playerPages: false })).toBe(true);
   });
-  it('the switch is off today, so the release build has no player page, no link and no menu entry', async () => {
-    expect(features.playerPages).toBe(false);
+  it('the switch is on (D-163), so the release build carries the pages, the links and the menu entry', () => {
+    expect(features.playerPages).toBe(true);
     process.env.PS_STRICT = '1';
     reset();
-    const pages = await loadPlayerPages();
-    expect(pages.pages).toEqual([]);
-    expect(pages.minimal).toEqual([]);
-    expect(playerHref('demo-karthik-r')).toBeNull();
-    expect(shippedNavFlags().playerPages).toBe(false);
-    expect(headerNavFor().map((l) => l.href)).not.toContain('/players/');
-  }, 60_000);
+    expect(playerPagesInBuild()).toBe(true);
+    expect(playerHref('demo-karthik-r')).toBe('/players/demo-karthik-r/');
+    expect(shippedNavFlags().playerPages).toBe(true);
+    expect(headerNavFor().map((l) => l.href)).toContain('/players/');
+  });
+  it('with the switch off the release build has no link to a player page', () => {
+    expect(playerHref('demo-karthik-r', playerPagesInBuild(STRICT, { ...ON, playerPages: false }))).toBeNull();
+  });
 });
 
 describe('the prune step', () => {

@@ -4,7 +4,7 @@
  * "Last updated" date shown on every legal page (ISO calendar date, read as Asia/Kolkata). Change it whenever any legal text
  * changes. Format for display with formatDate() from src/lib/dates.ts.
  */
-export const lastUpdated = '2026-10-21';
+export const lastUpdated = '2026-12-24';
 
 /**
  * The only external hosts a legal page may link to (tests/legal/links.test.ts). Each is an official source verified on
