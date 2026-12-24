@@ -1,0 +1,25 @@
+---
+// The script of ../PrintButton.astro (D-159): prints one marked part of the page. Nothing is fetched or stored; without JavaScript the
+// button stays hidden and the browser's own print shows the whole page.
+---
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-print-part-button]')) {
+    const region = document.querySelector<HTMLElement>(`[data-print-region="${CSS.escape(button.dataset['printPartButton'] ?? '')}"]`);
+    if (!region) continue;
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const html = document.documentElement;
+      html.setAttribute('data-print-part', '');
+      region.setAttribute('data-print-active', '');
+      window.addEventListener(
+        'afterprint',
+        () => {
+          html.removeAttribute('data-print-part');
+          region.removeAttribute('data-print-active');
+        },
+        { once: true },
+      );
+      window.print();
+    });
+  }
+</script>

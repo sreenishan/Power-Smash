@@ -3,13 +3,14 @@
 // Lines are numbered 1..N from the top of the draw sheet; lines (1,2), (3,4), ... meet in the first round.
 // N (the bracket size) is the next power of two at or above the number of entries, at most 128 because RoundCode stops at R128.
 //
-// Seeding positions (decision, documented, CONFIGURABLE): the default is the "perfect seeding" order. Rank 1 sits on line 1 and
-// rank 2 on line N; in every round with K entries left, ranks r and K+1-r would meet if the higher ranks always won (1 v 8, 4 v 5,
-// 2 v 7, 3 v 6 in the QF). For N = 8 the lines hold ranks 1, 8, 5, 4, 3, 6, 7, 2; for N = 16 ranks 3-4 land on lines 8 and 9.
-// ASSUMPTION: this is a mathematical default, NOT a verified copy of any regulation. A competition's own seeding tables (for
-// example the BWF General Competition Regulations' seeding positions, not verified here) may put seeds on other lines, so the
-// generators accept a `seedingOrder` option (a function giving the rank on every line, same shape as `seedingOrder` below),
-// checked by `checkSeedingOrder`. A referee confirms the lines before any draw is published.
+// Seeding positions (D-158): the official BWF table, BWF Statutes Section 5.3.8 "Technical Diagrams and Tables - Seeding and Byes"
+// (in force 19/02/2020), read on 2026-12-23. Seed 1 on line 1 and seed 2 on line N; seeds 3-4 at the top of the second quarter and the
+// bottom of the third (lines 9 and 24 of 32); seeds 5-8 in the same way in the eighths (5, 13, 20, 28), 9-16 in the sixteenths. Seeds in
+// the top half stand at the top of their section, in the bottom half at the bottom of it (General Competition Regulations 11.8.3).
+// The same order places the byes (Tables 1 to 3): the k-th bye goes opposite the line of rank k. tests/competition/draws.test.ts holds
+// the official rows. The other ranks (the second half) are the first-round opponents, rank r opposite rank N+1-r.
+// A competition with its own seeding tables passes a `seedingOrder` option (a function giving the rank on every line, same shape as
+// `seedingOrder` below), checked by `checkSeedingOrder`. Draws already saved keep their lines: the table is only used to make a new draw.
 import type { Random, RoundCode } from '../types';
 
 /** The largest bracket a RoundCode can name (R128). */
@@ -40,20 +41,33 @@ export function knockoutRoundCodes(bracketSize: number): RoundCode[] {
   return codes;
 }
 
-/** The rank sitting on each line (index 0 = line 1) under perfect seeding: 4 -> [1, 4, 3, 2]; 8 -> [1, 8, 5, 4, 3, 6, 7, 2]. */
+/** The rank sitting on each line (index 0 = line 1) in the BWF table: 4 -> [1, 4, 3, 2]; 8 -> [1, 8, 3, 6, 5, 4, 7, 2]. */
 export function seedingOrder(bracketSize: number): number[] {
   roundCodeFor(bracketSize); // validates a power of two in range
-  let order = [1, 2];
-  for (let size = 4; size <= bracketSize; size *= 2) {
-    const next: number[] = [];
-    order.forEach((rank, i) => {
-      const other = size + 1 - rank;
-      if (i % 2 === 0) next.push(rank, other);
-      else next.push(other, rank);
-    });
-    order = next;
+  if (bracketSize === 2) return [1, 2];
+  const rankOnLine = new Array<number>(bracketSize).fill(0);
+  const put = (line: number, rank: number): void => {
+    rankOnLine[line - 1] = rank;
+    rankOnLine[partnerLine(line) - 1] = bracketSize + 1 - rank;
+  };
+  // The first-round matches of the top half are filled in "halving" order (first, then the second quarter, then the other eighths ...),
+  // which is the index with its bits reversed; the bottom half mirrors it from the last line up.
+  const matchesPerHalf = bracketSize / 4;
+  const bits = Math.log2(matchesPerHalf);
+  for (let k = 0; k < matchesPerHalf; k++) {
+    let match = 0;
+    for (let b = 0; b < bits; b++) if ((k >> b) % 2 === 1) match += 2 ** (bits - 1 - b);
+    put(2 * match + 1, 2 * k + 1);
+    put(bracketSize - 2 * match, 2 * k + 2);
   }
-  return order;
+  return rankOnLine;
+}
+
+/** The most seeds the BWF allows for a number of entries (General Competition Regulations 11.7.1): 2, 4, 8 or 16. */
+export function bwfMaxSeeds(entryCount: number): number {
+  if (entryCount >= 64) return 16;
+  if (entryCount >= 32) return 8;
+  return entryCount >= 16 ? 4 : 2;
 }
 
 /** The first-round opponent line of `line` (1 <-> 2, 3 <-> 4, ...). */

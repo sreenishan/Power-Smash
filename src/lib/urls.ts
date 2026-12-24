@@ -116,6 +116,11 @@ export const competitionTournamentPath = (slug: string): string => path(`/compet
 export const competitionEventPath = (slug: string, code: string): string => path(`/competitions/${slug}/${code}/`);
 /** /competitions/<tournament-slug>/matches/: every match of the tournament by day (an event code is never "matches"). */
 export const competitionMatchesPath = (slug: string): string => path(`/competitions/${slug}/matches/`);
+/** The other tabs of a tournament's hub (D-159). Fixed words, so they never meet an event code (a two-letter category code first). */
+export const competitionEntriesPath = (slug: string): string => path(`/competitions/${slug}/entries/`);
+export const competitionDrawsPath = (slug: string): string => path(`/competitions/${slug}/draws/`);
+export const competitionLivePath = (slug: string): string => path(`/competitions/${slug}/live/`);
+export const competitionWinnersPath = (slug: string): string => path(`/competitions/${slug}/winners/`);
 
 /** Slug of a printable poster page: lowercase letters, digits and hyphens (the tournament slug rule, spec 6.3), at most 80 characters. */
 export const POSTER_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

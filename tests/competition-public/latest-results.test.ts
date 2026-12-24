@@ -6,6 +6,8 @@ import { buildCompetitionSite } from '../../src/lib/competition/public/model';
 
 const result = (id: string, updatedAt: string): ResultView => ({
   id,
+  dbId: id,
+  video: null,
   matchNumber: 1,
   a: [],
   b: [],

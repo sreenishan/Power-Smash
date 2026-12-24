@@ -65,6 +65,9 @@ export const ADMIN_ACTIONS = {
   'tournaments.setRegion': ownerWrite,
   'tournaments.listingDetails': ownerRead,
   'tournaments.setListingDetails': ownerWrite,
+  // the tournament's own rules and the last day to register (0037)
+  'tournaments.rules': ownerRead,
+  'tournaments.setRules': ownerWrite,
   'tournaments.create': ownerWrite,
   'tournaments.permission': ownerRead,
   'tournaments.setPermission': ownerWrite,
@@ -121,6 +124,11 @@ export const ADMIN_ACTIONS = {
   // per-tournament check (accounts/access.ts SCOPED_ACTION_NEEDS 'run', then app.require_competition_access). Scorers never.
   'competition.searchPlayers': ownerRead,
   'competition.createPlayer': ownerWrite,
+  // 0037: match videos and the player pages switch are the owner's; the paid mark and the clash report also reach assigned organizers
+  'competition.setMatchVideo': ownerWrite,
+  'competition.setPlayerPagesPublic': ownerWrite,
+  'competition.setEntryPayment': ownerWrite,
+  'competition.getConflicts': ownerRead,
   // live scoring (D-113, 0021): reads and the two scoring writes reach assigned organizers and scorers through the per-tournament
   // check (accounts/access.ts SCOPED_ACTION_NEEDS, then app.require_competition_access); the live switch stays owner only
   'competition.liveMatches': ownerRead,
@@ -218,6 +226,12 @@ export const RLS_MATRIX = {
   // 0031 (D-141): the organizer's listing details of tournaments the site shows
   'api.public_tournament_listing_details': { private: false, grants: PUBLIC_VIEW },
   'api.public_competition_entry_clubs': { private: false, grants: PUBLIC_VIEW },
+  // 0037_platform_completion.sql (D-159 to D-161): match videos (both sides nameable), tournament rules, a number of entries per event,
+  // and players of named entries (only while the owner's switch is on)
+  'api.public_competition_match_videos': { private: false, grants: PUBLIC_VIEW },
+  'api.public_tournament_rules': { private: false, grants: PUBLIC_VIEW },
+  'api.public_competition_entry_counts': { private: false, grants: PUBLIC_VIEW },
+  'api.public_competition_players': { private: false, grants: PUBLIC_VIEW },
   // 0022_international_links.sql (D-112): published international events whose link is on an allowed website
   'api.public_international_events': { private: false, grants: PUBLIC_VIEW },
   // 0023_notifications.sql (D-114): published public notices in their window; the email sign-up switch
@@ -295,6 +309,10 @@ export const RLS_MATRIX = {
   'retention_settings': { private: true, grants: OWNER_READ_RPC_WRITE },
   // 0031 (D-141): written only by admin_set_tournament_listing_details; public through the api view above
   'tournament_listing_details': { private: true, grants: OWNER_READ_RPC_WRITE },
+  // 0037: written only by admin_set_match_video, admin_set_entry_payment (paid or waived; no api view) and admin_set_tournament_rules
+  'competition_match_videos': { private: true, grants: OWNER_READ_RPC_WRITE },
+  'competition_entry_payments': { private: true, grants: OWNER_READ_RPC_WRITE },
+  'tournament_rules': { private: true, grants: OWNER_READ_RPC_WRITE },
   'notify_unsubscribe_hashes': { private: true, grants: NONE },
   // Worker-only plumbing: no admin access at all
   'events': { private: true, grants: NONE },

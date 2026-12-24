@@ -1,0 +1,18 @@
+---
+// A cancelled or postponed tournament says so at the top of every page of its hub, in words (D-159). Nothing for any other status.
+import Info from '@lucide/astro/icons/info';
+
+interface Props {
+  status: string | null;
+}
+const { status } = Astro.props;
+const text = status === 'cancelled' ? 'This tournament is cancelled.' : status === 'postponed' ? 'This tournament is postponed. The new dates appear here once they are known.' : null;
+---
+{text && (
+  <div class="ps-container pt-6">
+    <p class="ps-note max-w-3xl font-bold" role="note" data-tournament-status={status}>
+      <Info size={20} aria-hidden="true" class="ps-note-icon" />
+      <span>{text}</span>
+    </p>
+  </div>
+)}

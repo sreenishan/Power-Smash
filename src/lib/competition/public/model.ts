@@ -17,17 +17,24 @@
 //  - Knockout tree vs stored matches: if a confirmed stored knockout result does not fit the derived tree (the owner fixed a pairing
 //    by hand, a substitution), the tree is NOT shown from the draw lines; the rounds are shown as stored, so the draw and the results
 //    list on one page never disagree.
+//  - The knockout after groups is drawn from its stored matches (./knockout-lines.ts), so its byes are shown like any other bye.
+//  - Videos, clubs, districts and player keys (D-159) only for sides named in full: never on a match with a protected player, never in a
+//    junior event, whatever the row says.
 //  - Rankings: published snapshots only (the view returns nothing until the owner publishes AND switches rankings_public on); junior
 //    rankings are not shown; protected players are left out (D-109) and the shown rows are RENUMBERED among themselves (ties stay
 //    ties, no gaps), so a missing number never hints that a hidden player stands between two shown ones.
 //  - Freshness: the pages are a once-per-build snapshot, so they print when it was taken (updatedText).
 import { publicPosterUrl } from '../../contracts/poster';
-import { checkListingDetails, isEmptyListingDetails, type ListingDetails } from '../../contracts/listing-details';
+import { watchUrl } from '../../../content/live';
+import { rulesTextProblem } from '../../contracts/tournament-rules';
+import { checkListingDetails, detailText, heldReason, isEmptyListingDetails, type ListingDetails } from '../../contracts/listing-details';
 import { ageGroupLabel } from '../../archive/labels';
 import { formatDateRange, formatInstantIst, isIsoDate, istDateOf } from '../../dates';
 import { absoluteUrl } from '../../urls';
 import { sportsEventJsonLd } from '../../jsonld';
 import { BYE, applyResult, createBracket, type Bracket, type Slot } from '../brackets';
+import { validateRuleset, type Ruleset } from '../scoring';
+import { rulesetWords } from '../scoring/presets';
 import type { GameScore, MatchStatus, RoundCode, Side } from '../types';
 import type {
   EventFormat,
@@ -43,6 +50,7 @@ import {
   type BracketMatchView,
   type BracketRoundView,
   type EntryItem,
+  type MatchVideo,
   type PlayerRef,
   type RankingItem,
   type ScheduleItem,
@@ -53,10 +61,14 @@ import { tournamentFigures, tournamentPhase, type TournamentFigures, type Tourna
 import { eventIsJunior, publicSide, rankingIsShowable, rankingRowIsShowable, type ProtectEvent, type SideFace } from './protect';
 import { computeStandings, type StandingResult, type StandingRow } from './standings';
 import { knockoutPodium, roundRobinPodium, type Podium } from './podium';
-import type { CompetitionEventRow, CompetitionSource, CompetitionTournamentRow, EntryClubRow, RawCompetitionData } from './provider';
+import { groupMatchCount, knockoutLinesAfterGroups } from './knockout-lines';
+import type { CompetitionEventRow, CompetitionSource, CompetitionTournamentRow, EntryClubRow, MatchVideoRow, PublicPlayerRow, RawCompetitionData } from './provider';
 
 export interface ResultView {
   id: string;
+  /** The match's id in the database (the id of the live scores). */
+  dbId: string;
+  video: MatchVideo | null;
   a: PlayerRef[];
   b: PlayerRef[];
   status: MatchStatus;
@@ -82,11 +94,16 @@ export interface GroupView {
   standings: GroupStandingRow[];
   /** Every match of the group is decided: the positions are final. */
   complete: boolean;
+  /** The group's own matches, in match-number order. */
+  matches: EventMatchItem[];
 }
 
 /** One match of a tournament for its Matches page: every event, every round, played or not. */
 export interface TournamentMatchItem {
   id: string;
+  /** The match's id in the database (the id of the live scores). */
+  dbId: string;
+  video: MatchVideo | null;
   matchNumber: number;
   eventCode: string;
   eventTitle: string;
@@ -104,6 +121,8 @@ export interface TournamentMatchItem {
   confirmed: boolean;
 }
 
+export type EventMatchItem = Omit<TournamentMatchItem, 'eventCode' | 'eventTitle' | 'eventPath'>;
+
 export interface CompetitionEventPage {
   id: string;
   code: string;
@@ -116,6 +135,10 @@ export interface CompetitionEventPage {
   ageGroup: string | null;
   format: EventFormat;
   formatText: string;
+  /** The scoring rules in plain words ("Best of 3 games ..."); null when the stored rules cannot be read. */
+  rulesetWords: string | null;
+  /** Entries in the published draw, or the number of confirmed entries before it; null when not known. */
+  entryCount: number | null;
   status: 'open' | 'closed';
   /** Every player in this event is protected (junior or unrecognised event): the page says so once, plainly. */
   junior: boolean;
@@ -131,7 +154,7 @@ export interface CompetitionEventPage {
   /** Winner, runner-up and third places once settled (./podium.ts); null before that, and always for a junior event. */
   podium: Podium | null;
   /** Every match of the event (for the tournament's Matches page). */
-  matches: Omit<TournamentMatchItem, 'eventCode' | 'eventTitle' | 'eventPath'>[];
+  matches: EventMatchItem[];
 }
 
 export interface CompetitionTournamentPage {
@@ -143,6 +166,12 @@ export interface CompetitionTournamentPage {
   endDate: string | null;
   city: string | null;
   venue: string | null;
+  district?: string | null;
+  /** The owner's level code (D-102), or null; in words through levelText (./overview.ts). */
+  level?: string | null;
+  /** D-159: the tournament's rules as the owner wrote them, and the last day to register (inclusive, India date). */
+  rulesText?: string | null;
+  registrationDeadline?: string | null;
   status: string | null;
   /** The approved poster's public address (D-139), or null. Only one of our file names on the project's own https host. */
   posterUrl?: string | null;
@@ -174,7 +203,18 @@ export interface CompetitionSite {
   /** D-137: approved tournaments with no event yet, for the tournament lists only (no page of their own, so no link). */
   listOnly: ListOnlyTournament[];
   rankings: RankingPageItem[];
+  /** D-159: players who may have a page (the owner's switch is on), each once, A to Z, with the events they play here. */
+  publicPlayers: PublicPlayer[];
   dropped: { tournaments: number; events: number; rankingSnapshots: number };
+}
+
+export interface PublicPlayer {
+  slug: string;
+  name: string;
+  district: string | null;
+  academy: string | null;
+  bio: string | null;
+  entries: { entryId: string; eventId: string; eventTitle: string; eventPath: string; tournamentName: string; tournamentPath: string }[];
 }
 
 export interface ListOnlyTournament {
@@ -197,6 +237,9 @@ export interface ListOnlyTournament {
   categories: string[];
   /** D-141: the organizer's listing details (checked again here), or null. */
   details: ListingDetails | null;
+  /** D-159: as on CompetitionTournamentPage. */
+  rulesText?: string | null;
+  registrationDeadline?: string | null;
 }
 
 const LISTING_CATEGORIES: ReadonlySet<string> = new Set(['MS', 'WS', 'MD', 'WD', 'XD', 'BS', 'GS', 'BD', 'GD']);
@@ -247,6 +290,32 @@ interface EventContext {
   matches: PublicCompetitionMatch[];
   gamesByMatch: Map<string, PublicCompetitionMatchGame[]>;
   clubs: ReadonlyMap<string, EntryClubRow>;
+  videos: ReadonlyMap<string, MatchVideoRow>;
+  /** Rows of api.public_competition_players by `${entry id}|${position}`. */
+  people: ReadonlyMap<string, PublicPlayerRow>;
+}
+
+/** Free text the owner typed: one with a phone number, email or link is left out (it would also stop the strict release build). */
+function shownText(text: string | null | undefined): string | null {
+  const t = typeof text === 'string' ? text.trim() : '';
+  return t !== '' && heldReason('organization', t) === null ? t : null;
+}
+
+const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** A plain "Watch on YouTube" address (D-159), from the start second when there is one; null for an id that is not a YouTube id. */
+export function matchVideoHref(row: Pick<MatchVideoRow, 'video_id' | 'start_seconds'>): string | null {
+  const base = typeof row.video_id === 'string' ? watchUrl(row.video_id) : null;
+  if (base === null) return null;
+  const s = row.start_seconds;
+  return typeof s === 'number' && Number.isInteger(s) && s > 0 && s <= 86_400 ? `${base}&t=${s}s` : base;
+}
+
+/** The stored scoring rules in words; null when they are not usable (nothing is guessed). */
+function wordsOfRuleset(ruleset: unknown): string | null {
+  if (!ruleset || typeof ruleset !== 'object') return null;
+  const r = { intervalAt: null, changeEndsInDecidingGameAt: null, pointCap: null, ...ruleset } as Ruleset;
+  return validateRuleset(r).length === 0 ? rulesetWords(r) : null;
 }
 
 function buildEventParts(ctx: EventContext) {
@@ -261,12 +330,24 @@ function buildEventParts(ctx: EventContext) {
   // D-156: a club is added only to a side the page names in full (publicSide decided), never beside "Protected player"
   const playersOf = (entryId: string | null): PlayerRef[] => {
     const players = publicSide(entryId ? faces.get(entryId)?.face : null, ev);
-    const row = entryId ? ctx.clubs.get(entryId) : undefined;
-    if (!row || sideHasProtected(players)) return players;
+    if (!entryId || sideHasProtected(players)) return players;
+    const row = ctx.clubs.get(entryId);
     return players.map((p, i) => {
-      const club = (i === 0 ? row.player1_club : row.player2_club)?.trim();
-      return club ? { ...p, club } : p;
+      const club = shownText(i === 0 ? row?.player1_club : row?.player2_club);
+      // D-159: district and page key only from the row of this very player (the printed name must agree)
+      const found = ctx.people.get(`${entryId}|${i + 1}`);
+      const person = found && typeof found.display_name === 'string' && sameName(found.display_name, p.name ?? '') ? found : undefined;
+      const district = shownText(person?.district);
+      return { ...p, ...(club ? { club } : {}), ...(district ? { district } : {}), ...(person && isPlayerSlug(person.player_slug) ? { slug: person.player_slug } : {}) };
     });
+  };
+  // D-159: a video only when both sides are there and every player is named (a junior event names nobody, so it never has one)
+  const videoOf = (m: PublicCompetitionMatch): MatchVideo | null => {
+    const row = ctx.videos.get(m.id);
+    if (!row || !m.side_a_entry || !m.side_b_entry || m.side_a_protected !== false || m.side_b_protected !== false) return null;
+    if (sideHasProtected(playersOf(m.side_a_entry)) || sideHasProtected(playersOf(m.side_b_entry))) return null;
+    const href = matchVideoHref(row);
+    return href ? { href } : null;
   };
   const gamesOf = (matchId: string, swap: boolean): GameScore[] =>
     (ctx.gamesByMatch.get(matchId) ?? []).map((g) => (swap ? { a: g.points_b, b: g.points_a } : { a: g.points_a, b: g.points_b }));
@@ -278,6 +359,28 @@ function buildEventParts(ctx: EventContext) {
 
   const drawn = ctx.slots.filter((s) => s.entry_id !== null && s.is_bye !== true);
   const entries = drawn.map(entryItem);
+
+  const matches: EventMatchItem[] = [...ctx.matches]
+    .sort((x, y) => x.match_number - y.match_number)
+    .map((m) => {
+      const confirmed = isConfirmedResult(m);
+      return {
+        id: m.id,
+        dbId: m.id,
+        video: videoOf(m),
+        matchNumber: m.match_number,
+        round: m.round_code,
+        group: m.group_label && m.group_label.trim() !== '' ? m.group_label.trim() : null,
+        startsAt: m.scheduled_at,
+        court: m.court_label,
+        a: m.side_a_entry ? playersOf(m.side_a_entry) : [],
+        b: m.side_b_entry ? playersOf(m.side_b_entry) : [],
+        status: displayStatus(m.status),
+        winner: confirmed && DECIDED.includes(m.status) && (m.winner_side === 'A' || m.winner_side === 'B') ? m.winner_side : null,
+        games: confirmed ? gamesOf(m.id, false) : [],
+        confirmed,
+      };
+    });
 
   // groups, each with its standings from the confirmed group results
   const groupResults: StandingResult[] = ctx.matches
@@ -306,6 +409,7 @@ function buildEventParts(ctx: EventContext) {
         entries: list,
         standings: table.rows.map((r) => ({ ...r, players: [...(byId.get(r.entryId)?.players ?? [])], seed: byId.get(r.entryId)?.seed ?? null })),
         complete: table.complete,
+        matches: matches.filter((m) => (m.round === 'group' || m.round === 'league') && (m.group ?? '') === label),
       });
     }
   }
@@ -314,9 +418,14 @@ function buildEventParts(ctx: EventContext) {
   const koMatches = ctx.matches.filter((m) => KNOCKOUT_CODES.includes(m.round_code));
   let bracket: BracketRoundView[] | null = null;
   if (ctx.event.format === 'knockout' && ctx.slots.length > 0) {
-    bracket = engineBracket(ctx, koMatches, faces, playersOf, gamesOf);
+    const lines = [...ctx.slots].sort((x, y) => x.position - y.position).map((s) => s.entry_id ?? BYE);
+    bracket = engineBracket(lines, koMatches, faces, playersOf, gamesOf, videoOf);
+  } else if (ctx.event.format === 'groups_knockout' && koMatches.length > 0) {
+    const sizes = [...groupBy(drawn, (s) => (s.group_label ?? '').trim()).values()].map((g) => g.length);
+    const lines = knockoutLinesAfterGroups(groupMatchCount(sizes), koMatches.map((m) => ({ matchNumber: m.match_number, roundCode: m.round_code, sideA: m.side_a_entry, sideB: m.side_b_entry })));
+    if (lines) bracket = engineBracket(lines, koMatches, faces, playersOf, gamesOf, videoOf, true);
   }
-  if (bracket === null && koMatches.length > 0) bracket = storedBracket(koMatches, playersOf, gamesOf);
+  if (bracket === null && koMatches.length > 0) bracket = storedBracket(koMatches, faces, playersOf, gamesOf, videoOf);
 
   // order of play: every match without a confirmed result
   const schedule: ScheduleItem[] = ctx.matches
@@ -338,6 +447,8 @@ function buildEventParts(ctx: EventContext) {
     .sort((x, y) => x.match_number - y.match_number)
     .map((m) => ({
       id: m.id,
+      dbId: m.id,
+      video: videoOf(m),
       a: playersOf(m.side_a_entry),
       b: playersOf(m.side_b_entry),
       status: m.status as MatchStatus,
@@ -365,25 +476,6 @@ function buildEventParts(ctx: EventContext) {
     }
   }
 
-  const matches = [...ctx.matches]
-    .sort((x, y) => x.match_number - y.match_number)
-    .map((m) => {
-      const confirmed = isConfirmedResult(m);
-      return {
-        id: m.id,
-        matchNumber: m.match_number,
-        round: m.round_code,
-        group: m.group_label && m.group_label.trim() !== '' ? m.group_label.trim() : null,
-        startsAt: m.scheduled_at,
-        court: m.court_label,
-        a: m.side_a_entry ? playersOf(m.side_a_entry) : [],
-        b: m.side_b_entry ? playersOf(m.side_b_entry) : [],
-        status: displayStatus(m.status),
-        winner: confirmed && DECIDED.includes(m.status) && (m.winner_side === 'A' || m.winner_side === 'B') ? m.winner_side : null,
-        games: confirmed ? gamesOf(m.id, false) : [],
-        confirmed,
-      };
-    });
   return { entries, groups, bracket, schedule, results, awaitingCount, podium, matches };
 }
 
@@ -421,16 +513,20 @@ export function latestResults(site: Pick<CompetitionSite, 'tournaments'>, limit 
   return all.slice(0, Math.max(0, Math.floor(limit)));
 }
 
-/** The full knockout tree from the published draw lines; confirmed results advance winners. Null when the lines are not a bracket. */
+/**
+ * The full knockout tree from its lines (the published draw, or the knockout after groups); confirmed results advance winners. Null when
+ * the lines are not a bracket. `everyStored`: also null when any stored match with both players is missing from the tree.
+ */
 function engineBracket(
-  ctx: EventContext,
+  lines: readonly string[],
   koMatches: readonly PublicCompetitionMatch[],
   faces: Map<string, { face: SideFace; seed: number | null }>,
   playersOf: (id: string | null) => PlayerRef[],
   gamesOf: (matchId: string, swap: boolean) => GameScore[],
+  videoOf: (m: PublicCompetitionMatch) => MatchVideo | null,
+  everyStored = false,
 ): BracketRoundView[] | null {
-  const lines = [...ctx.slots].sort((x, y) => x.position - y.position).map((s) => s.entry_id ?? BYE);
-  const created = createBracket(lines, { thirdPlace: koMatches.some((m) => m.round_code === '3P') });
+  const created = createBracket([...lines], { thirdPlace: koMatches.some((m) => m.round_code === '3P') });
   if (!created.ok) return null;
   const key = (round: string, x: string, y: string): string => `${round}|${[x, y].sort().join('|')}`;
   const stored = new Map<string, PublicCompetitionMatch>();
@@ -469,11 +565,15 @@ function engineBracket(
 
   const rounds = new Map<string, BracketMatchView[]>();
   const applied = new Set<string>();
+  const placed = new Set<string>();
   for (const bm of bracket.matches) {
     const hit = lookup(bm.a, bm.b, bm.round);
     if (hit && (bm.state === 'decided' || bm.state === 'abandoned')) applied.add(hit.m.id);
     const view: BracketMatchView = { id: bm.id, a: slotView(bm.a, faces, playersOf), b: slotView(bm.b, faces, playersOf) };
     if (hit) {
+      placed.add(hit.m.id);
+      view.dbId = hit.m.id;
+      view.video = videoOf(hit.m);
       view.startsAt = hit.m.scheduled_at;
       view.court = hit.m.court_label;
     }
@@ -490,21 +590,26 @@ function engineBracket(
   }
   // Every confirmed stored knockout result must sit in the derived tree; otherwise the tree would contradict the results list.
   if (koMatches.some((m) => isConfirmedResult(m) && !applied.has(m.id))) return null;
+  if (everyStored && koMatches.some((m) => m.side_a_entry && m.side_b_entry && !placed.has(m.id))) return null;
   return [...rounds.entries()].map(([code, matches]) => ({ code, matches }));
 }
 
 /** Knockout rounds as stored (the stage after groups, or a draw that is not a clean bracket): no derivation, no guessing. */
 function storedBracket(
   koMatches: readonly PublicCompetitionMatch[],
+  faces: Map<string, { face: SideFace; seed: number | null }>,
   playersOf: (id: string | null) => PlayerRef[],
   gamesOf: (matchId: string, swap: boolean) => GameScore[],
+  videoOf: (m: PublicCompetitionMatch) => MatchVideo | null,
 ): BracketRoundView[] {
   const rounds = new Map<string, BracketMatchView[]>();
   for (const m of [...koMatches].sort((x, y) => x.match_number - y.match_number)) {
     const confirmed = isConfirmedResult(m);
-    const side = (entry: string | null): SlotView => (entry ? { kind: 'entry', players: playersOf(entry) } : { kind: 'tbd' });
+    const side = (entry: string | null): SlotView => (entry ? { kind: 'entry', players: playersOf(entry), seed: faces.get(entry)?.seed ?? null } : { kind: 'tbd' });
     const view: BracketMatchView = {
       id: m.id,
+      dbId: m.id,
+      video: videoOf(m),
       a: side(m.side_a_entry),
       b: side(m.side_b_entry),
       status: displayStatus(m.status),
@@ -534,6 +639,52 @@ function listingDetailsById(rows: RawCompetitionData['listingDetails']): Map<str
   return out;
 }
 
+/** D-159: the rules text and the last day to register by tournament id, checked again with the admin's rule. */
+function tournamentRulesById(rows: RawCompetitionData['tournamentRules']): Map<string, { rulesText: string | null; registrationDeadline: string | null }> {
+  const out = new Map<string, { rulesText: string | null; registrationDeadline: string | null }>();
+  for (const r of rows ?? []) {
+    if (!r || typeof r.tournament_id !== 'string') continue;
+    out.set(r.tournament_id, publicRules(r.rules_text, r.registration_deadline));
+  }
+  return out;
+}
+
+function publicRules(text: string | null, deadline: string | null): { rulesText: string | null; registrationDeadline: string | null } {
+  const rules = detailText(text);
+  return { rulesText: rules !== null && rulesTextProblem(rules) === null ? rules : null, registrationDeadline: isIsoDate(deadline) ? deadline : null };
+}
+
+const NO_RULES = { rulesText: null, registrationDeadline: null };
+
+const PLAYER_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const isPlayerSlug = (v: unknown): v is string => typeof v === 'string' && v.length <= 120 && PLAYER_SLUG.test(v);
+
+/** D-159: the players of `publicPlayers` rows whose entry a page really names, each once. */
+function publicPlayersOf(rows: readonly PublicPlayerRow[], tournaments: readonly CompetitionTournamentPage[]): PublicPlayer[] {
+  const named = new Map<string, { name: string; at: PublicPlayer['entries'][number] }>();
+  for (const t of tournaments) {
+    for (const e of t.events) {
+      for (const entry of e.entries) {
+        entry.players.forEach((p, i) => {
+          if (p.slug) named.set(`${entry.id}|${i + 1}`, { name: p.name as string, at: { entryId: entry.id, eventId: e.id, eventTitle: e.title, eventPath: e.path, tournamentName: t.name, tournamentPath: t.path } });
+        });
+      }
+    }
+  }
+  const bySlug = new Map<string, PublicPlayer>();
+  for (const r of rows) {
+    const hit = named.get(`${r.entry_id}|${r.player_position}`);
+    if (!hit) continue;
+    const bio = detailText(r.bio);
+    const item = bySlug.get(r.player_slug) ?? { slug: r.player_slug, name: hit.name, district: shownText(r.district), academy: shownText(r.academy), bio: bio && heldReason('registrationDetails', bio) === null ? bio : null, entries: [] };
+    if (!item.entries.some((x) => x.entryId === hit.at.entryId)) item.entries.push(hit.at);
+    bySlug.set(r.player_slug, item);
+  }
+  return [...bySlug.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-IN') || a.slug.localeCompare(b.slug));
+}
+
+const textOrNull = (v: string | null | undefined): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+
 export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: CompetitionSource; supabaseUrl?: string | null }): CompetitionSite {
   const detailsOf = listingDetailsById(raw.listingDetails);
   const dropped = { tournaments: 0, events: 0, rankingSnapshots: 0 };
@@ -548,6 +699,10 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
     tournamentsById.set(t.id, t);
   }
 
+  const rulesOf = tournamentRulesById(raw.tournamentRules);
+  const countOf = new Map((raw.entryCounts ?? []).filter((c) => Number.isInteger(c.confirmed_entries) && c.confirmed_entries >= 0).map((c) => [c.event_id, c.confirmed_entries]));
+  const videos = new Map((raw.matchVideos ?? []).map((v) => [v.match_id, v]));
+  const people = new Map((raw.publicPlayers ?? []).map((p) => [`${p.entry_id}|${p.player_position}`, p]));
   const clubs = new Map((raw.entryClubs ?? []).map((c) => [c.entry_id, c]));
   const slotsByDraw = groupBy(raw.slots, (s) => s.draw_id);
   const drawByEvent = new Map(raw.draws.map((d) => [d.event_id, d]));
@@ -579,6 +734,9 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
         endDate: isIsoDate(t.end_date) ? t.end_date : null,
         city: t.city,
         venue: t.venue,
+        district: textOrNull(t.district),
+        level: textOrNull(t.level),
+        ...(rulesOf.get(t.id) ?? NO_RULES),
         status: t.status,
         posterUrl: publicPosterUrl(opts.supabaseUrl, t.poster_path),
         details: detailsOf.get(t.id) ?? null,
@@ -597,6 +755,8 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
       matches: [...(matchesByEvent.get(e.id) ?? [])],
       gamesByMatch,
       clubs,
+      videos,
+      people,
     });
     page.events.push({
       id: e.id,
@@ -609,6 +769,8 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
       ageGroup: e.age_group,
       format: e.format,
       formatText: FORMAT_TEXT[e.format] ?? e.format,
+      rulesetWords: wordsOfRuleset(e.ruleset),
+      entryCount: draw !== undefined ? parts.entries.length : (countOf.get(e.id) ?? null),
       status: e.status,
       junior: eventIsJunior({ category: e.category, ageGroup: e.age_group, isJunior: e.is_junior }),
       drawPublished: draw !== undefined,
@@ -667,10 +829,11 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
     listOnly.push({ slug: t.slug, name: t.name.trim(), startDate: t.start_date, endDate, city: t.city, venue: t.venue, district: t.district ?? null, status: t.status, posterUrl: publicPosterUrl(opts.supabaseUrl, t.poster_path),
       path: competitionTournamentPath(t.slug), level: typeof t.level === 'string' && t.level.trim() !== '' ? t.level : null,
       categories: Array.isArray(t.categories) ? t.categories.filter((c): c is string => typeof c === 'string' && LISTING_CATEGORIES.has(c)) : [],
-      details: detailsOf.get(t.id) ?? null });
+      details: detailsOf.get(t.id) ?? null,
+      ...(rulesOf.get(t.id) ?? NO_RULES) });
   }
 
-  return { source: opts.source, generatedAt: raw.generatedAt, tournaments, listOnly, rankings, dropped };
+  return { source: opts.source, generatedAt: raw.generatedAt, tournaments, listOnly, rankings, publicPlayers: publicPlayersOf(raw.publicPlayers ?? [], tournaments), dropped };
 }
 
 /**

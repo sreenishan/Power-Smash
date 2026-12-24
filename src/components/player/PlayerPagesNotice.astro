@@ -1,0 +1,30 @@
+---
+// Shown on /players/ pages that carry players made from entered results, while that is not the real, approved data (like
+// CompetitionSampleNotice). The fictional seed: a visible "sample data" band, and in the STRICT release build a <Todo> too, so the
+// release gate refuses made-up players (D-034). The legal switch still off: the same Todo in the strict build (it normally builds no
+// such page then; this is the second line of defence).
+import SampleNotice from '../site/notices/SampleNotice.astro';
+import Todo from '../site/Todo.astro';
+import { features } from '../../content/legal/status';
+
+interface Props {
+  source: 'seed' | 'supabase';
+  /** False when the page already shows the archive's own sample band: one band says it for the whole page. */
+  band?: boolean;
+}
+const { source, band = true } = Astro.props;
+const strict = process.env.PS_STRICT === '1';
+const isSeed = source === 'seed';
+const legalOff = features.playerPages !== true;
+---
+{isSeed && band && (
+  <SampleNotice data-player-sample>
+    <strong>Sample data:</strong> the players, tournaments and results on this page are made up for testing. They are not real people or real results.
+  </SampleNotice>
+)}
+{strict && (isSeed || legalOff) && (
+  <div class="ps-container py-2">
+    {isSeed && <Todo what="connect the real competition data: this player page is built from fictional sample data" />}
+    {legalOff && <Todo what="approve the player pages (features.playerPages in src/content/legal/status.ts) after the owner and the lawyer confirm the wording (D-159)" />}
+  </div>
+)}

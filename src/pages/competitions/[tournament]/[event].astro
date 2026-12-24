@@ -11,19 +11,25 @@
 // Group events show the entries once, in their standings tables (no second flat list). Winners (PodiumPanel) appear at the top once
 // the model has a settled podium (src/lib/competition/public/podium.ts); never for a junior event. The draw band is a plain wrapper: BracketView
 // names its own section, so there is no second, nested "Draw" region.
+// D-159: the scoring rules in words, each group with its own matches under its table (so the results band below lists only the matches
+// outside the groups), and a print button for the groups.
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PageHero from '../../../components/ui/PageHero.astro';
 import Section from '../../../components/ui/Section.astro';
 import ClipboardPen from '@lucide/astro/icons/clipboard-pen';
 import Hourglass from '@lucide/astro/icons/hourglass';
-import ShieldCheck from '@lucide/astro/icons/shield-check';
 import CalendarDays from '@lucide/astro/icons/calendar-days';
 import EmptyState from '../../../components/ui/EmptyState.astro';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import BracketView from '../../../components/competition/BracketView.astro';
 import BracketToolsScript from '../../../components/competition/interactive/BracketToolsScript.astro';
 import EntryList from '../../../components/competition/EntryList.astro';
+import GroupMatches from '../../../components/competition/GroupMatches.astro';
+import JuniorNote from '../../../components/competition/JuniorNote.astro';
+import PrintButton from '../../../components/competition/PrintButton.astro';
+import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
+import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
 import MatchScoreboard from '../../../components/competition/MatchScoreboard.astro';
 import ScheduleTable from '../../../components/competition/ScheduleTable.astro';
 import StandingsTable from '../../../components/competition/StandingsTable.astro';
@@ -33,9 +39,11 @@ import LiveScores from '../../../components/competition/live/LiveScores.astro';
 import { loadCompetitionSite } from '../../../lib/competition/public/load';
 import { loadRegistrationSite } from '../../../lib/registration/public/load';
 import { tournamentWhen, updatedText, type CompetitionEventPage, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import { registrationOpen } from '../../../lib/competition/public/overview';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
 import { absoluteUrl, COMPETITION_ROUTES } from '../../../lib/urls';
 import ShareBar from '../../../components/archive/ShareBar.astro';
+import { istDateOf } from '../../../lib/dates';
 import { titleWithBrand } from '../../../lib/seo';
 
 export const getStaticPaths = (async () => {
@@ -59,7 +67,12 @@ const showFlatEntries = e.groups.length === 0;
 const hasDraw = e.bracket !== null || (e.format === 'knockout' && e.groups.length === 0);
 // D-149: share text holds the event, the tournament and the address only (no player name)
 const shareText = `${e.title}, ${t.name}: draw and results on Power Smash ${absoluteUrl(e.path, Astro.site ?? Astro.url)}`;
-const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId === e.id) ?? null;
+// D-159: no Register button once the last day to register is over, the tournament has started, or it is cancelled or postponed
+const registration = registrationOpen(t, istDateOf(generatedAt)) ? ((await loadRegistrationSite()).pages.find((p) => p.eventId === e.id) ?? null) : null;
+// the matches of a group stand under its table: the results band keeps the others
+const inGroups = new Set(e.groups.flatMap((g) => g.matches.map((m) => m.id)));
+const results = e.results.filter((r) => !inGroups.has(r.id));
+const showResults = results.length > 0 || inGroups.size === 0;
 ---
 <BaseLayout
   title={titleWithBrand(`${e.title}: ${t.name}`)}
@@ -85,6 +98,13 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
     </a>
     <ShareBar text={shareText} source="competition-event" />
   </PageHero>
+  <TournamentTabs tournament={t} current="draws" within />
+  <TournamentStatusNotice status={t.status} />
+  {e.rulesetWords && (
+    <div class="ps-container pt-6">
+      <p class="max-w-3xl text-fg-muted" data-event-rules><strong class="text-heading">Scoring:</strong> {e.rulesetWords}</p>
+    </div>
+  )}
 
   {e.podium && (
     <Section labelledBy="winners-title" compact>
@@ -94,12 +114,7 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
 
   {showFlatEntries && (
     <Section labelledBy="entries-title">
-      {e.junior && (
-        <p class="ps-note mb-10 max-w-3xl" role="note" data-junior-note>
-          <ShieldCheck size={20} aria-hidden="true" class="ps-note-icon" />
-          <span>This is a junior event. To protect young players, no player is named on this page.</span>
-        </p>
-      )}
+      {e.junior && <JuniorNote class="mb-10" text="This is a junior event. To protect young players, no player is named on this page." />}
       <SectionHeading id="entries-title" title="Entries" />
       <div class="mt-8">
         {e.drawPublished ? (
@@ -115,19 +130,21 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
 
   {e.groups.length > 0 && (
     <Section labelledBy="groups-title">
-      {e.junior && (
-        <p class="ps-note mb-10 max-w-3xl" role="note" data-junior-note>
-          <ShieldCheck size={20} aria-hidden="true" class="ps-note-icon" />
-          <span>This is a junior event. To protect young players, no player is named on this page.</span>
-        </p>
-      )}
+      {e.junior && <JuniorNote class="mb-10" text="This is a junior event. To protect young players, no player is named on this page." />}
       <SectionHeading id="groups-title" title={e.groups.length === 1 ? 'Standings' : 'Group standings'} />
       <p class="mt-4 max-w-2xl text-small text-fg-muted">
-        Ordered by matches won, then the match between two players level on wins, then game difference and point difference.
+        Ordered by matches won. Two level: the match between them. Three or more level: game difference, then the match between two still level, then point difference.
         Only confirmed results count.
       </p>
-      <div class="mt-8 grid max-w-4xl gap-6">
-        {e.groups.map((g) => <StandingsTable caption={g.label} rows={g.standings} complete={g.complete} />)}
+      <div class="mt-6"><PrintButton part="groups" label={e.groups.length === 1 ? 'Print the group' : 'Print the groups'} /></div>
+      <div class="mt-8 grid max-w-4xl gap-10" data-print-region="groups">
+        <p data-print-title>{t.name}: {e.title} · {tournamentWhen(t)}{updated && ` · ${updated}`}</p>
+        {e.groups.map((g) => (
+          <div data-group={g.label}>
+            <StandingsTable caption={g.label} rows={g.standings} complete={g.complete} />
+            {g.matches.length > 0 && <GroupMatches label={g.label} matches={g.matches} />}
+          </div>
+        ))}
       </div>
     </Section>
   )}
@@ -160,22 +177,22 @@ const registration = (await loadRegistrationSite()).pages.find((p) => p.eventId 
     )}
   </Section>
 
-  <Section tone={hasDraw ? 'surface' : 'default'} labelledBy="results-title">
+  {showResults && <Section tone={hasDraw ? 'surface' : 'default'} labelledBy="results-title">
     <SectionHeading id="results-title" title="Results" />
-    {e.results.length === 0 ? (
+    {results.length === 0 ? (
       <EmptyState title="No confirmed results yet" level={3} class="mt-8">
         <p>Results appear here once the organiser confirms them.</p>
       </EmptyState>
     ) : (
       <ul class="mt-8 grid gap-4 sm:gap-6 lg:grid-cols-2">
-        {e.results.map((r) => (
+        {results.map((r) => (
           <li>
-            <MatchScoreboard a={r.a} b={r.b} status={r.status} games={r.games} winner={r.winner} round={r.round} court={r.court} matchNumber={r.matchNumber} live={false} now={now} />
+            <MatchScoreboard a={r.a} b={r.b} status={r.status} games={r.games} winner={r.winner} round={r.round} court={r.court} matchNumber={r.matchNumber} video={r.video} live={false} now={now} />
           </li>
         ))}
       </ul>
     )}
-  </Section>
+  </Section>}
   {e.bracket && <BracketToolsScript />}
 </BaseLayout>
 

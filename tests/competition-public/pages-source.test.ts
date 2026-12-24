@@ -29,8 +29,17 @@ const pages = [
 const read = (f: string): string => readFileSync(f, 'utf8');
 
 describe('competition page sources', () => {
-  it('has the four routes, the two fixed page bodies and the notice', () => {
-    expect(routes.map((f) => relative(DIR, f).split('\\').join('/')).sort()).toEqual(['[...page].astro', '[tournament]/[event].astro', '[tournament]/index.astro', '[tournament]/matches.astro']);
+  it('has the routes of the tabs (D-159), the two fixed page bodies and the notice', () => {
+    expect(routes.map((f) => relative(DIR, f).split('\\').join('/')).sort()).toEqual([
+      '[...page].astro',
+      '[tournament]/[event].astro',
+      '[tournament]/draws.astro',
+      '[tournament]/entries.astro',
+      '[tournament]/index.astro',
+      '[tournament]/live.astro',
+      '[tournament]/matches.astro',
+      '[tournament]/winners.astro',
+    ]);
     for (const p of pages) expect(files).toContain(p);
     expect(files.some((f) => f.endsWith('CompetitionSampleNotice.astro'))).toBe(true);
   });
@@ -45,11 +54,24 @@ describe('competition page sources', () => {
   });
 
   it('the event, tournament and matches pages say when the snapshot was taken', () => {
-    for (const f of [join(DIR, '[tournament]', '[event].astro'), join(DIR, '_parts', 'TournamentHubPage.astro'), join(DIR, '[tournament]', 'matches.astro')]) {
+    for (const f of [join(DIR, '[tournament]', '[event].astro'), join(DIR, '_parts', 'TournamentHubPage.astro'), ...['draws.astro', 'entries.astro', 'matches.astro', 'winners.astro'].map((x) => join(DIR, '[tournament]', x))]) {
       const src = read(f);
       expect(src).toContain('updatedText(generatedAt)');
       expect(src).toContain('data-updated-note');
     }
+  });
+
+  it('every page of a tournament carries the tab bar with its own tab, and says Cancelled or Postponed', () => {
+    const tab: Record<string, string> = { 'draws.astro': 'draws', 'entries.astro': 'entries', 'matches.astro': 'matches', 'winners.astro': 'winners' };
+    for (const [file, key] of Object.entries(tab)) expect(read(join(DIR, '[tournament]', file))).toContain(`<TournamentTabs tournament={t} current="${key}" />`);
+    expect(read(join(DIR, '[tournament]', '[event].astro'))).toContain('<TournamentTabs tournament={t} current="draws" within />');
+    expect(read(join(DIR, '_parts', 'TournamentHubPage.astro'))).toContain('<TournamentTabs tournament={t} current="overview" />');
+    for (const f of [...Object.keys(tab), '[event].astro'].map((x) => join(DIR, '[tournament]', x)).concat(join(DIR, '_parts', 'TournamentHubPage.astro'), join(DIR, '_parts', 'TournamentListingPage.astro'))) {
+      expect(read(f)).toContain('<TournamentStatusNotice status={t.status} />');
+    }
+    // a tab that may be missing has no page either
+    expect(read(join(DIR, '[tournament]', 'entries.astro'))).toContain('site.tournaments.filter(hasEntriesTab)');
+    expect(read(join(DIR, '[tournament]', 'winners.astro'))).toContain('site.tournaments.filter(hasWinnersTab)');
   });
 
   it('the event page: entries once for group events, and no second region named by the bracket heading', () => {

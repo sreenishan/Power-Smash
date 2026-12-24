@@ -2,13 +2,13 @@
 // entry (a new player is provisional with UNKNOWN age; an existing player keeps their own status), reject; owner only; STALE; junior
 // events refused. The Supabase backend is checked against a fake select/rpc (RPC names, actor, args). Fictional data only.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CONTACT_TEXT_PROBLEM, REASON_CONTACT_PROBLEM, UPI_PHONE_DIGITS, UPI_PHONE_PROBLEM, contactFree, upiLooksLikePhone } from '../../src/lib/admin/registration/rules';
 import { OUTBOX_TEXT_SQL_PATTERNS } from '../../src/lib/notify/outbox/payload';
 import { createMemoryRegistrationBackend, seedRegistrationData } from '../../src/lib/admin/registration/memory-backend';
 import { REGISTRATION_ACTION_KINDS, REGISTRATION_ACTION_NAMES, REGISTRATION_ACTION_SCHEMAS } from '../../src/lib/admin/registration/schemas';
-import { createRegistrationService, settingsProblems } from '../../src/lib/admin/registration/service';
-import { createSupabaseRegistrationBackend, REGISTRATION_COLUMNS } from '../../src/lib/admin/registration/supabase-backend';
+import { createRegistrationService, settingsProblems, splitPayment } from '../../src/lib/admin/registration/service';
+import { createSupabaseRegistrationBackend, REGISTRATION_COLUMNS, REGISTRATION_COLUMNS_0038 } from '../../src/lib/admin/registration/supabase-backend';
 import type { Actor } from '../../src/lib/admin/types';
 import {
   choicesNamePublicly,
@@ -18,8 +18,11 @@ import {
   nextSteps,
   parseAmountReceived,
   parseFee,
+  paymentCheck,
+  placeText,
   rupeesText,
   underpaidQuestion,
+  verifyInput,
 } from '../../src/admin/screens/registrations/logic';
 
 const OWNER: Actor = { userId: '11111111-1111-4111-8111-111111111111', role: 'owner' };
@@ -75,6 +78,86 @@ describe('settings and events', () => {
     expect(r.ok && r.data.fields).toEqual(['entryFeePaise']);
     expect(backend.data.events[0]?.entryFeePaise).toBe(75_000);
     expect(await svc.registrationSetEvent(OWNER, { eventId: MS, open: true, entryFeePaise: 0, reason: 'test' })).toMatchObject({ ok: false, code: 'INVALID' });
+  });
+});
+
+/** One registration for two events with a fee each and one without (PSG code), as registration_submit_group stores it. */
+const G = 'PSG-2026-A1B2C3';
+const MD = 'e0000000-0000-4000-8000-000000000004';
+const gid = (n: number) => `a0000000-0000-4000-8000-00000000010${n}`;
+function setupGroup() {
+  const s = setup();
+  const d = s.backend.data;
+  const base = d.registrations[0]!;
+  d.events.push({ ...d.events[1]!, id: MD, category: 'MD', entryFeePaise: 80_000 });
+  const row = (n: number, eventId: string, fee: number | null, partner: string | null) => ({
+    ...base, id: gid(n), ref: `PSR-2026-G0000${n}`, eventId, player1Name: 'Fake Reg Delta', player2Name: partner, feePaiseAtSubmit: fee, groupRef: G,
+    club: 'Fake Smashers', district: 'Erode', partnerClub: partner ? 'Fake Shuttlers' : null, partnerDistrict: null,
+  });
+  d.registrations.push(row(1, MS, 50_000, null), row(2, MD, 80_000, 'Fake Reg Echo'), row(3, XD, null, 'Fake Reg Foxtrot'));
+  return s;
+}
+
+describe('a registration for several events', () => {
+  it('lists the whole group with every event, club and district, from any of its events', async () => {
+    const { svc } = setupGroup();
+    const d = await svc.registrationList({ eventId: XD });
+    if (!d.ok) throw new Error('list');
+    expect(d.data.registrations.every((r) => r.eventId === XD)).toBe(true);
+    const group = d.data.groups[G]!;
+    expect(group.map((r) => [r.event.category, r.feePaiseAtSubmit, r.names.map((n) => n.typed)])).toEqual([
+      ['MS', 50_000, ['Fake Reg Delta']],
+      ['XD', null, ['Fake Reg Delta', 'Fake Reg Foxtrot']],
+      ['MD', 80_000, ['Fake Reg Delta', 'Fake Reg Echo']],
+    ]);
+    expect(placeText(group[1]!.club, group[1]!.district)).toBe('Fake Smashers, Erode');
+    expect(placeText(group[1]!.partnerClub, group[1]!.partnerDistrict)).toBe('Fake Shuttlers');
+    expect(placeText(null, null)).toBeNull();
+    const alone = await svc.registrationList({ eventId: MS });
+    expect(alone.ok && Object.keys(alone.data.groups)).toEqual([G]);
+  });
+
+  it('one payment check covers every event with a fee; then each event is added to its own entries', async () => {
+    const { svc, backend } = setupGroup();
+    const d = await svc.registrationList({ eventId: XD });
+    if (!d.ok) throw new Error('list');
+    const check = paymentCheck(d.data.groups[G]!)!;
+    expect([check.covers.length, check.feePaise, check.receivedPaise]).toEqual([2, 130_000, null]);
+    const input = verifyInput(check.covers, 130_000);
+    expect(input).toMatchObject({ registrationId: gid(1), alsoFor: [{ registrationId: gid(2), expectedRevision: 1 }], reason: 'Payment of ₹1,300 checked by owner for 2 events' });
+    expect(REGISTRATION_ACTION_SCHEMAS['registrations.verifyPayment'].safeParse(input).success).toBe(true);
+    expect((await svc.registrationVerifyPayment(OWNER, input)).ok).toBe(true);
+    const row = (n: number) => backend.data.registrations.find((r) => r.id === gid(n))!;
+    expect([row(1), row(2), row(3)].map((r) => [r.status, r.verifiedAmountPaise])).toEqual([['payment_verified', 50_000], ['payment_verified', 80_000], ['submitted', null]]);
+    for (const [n, names] of [[1, ['Fake Reg Delta']], [2, ['Fake Reg Delta', 'Fake Reg Echo']], [3, ['Fake Reg Delta', 'Fake Reg Foxtrot']]] as const) {
+      const c = await svc.registrationConvert(OWNER, { registrationId: gid(n), players: names.map((newName) => ({ newName })), status: 'confirmed', expectedRevision: row(n).revision, reason: 'test' });
+      expect(c.ok).toBe(true);
+    }
+    expect(backend.data.entries.map((e) => e.eventId)).toEqual([MS, MD, XD]);
+    expect(paymentCheck((await svc.registrationList({ eventId: XD }).then((r) => (r.ok ? r.data.groups[G]! : []))))).toBeNull();
+  });
+
+  it('nothing is written when one of the events changed meanwhile, has no fee, or belongs to somebody else', async () => {
+    const { svc, backend } = setupGroup();
+    const pay = (alsoFor: Array<{ registrationId: string; expectedRevision: number }>) => svc.registrationVerifyPayment(OWNER, { registrationId: gid(1), amountPaise: 130_000, expectedRevision: 1, alsoFor, reason: 'test' });
+    expect(await pay([{ registrationId: gid(2), expectedRevision: 9 }])).toMatchObject({ ok: false, code: 'STALE' });
+    expect(await pay([{ registrationId: gid(3), expectedRevision: 1 }])).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(await pay([{ registrationId: R1, expectedRevision: 1 }])).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(await pay([{ registrationId: gid(1), expectedRevision: 1 }])).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(await pay([{ registrationId: gid(8), expectedRevision: 1 }])).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(await svc.registrationVerifyPayment(EDITOR, { registrationId: gid(1), amountPaise: 130_000, expectedRevision: 1, alsoFor: [{ registrationId: gid(2), expectedRevision: 1 }], reason: 'test' })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(backend.data.registrations.every((r) => r.status === 'submitted')).toBe(true);
+  });
+
+  it('the shares always add up to what was received', () => {
+    expect(splitPayment(130_000, [50_000, 80_000])).toEqual([50_000, 80_000]);
+    expect(splitPayment(135_000, [50_000, 80_000])).toEqual([55_000, 80_000]);
+    expect(splitPayment(0, [50_000, 80_000])).toEqual([0, 0]);
+    for (const amount of [1, 100_001, 129_999]) {
+      const s = splitPayment(amount, [50_000, 80_000, 33_333]);
+      expect(s.reduce((a, b) => a + b, 0)).toBe(amount);
+      expect(s.every((x) => x >= 0)).toBe(true);
+    }
   });
 });
 
@@ -160,6 +243,28 @@ describe('the Supabase backend calls the 0020 RPCs with the verified actor', () 
     expect(queries.every((q) => !q.includes('select=*'))).toBe(true);
     expect(queries.some((q) => q.startsWith('event_registrations?select=' + REGISTRATION_COLUMNS.event_registrations))).toBe(true);
     expect(queries.find((q) => q.startsWith('players?'))).toContain(encodeURIComponent('"sample \\"quoted\\" name"'));
+  });
+});
+
+describe('the Supabase backend before migration 0038', () => {
+  it('reads the registrations again without the new columns, so the screen keeps working', async () => {
+    const queries: string[] = [];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const b = createSupabaseRegistrationBackend({
+      select: async <T,>(_table: string, q: string) => {
+        queries.push(q);
+        if (q.includes('group_ref')) throw new Error('column does not exist');
+        return [{ id: R1, ref: 'PSR-2026-A1B2C3', event_id: MS, player1_name: 'Fake Reg Alpha', status: 'submitted', revision: 1 }] as T[];
+      },
+      rpc: async <T,>() => ({}) as T,
+    });
+    const rows = await b.listRegistrations([MS]);
+    expect(rows[0]).toMatchObject({ id: R1, club: null, district: null, partnerClub: null, partnerDistrict: null, groupRef: null });
+    expect(queries).toHaveLength(2);
+    expect(REGISTRATION_COLUMNS.event_registrations.endsWith(REGISTRATION_COLUMNS_0038)).toBe(true);
+    expect(await b.listGroups([])).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 });
 

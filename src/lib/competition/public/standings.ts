@@ -7,9 +7,10 @@
 //  - abandoned results and anything not confirmed count for nobody (the page model passes confirmed results only).
 //  - a result between an entry of this group and anyone else is ignored (it belongs to another stage).
 // Order (the usual round-robin rule): matches won; then, for two entries level on wins, the match between them; for three or more,
-// game difference, then point difference, and if exactly two are still level after that, the match between them. Entries still
-// level after all of that SHARE the position ("=2") and keep their draw order: the page never invents a deciding rule (lots are
-// drawn by the referee, not by this code).
+// game difference; if that leaves exactly two level, the match between them; if it leaves three or more, point difference, and again
+// the match between two still level (BWF General Competition Regulations 16.2.1 to 16.2.4, D-162). Entries still level after all of
+// that SHARE the position ("=2") and keep their draw order: the page never invents a deciding rule (lots are drawn by the referee,
+// not by this code). Different from 16.2.5 on purpose: the results of a player who stops are kept as recorded, not deleted.
 import type { GameScore, Side } from '../types';
 
 export interface StandingResult {
@@ -58,7 +59,7 @@ export function computeStandings(entryIds: readonly string[], results: readonly 
     ids.map((id) => [id, { entryId: id, position: 0, tied: false, played: 0, won: 0, lost: 0, gamesWon: 0, gamesLost: 0, pointsWon: 0, pointsLost: 0 }]),
   );
   const pairKey = (x: string, y: string): string => (x < y ? `${x}|${y}` : `${y}|${x}`);
-  /** pair -> the winner's entry id (the latest counted result wins, as a replay replaces an earlier one). */
+  /** pair -> the winner's entry id (of two counted results of one pair the latest decides here; the table still counts both, and no screen stores a second one). */
   const headToHead = new Map<string, string>();
 
   for (const r of results) {
@@ -118,14 +119,20 @@ export function computeStandings(entryIds: readonly string[], results: readonly 
     return [[w], [pair.find((id) => id !== w)!]];
   };
 
+  /** Two level: their match; while it is not played yet, game and then point difference. */
+  const pairLevel = (pair: string[]): string[][] => {
+    const h = twoWay(pair);
+    return h.length === 2 ? h : splitBy(pair, (id) => [gameDiff(id), pointDiff(id)]);
+  };
+
   const resolve = (tie: string[]): string[][] => {
     if (tie.length === 1) return [tie];
-    if (tie.length === 2) {
-      const h = twoWay(tie);
-      if (h.length === 2) return h;
-      return splitBy(tie, (id) => [gameDiff(id), pointDiff(id)]);
-    }
-    return splitBy(tie, (id) => [gameDiff(id), pointDiff(id)]).flatMap((sub) => (sub.length === 2 ? twoWay(sub) : [sub]));
+    if (tie.length === 2) return pairLevel(tie);
+    return splitBy(tie, (id) => [gameDiff(id)]).flatMap((sub) => {
+      if (sub.length === 1) return [sub];
+      if (sub.length === 2) return pairLevel(sub);
+      return splitBy(sub, (id) => [pointDiff(id)]).flatMap((s) => (s.length === 2 ? twoWay(s) : [s]));
+    });
   };
 
   const ranked = splitBy(ids, (id) => [rows.get(id)!.won]).flatMap(resolve);

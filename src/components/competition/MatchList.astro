@@ -1,6 +1,6 @@
 ---
 // Every match of a tournament by day (tournament platform phase 1, the /competitions/<slug>/matches/ page). Server-rendered list;
-// a small script (below) adds filters for event, round, court, player name and to play / in progress / finished. Without JavaScript every match is
+// a small script (below) adds filters for day, event, round, court, player name and to play / in progress / finished. Without JavaScript every match is
 // listed and the filter form stays hidden, so nothing depends on the script.
 // - One row per match: time and court, the event (a link to its page), round and match number, both sides, and either the score
 //   (confirmed results only, winner marked with a tick and the word "won") or the status as text. A static page never says "Live":
@@ -13,13 +13,16 @@ import Check from '@lucide/astro/icons/check';
 import Clock from '@lucide/astro/icons/clock';
 import MapPin from '@lucide/astro/icons/map-pin';
 import StatusBadge from './StatusBadge.astro';
+import VideoLink from './VideoLink.astro';
 import MatchFilterScript from './interactive/MatchFilterScript.astro';
-import { courtText, gamesText, matchNumberText, matchStatusTone, playRoundRank, roundLabel, sideName, statusText, formatTimeIst, TIME_TBC_LABEL, type PlayerRef } from './helpers';
+import { courtText, gamesText, matchNumberText, matchStatusTone, playRoundRank, roundLabel, sideName, statusText, formatTimeIst, TIME_TBC_LABEL, type MatchVideo, type PlayerRef } from './helpers';
 import type { MatchDay } from '../../lib/competition/public/overview';
 import type { GameScore, MatchStatus, Side } from '../../lib/competition/types';
 
 interface Item {
   id: string;
+  dbId: string;
+  video: MatchVideo | null;
   matchNumber: number;
   eventCode: string;
   eventTitle: string;
@@ -56,11 +59,20 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
   .map(([text]) => text);
 ---
 <div class="ps-matches" data-match-list>
-  <form class="ps-card ps-matches-filters" aria-label="Filter the matches" data-match-filters hidden>
+  <form class="ps-card ps-matches-filters" data-print-hide aria-label="Filter the matches" data-match-filters hidden>
     <div class="ps-matches-field ps-matches-field-wide">
       <label for="mf-name">Find a player</label>
       <input id="mf-name" type="search" name="name" autocomplete="off" placeholder="Type part of a name" />
     </div>
+    {days.length > 1 && (
+      <div class="ps-matches-field">
+        <label for="mf-day">Day</label>
+        <select id="mf-day" name="day">
+          <option value="">All days</option>
+          {days.map((d) => <option value={d.dateIso ?? 'none'}>{d.title}</option>)}
+        </select>
+      </div>
+    )}
     {events.length > 1 && (
       <div class="ps-matches-field">
         <label for="mf-event">Event</label>
@@ -103,7 +115,7 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
   <p class="ps-matches-none" hidden data-no-matches>No matches fit these filters. Clear the name or choose "All" to see more.</p>
 
   {days.map((d, i) => (
-    <section class="ps-matches-day" aria-labelledby={`day-${i}`} data-match-day>
+    <section class="ps-matches-day" aria-labelledby={`day-${i}`} data-match-day={d.dateIso ?? 'none'}>
       <h2 id={`day-${i}`} class="ps-matches-dayhead">{d.title} <span class="ps-num">({d.items.length})</span></h2>
       <ol class="ps-matches-rows" aria-label={`${label}, ${d.title}`}>
         {d.items.map((m) => {
@@ -116,6 +128,7 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
             <li
               class="ps-card ps-matches-row"
               data-match={m.id}
+              data-match-db-id={m.dbId}
               data-event={m.eventCode}
               data-court={courtText(m.court)}
               data-round={roundText(m)}
@@ -139,6 +152,7 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
                   {winB && <Check size={16} stroke-width={3} aria-hidden="true" />}<span>{b}</span>{winB && <span class="sr-only"> (won)</span>}
                 </p>
               </div>
+              {m.video && <div class="ps-matches-video"><VideoLink href={m.video.href} match={`${a} versus ${b}`} /></div>}
               <div class="ps-matches-end">
                 {score ? <span class="ps-matches-score ps-num">{score}</span> : <StatusBadge text={statusText(m.status)} tone={matchStatusTone(m.status)} />}
                 {score && m.status !== 'completed' && <span class="ps-matches-note">{statusText(m.status)}</span>}
@@ -296,6 +310,10 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
     align-items: flex-end;
     gap: 0.25rem;
     text-align: right;
+  }
+  .ps-matches-video {
+    grid-column: 1 / -1;
+    order: 1;
   }
   .ps-matches-score {
     font-family: var(--ps-font-score);

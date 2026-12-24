@@ -18,6 +18,22 @@ export interface Podium {
   semiFinalists: ReadonlyArray<readonly PlayerRef[]>;
 }
 
+export interface MedalRow {
+  medal: 'Gold' | 'Silver' | 'Bronze';
+  place: 'Winner' | 'Runner-up' | 'Third place' | 'Semi-finalist';
+  players: readonly PlayerRef[];
+}
+
+/** D-159: the places as medals, in words: Gold, Silver, then Bronze (the third-place winner, or both losing semi-finalists). */
+export function medalRows(p: Podium): MedalRow[] {
+  return [
+    { medal: 'Gold', place: 'Winner', players: p.winner },
+    ...(p.runnerUp ? [{ medal: 'Silver' as const, place: 'Runner-up' as const, players: p.runnerUp }] : []),
+    ...(p.third ? [{ medal: 'Bronze' as const, place: 'Third place' as const, players: p.third }] : []),
+    ...p.semiFinalists.map((players) => ({ medal: 'Bronze' as const, place: 'Semi-finalist' as const, players })),
+  ];
+}
+
 function sidePlayers(slot: SlotView): readonly PlayerRef[] | null {
   return slot.kind === 'entry' ? slot.players : null;
 }

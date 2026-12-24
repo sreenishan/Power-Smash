@@ -1,0 +1,83 @@
+---
+// The courts of one tournament (D-159), on /competitions/<slug>/live/ only. Printed at build time: the next matches of every court as of
+// the page's snapshot (it never says "Live" or "right now"). The script (./courts.ts) then puts the match on court, its score and the
+// fresh "Up next" in the same cards. A tournament whose id is not a database id (the sample data) stays as printed.
+// The endpoint is an /api address: no trailing slash and not through path() (CLAUDE.md, endpoints keep no slash).
+import { env } from '../../../config/env';
+import { liveRealtimeInBuild, liveScoresInBuild } from '../../../lib/live-scores/in-build';
+import { isUuid } from '../../../lib/live-scores/rules';
+import { upNextFromItems, type NextItem } from '../../../lib/live-scores/up-next';
+import EmptyState from '../../ui/EmptyState.astro';
+import LiveScoreStyles from './LiveScoreStyles.astro';
+import { courtViews } from './courts';
+
+interface Props {
+  tournamentId: string;
+  matches: readonly NextItem[];
+  /** India date of the snapshot: matches planned before it are not "next". */
+  snapshotDay: string;
+  /** When the printed matches were read (updatedText); the script replaces it with the time of the last check. */
+  updated: string;
+}
+const { tournamentId, matches, snapshotDay, updated } = Astro.props;
+const next = upNextFromItems(matches, snapshotDay);
+const courts = courtViews([], next);
+const endpoint = liveScoresInBuild() && isUuid(tournamentId) ? `/api/live-scores/tournament/${tournamentId.toLowerCase()}` : undefined;
+// Instant updates (D-131): the PUBLIC Supabase URL and PUBLISHABLE key, only when features.liveRealtime is on.
+const rt = endpoint && liveRealtimeInBuild() && env.supabaseUrl && env.supabasePublishableKey ? { url: env.supabaseUrl, key: env.supabasePublishableKey } : null;
+---
+<div data-live-courts data-endpoint={endpoint} data-rt-url={rt?.url} data-rt-key={rt?.key} data-rt-lazy={rt ? 'true' : undefined} data-next={endpoint ? JSON.stringify(next) : undefined}>
+  <p class="max-w-2xl font-bold" aria-live="polite" data-live-summary>{next.length > 0 ? 'The next matches on each court.' : ''}</p>
+  <p class="mt-1 max-w-2xl text-small text-fg-muted" data-live-checked data-updated-note>{updated && `${updated}. Times are India time (IST) and may have changed since then.`}</p>
+  <ul class="mt-6 grid gap-4 lg:grid-cols-2" data-live-list>
+    {courts.map((c) => (
+      <li>
+        <article class="ps-card p-4 sm:p-5" data-court={c.court}>
+          <h3 class="text-h4">{c.court}</h3>
+          <h4 class="ps-courts-next-title">Up next</h4>
+          <ol class="ps-courts-next">
+            {c.next.map((n) => (
+              <li>
+                <p class="text-small text-fg-muted ps-num">{n.when} · {n.title}</p>
+                <p class="font-semibold">{n.sideA} versus {n.sideB}</p>
+              </li>
+            ))}
+          </ol>
+        </article>
+      </li>
+    ))}
+    {courts.length === 0 && (
+      <li class="lg:col-span-2">
+        <EmptyState title="No more matches are planned" level={3}>
+          <p>Matches appear here once the organiser gives them a time and a court.</p>
+        </EmptyState>
+      </li>
+    )}
+  </ul>
+</div>
+<LiveScoreStyles />
+<script>
+  import { startLiveCourts } from './courts';
+  startLiveCourts();
+</script>
+<style>
+  /* the cards are redrawn by the script, so these rules reach them through :global */
+  [data-live-courts] :global(.ps-courts-next-title) {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--ps-line);
+    font-size: var(--ps-text-caption);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ps-fg-muted);
+  }
+  [data-live-courts] :global(.ps-courts-next) {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+  }
+</style>

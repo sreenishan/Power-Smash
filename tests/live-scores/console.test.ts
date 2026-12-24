@@ -13,6 +13,7 @@ import {
   enqueue,
   loadQueue,
   newModel,
+  NO_FILTER,
   OFFLINE_TEXT,
   retryDelayMs,
   saveQueue,
@@ -34,6 +35,7 @@ import { replayScoreEvents } from '../../src/lib/live-scores/replay';
 
 const OWNER = { userId: '9c000000-0000-4000-8000-000000000001', role: 'owner' as const };
 const M1 = '9f000000-0000-4000-8000-000000000001';
+const E1 = '81000000-0000-4000-8000-000000000001';
 
 function snapshotAfter(sides: string, first: 'A' | 'B' | null = null): LiveSnapshot {
   let seq = 0;
@@ -46,6 +48,8 @@ function snapshotAfter(sides: string, first: 'A' | 'B' | null = null): LiveSnaps
 function dto(over: Partial<LiveConsoleDto> = {}): LiveConsoleDto {
   return {
     matchId: M1,
+    eventId: '9e000000-0000-4000-8000-000000000001',
+    confirmed: false,
     tournamentName: 'Demo Open Cup',
     label: 'MS Final match 1',
     courtLabel: 'Court 1',
@@ -202,7 +206,7 @@ describe('the console, rendered', () => {
     expect(t).toContain(STALE_TEXT);
   });
   it('the match list and the settings card render their headings (data loads after mount)', () => {
-    const t = text(render(createElement('div', null, createElement(LiveSettingsCard, { store }), createElement(MatchList, { store, onOpen: () => undefined }))));
+    const t = text(render(createElement('div', null, createElement(LiveSettingsCard, { store }), createElement(MatchList, { store, filter: NO_FILTER }))));
     expect(t).toContain('Live scores on the website');
     expect(t).toContain('Matches to score');
   });

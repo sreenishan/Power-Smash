@@ -8,11 +8,13 @@ import {
   matchesTournamentFilters,
   tournamentFilterKeys,
   tournamentFilterOptions,
+  tournamentStatusChoices,
   tournamentIcs,
   tournamentMapUrl,
   tournamentPhase,
   tournamentProblems,
   tournamentShareText,
+  splitTournaments,
   upcomingSections,
   type TournamentRecord,
 } from '../../src/content/tournaments';
@@ -132,7 +134,8 @@ describe('filters', () => {
 
   it('offers only values the listed tournaments have, sorted, months labelled', () => {
     expect(tournamentFilterOptions([b, a])).toEqual({
-      district: ['Erode', 'Salem'],
+      // D-159: districts and cities in one choice
+      district: ['Erode', 'Salem', 'Sample City'],
       level: ['State'],
       month: [
         { value: '2030-03', label: 'March 2030' },
@@ -140,6 +143,26 @@ describe('filters', () => {
       ],
       category: ['MS', 'WD'],
     });
+  });
+
+  it('D-159: one choice for a district or a city', () => {
+    const keys = tournamentFilterKeys(record({ slug: 'c', startDate: '2030-03-20', district: 'Salem', city: 'Mockpet' }));
+    expect(['Salem', 'Mockpet', 'Erode'].map((district) => matchesTournamentFilters(keys, { district }))).toEqual([true, true, false]);
+  });
+
+  it('D-159: status by the dates and the organiser, and only choices some card has', () => {
+    const status = (over: Partial<TournamentRecord>) => tournamentFilterKeys(record({ slug: 's', startDate: TODAY, ...over }), TODAY).status;
+    expect([status({}), status({ startDate: '2030-03-11' }), status({ startDate: '2030-03-09' })]).toEqual(['on_now', 'upcoming', 'completed']);
+    expect([status({ status: 'completed' }), status({ status: 'postponed' }), status({ status: 'cancelled' })]).toEqual(['completed', 'upcoming', 'cancelled']);
+    expect(tournamentStatusChoices([{ status: 'completed' }, { status: 'on_now' }, {}])).toEqual([{ value: 'on_now', label: 'On now' }, { value: 'completed', label: 'Completed' }]);
+    const keys = tournamentFilterKeys(record({ slug: 's', startDate: TODAY }), TODAY);
+    expect([matchesTournamentFilters(keys, { status: 'on_now' }), matchesTournamentFilters(keys, { status: 'completed' })]).toEqual([true, false]);
+  });
+
+  it('a tournament the organiser marked completed is over, whatever its dates say', () => {
+    const done = record({ slug: 'd', startDate: TODAY, endDate: '2030-03-12', status: 'completed' });
+    expect(splitTournaments([done], TODAY)).toEqual({ upcoming: [], past: [done] });
+    expect(upcomingSections([done], TODAY).now).toEqual([]);
   });
 
   it('matches every chosen filter; empty filters match everything', () => {

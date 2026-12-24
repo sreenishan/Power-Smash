@@ -2,8 +2,9 @@
 //   node scripts/prune-archive.mjs --static <.vercel/output/static>
 // When src/lib/archive/in-build.ts says this build carries no archive (PS_STRICT=1 and features.archivePages is not true), the loader
 // is already empty, so no player, match or archive-tournament page was generated; this removes the files Astro writes for the
-// archive's fixed routes anyway (the match and player lists, their search and sitemap files, and /matches/gone/). In every other build
-// it does nothing. It runs after `astro build` and before the redirects, headers and release gates.
+// archive's fixed routes anyway (the match and player lists, their search and sitemap files, and /matches/gone/). The player list and its
+// sitemap stay when the pages of players made from entered results are in the build (features.playerPages, D-159): prunedOutputPaths()
+// decides. In every other build it does nothing. It runs after `astro build` and before the redirects, headers and release gates.
 import { existsSync, rmSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,11 +14,11 @@ import { isMain } from './lib/is-main.mjs';
 const jiti = createJiti(import.meta.url, { interopDefault: true });
 
 /**
- * @param {{ staticDir: string, env?: Record<string, string | undefined>, flags?: { archivePages: boolean }, log?: (s: string) => void }} opts
+ * @param {{ staticDir: string, env?: Record<string, string | undefined>, flags?: { archivePages: boolean, competitionPages?: boolean, playerPages?: boolean }, log?: (s: string) => void }} opts
  * @returns {Promise<{ pruned: boolean, removed: string[] }>}
  */
 export async function pruneArchive({ staticDir, env = process.env, flags, log = console.log }) {
-  const { archiveInBuild, ARCHIVE_OUTPUT_PATHS } = await jiti.import(pathToFileURL(resolve('src/lib/archive/in-build.ts')).href);
+  const { archiveInBuild, prunedOutputPaths } = await jiti.import(pathToFileURL(resolve('src/lib/archive/in-build.ts')).href);
   const status = flags ?? (await jiti.import(pathToFileURL(resolve('src/content/legal/status.ts')).href)).features;
   if (archiveInBuild(env, status)) {
     log('prune-archive: this build carries the archive; nothing removed.');
@@ -25,7 +26,7 @@ export async function pruneArchive({ staticDir, env = process.env, flags, log = 
   }
   const root = resolve(staticDir);
   const removed = [];
-  for (const p of ARCHIVE_OUTPUT_PATHS) {
+  for (const p of prunedOutputPaths(env, status)) {
     const target = resolve(root, p);
     // never outside the static folder
     if (target !== root && !target.startsWith(root + sep)) throw new Error(`prune-archive: refusing a path outside ${root}: ${p}`);

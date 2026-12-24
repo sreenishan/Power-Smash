@@ -121,6 +121,10 @@ export interface LiveMatchSummaryDto {
 
 export interface LiveConsoleDto {
   matchId: string;
+  /** For the link to the event's Matches tab. */
+  eventId: string;
+  /** The result is confirmed: nothing on this match can change any more. */
+  confirmed: boolean;
   tournamentName: string;
   label: string;
   courtLabel: string | null;

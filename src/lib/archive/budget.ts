@@ -21,16 +21,19 @@ export function assessBudget(files: number, warnAt: number = FILE_WARN_AT, failA
   return { level: 'ok', files, message: `${files} files, under the ${warnAt} warning line.` };
 }
 
-/** Pages the archive adds (plus the fixed ones): lists, match, player and tournament pages, indexes, sitemaps. Other slices add their own. */
-export function estimatePageCount(archive: Pick<PublicArchive, 'matches' | 'grid' | 'players' | 'minimalPlayers' | 'tournaments'>): number {
+/**
+ * Pages the archive adds (plus the fixed ones): lists, match, player and tournament pages, indexes, sitemaps. Other slices add their own.
+ * `resultPlayers`: pages of players known only from entered results (D-159); a player with both kinds has one page and is counted once.
+ */
+export function estimatePageCount(archive: Pick<PublicArchive, 'matches' | 'grid' | 'players' | 'minimalPlayers' | 'tournaments'>, resultPlayers = 0): number {
   const listPages = Math.max(1, Math.ceil(archive.grid.length / PAGE_SIZE));
   const fixed = 1 /* /players/ */ + 2 /* search + matches JSON */ + 5 /* sitemaps */;
-  return listPages + archive.matches.length + archive.players.length + archive.minimalPlayers.length + archive.tournaments.length + fixed;
+  return listPages + archive.matches.length + archive.players.length + archive.minimalPlayers.length + archive.tournaments.length + resultPlayers + fixed;
 }
 
 /** Throws (fails the build) above the fail line; warns on the console at the warning line. */
-export function assertPageBudget(archive: Pick<PublicArchive, 'matches' | 'grid' | 'players' | 'minimalPlayers' | 'tournaments'>, otherFiles = 60): BudgetResult {
-  const result = assessBudget(estimatePageCount(archive) + otherFiles);
+export function assertPageBudget(archive: Pick<PublicArchive, 'matches' | 'grid' | 'players' | 'minimalPlayers' | 'tournaments'>, otherFiles = 60, resultPlayers = 0): BudgetResult {
+  const result = assessBudget(estimatePageCount(archive, resultPlayers) + otherFiles);
   if (result.level === 'fail') throw new Error(`Archive page budget: ${result.message}`);
   if (result.level === 'warn') console.warn(`[archive] page budget warning: ${result.message}`);
   return result;

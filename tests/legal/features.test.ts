@@ -25,6 +25,7 @@ const PROBES: Record<FeatureName, RegExp[]> = {
   youtubeEmbeds: [/loads from YouTube only after you tap to play/, /through YouTube's player/, /Video thumbnails come from YouTube/],
   archivePages: [/profile page/, /\bprotected\b/, /Match details by Power Smash/, /player, match and tournament pages/],
   competitionPages: [/"Protected player"/, /draws, order of play and results/, /not official BWF rankings/, /do not count towards our local rankings/, /entered by Power Smash/],
+  playerPages: [/may also have a page of their own on this website/, /only confirmed results entered on this website/],
   organizerAccounts: [/Help run a tournament at our invitation/, /held by our sign-in provider, Supabase/, /including players we do not name on the website/],
   registrations: [/Register a player for an event/, /a UPI PIN/, /Junior events do not take registrations on our website/, /Every player registered on our website must be 18 or over/],
   liveScores: [/While a match is being scored/, /A live score is not a result/],

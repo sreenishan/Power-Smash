@@ -6,6 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  COMPETITION_0037_RPCS,
+  COMPETITION_OPTIONAL_VIEW_COLUMNS,
   COMPETITION_RPCS,
   COMPETITION_VIEW_COLUMNS,
   COMPETITION_VIEWS,
@@ -22,6 +24,7 @@ import {
   isJuniorAgeGroup,
   outboxPayloadProblem,
 } from '../../src/lib/competition/db';
+import { ENTRY_COUNT_COLUMNS, MATCH_VIDEO_COLUMNS, PUBLIC_PLAYER_COLUMNS, TOURNAMENT_RULES_COLUMNS } from '../../src/lib/competition/public/provider';
 import { DEFAULT_RULESET } from '../../src/lib/competition/scoring';
 import { MATCH_STATUSES } from '../../src/lib/competition/types';
 import { checkMigration, statementsOf } from '../supabase/migration-rules';
@@ -418,5 +421,48 @@ describe('migration 0018: the competition naming rule (lead decision, wave 3)', 
     ]) {
       expect(checks18).toContain(phrase);
     }
+  });
+});
+
+describe('migration 0037: the optional views and the owner RPCs', () => {
+  const sql37 = readFileSync('supabase/migrations/0037_platform_completion.sql', 'utf8').replace(/\r\n/g, '\n');
+  const checks37 = readFileSync('supabase/checks/0037_assertions.sql', 'utf8').replace(/\r\n/g, '\n');
+  const statements37 = statementsOf(sql37);
+  const names = Object.keys(COMPETITION_OPTIONAL_VIEW_COLUMNS) as (keyof typeof COMPETITION_OPTIONAL_VIEW_COLUMNS)[];
+
+  it('follows the house rules', () => {
+    expect(checkMigration(sql37).problems).toEqual([]);
+  });
+
+  it('declares exactly the views the migration creates, and the build reads the same columns', () => {
+    expect(statements37.map((s) => /^create view api\.([a-z_]+)/.exec(s)?.[1]).filter(Boolean).sort()).toEqual([...names].sort());
+    expect(COMPETITION_OPTIONAL_VIEW_COLUMNS).toEqual({
+      public_competition_match_videos: MATCH_VIDEO_COLUMNS,
+      public_tournament_rules: TOURNAMENT_RULES_COLUMNS,
+      public_competition_entry_counts: ENTRY_COUNT_COLUMNS,
+      public_competition_players: PUBLIC_PLAYER_COLUMNS,
+    });
+    for (const name of names) {
+      const m = new RegExp(`'${name}', jsonb_build_array\\(([^)]*)\\)`).exec(checks37);
+      expect([...(m?.[1] ?? '').matchAll(/'([^']*)'/g)].map((x) => x[1]), name).toEqual([...COMPETITION_OPTIONAL_VIEW_COLUMNS[name]]);
+      expect(sql37).toContain(`grant select on api.${name} to anon, authenticated;`);
+    }
+  });
+
+  it('no public view reads a payment, a contact or an age, and names come only through the masked entry faces', () => {
+    const views = statements37.filter((s) => /^create view api\./.test(s));
+    for (const v of views) {
+      expect(v).toContain('with (security_barrier = true)');
+      expect(v).not.toMatch(/select \*|\.\*|payment|\bphone\b|\bemail\b|age_status/);
+    }
+    for (const name of ['public_competition_match_videos', 'public_competition_players']) {
+      expect(views.find((v) => v.startsWith(`create view api.${name} `)), name).toMatch(/app\.competition_entry_faces[\s\S]*is_protected = false/);
+    }
+    expect(sql37).toMatch(/player_pages_public boolean not null default false/);
+  });
+
+  it('lists the RPCs it creates', () => {
+    const created = [...sql37.matchAll(/^create or replace function public\.([a-z_]+)\(/gm)].map((m) => m[1] as string);
+    expect(created.sort()).toEqual([...COMPETITION_0037_RPCS, 'admin_save_draw', 'admin_save_event'].sort());
   });
 });

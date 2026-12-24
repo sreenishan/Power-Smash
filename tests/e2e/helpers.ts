@@ -1,5 +1,6 @@
 // Shared helpers for the browser tests. Fictional data only. Cloudflare is never contacted: the Turnstile script is answered by a
 // local stub, and /api/lead and /api/event are answered by route handlers (nothing reaches the preview server's endpoints).
+import { SPAM_CHECK_ENABLED } from '../../src/lib/contracts/spam-check';
 import { expect, type Page, type Route } from '@playwright/test';
 
 export const FORM_PAGES = ['/book/', '/partner/', '/contact/', '/tournaments/submit/', '/submit-video/', '/alerts/', '/request/'] as const;
@@ -106,7 +107,7 @@ function isoDateInDays(days: number): string {
 export async function fillCurrentStep(page: Page): Promise<void> {
   const f = form(page);
 
-  const inputs = f.locator('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([name=website]), textarea');
+  const inputs = f.locator('input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]):not([name=website]), textarea');
   for (let i = 0; i < (await inputs.count()); i++) {
     const el = inputs.nth(i);
     if (!(await el.isVisible())) continue;
@@ -157,13 +158,20 @@ export function spamBox(page: Page) {
 export async function fillWholeForm(page: Page): Promise<void> {
   for (let guard = 0; guard < 6; guard++) {
     await fillCurrentStep(page);
-    if (await spamBox(page).isVisible()) break;
+    if (!/^Next/.test(((await sendButton(page).textContent()) ?? '').trim())) break;
     const heading = form(page).locator('h2').first();
     const before = (await heading.textContent()) ?? '';
     await form(page).getByRole('button', { name: /^Next/ }).click();
     await expect(heading).not.toHaveText(before, { timeout: 10_000 });
   }
-  await expect(spamBox(page)).toBeVisible();
+  if (SPAM_CHECK_ENABLED) await expect(spamBox(page)).toBeVisible();
+  else await expect(sendButton(page)).not.toHaveText(/^Next/);
+}
+
+/** The stubbed spam check solves itself; while the check is switched off (D-132) there is nothing to wait for. */
+export async function spamCheckPassed(page: Page): Promise<void> {
+  if (SPAM_CHECK_ENABLED) await expect(page.getByText('Spam check passed.')).toBeVisible({ timeout: 15_000 });
+  else await expect(spamBox(page)).toHaveCount(0);
 }
 
 export function sendButton(page: Page) {

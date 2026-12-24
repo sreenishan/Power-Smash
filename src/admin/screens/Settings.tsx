@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ProtectedMatchMode } from '../../lib/archive/types';
 import { PROTECTED_MODE_KEYS, type ProtectedModeKey } from '../../lib/admin/types';
 import { MODE_LABEL } from '../messages';
-import { Button, Confirm, Field, LoadState, cardCls, cx, useAdmin, useAsync, useBusy } from '../ui';
+import { Badge, Button, Confirm, Field, LoadState, cardCls, cx, useAdmin, useAsync, useBusy } from '../ui';
 import type { RetentionSummaryDto } from '../../lib/admin/retention/types';
 import type { KeepDaysField } from '../../lib/retention/platform';
 import { ErrorText, H2, Input, ReasonField, useAction } from './competition/shared';
@@ -26,7 +26,59 @@ export function Settings() {
       <LoadState loading={q.loading} error={q.error}>
         {q.data ? PROTECTED_MODE_KEYS.map((k) => <ModeCard key={k} k={k} value={q.data![k]} />) : null}
       </LoadState>
+      <PlayerPagesCard />
       <RetentionCard />
+    </div>
+  );
+}
+
+export const PLAYER_PAGES_WARNING =
+  'Every confirmed adult in a published draw gets their own page on the website with their name, their results and their club. Players under 18, and anyone whose age is not confirmed, never get one.';
+export const PLAYER_PAGES_RELEASE = 'This switch alone does not put the pages on the website: they show only after the release switch for player pages is on too.';
+
+function PlayerPagesCard() {
+  const { client } = useAdmin();
+  const q = useAsync(() => client.competitionSettings(), []);
+  return (
+    <section className={cardCls} aria-labelledby="player-pages-h">
+      <H2 id="player-pages-h">Player pages from results</H2>
+      <LoadState loading={q.loading && !q.data} error={q.error}>
+        {q.data ? <PlayerPagesSwitch on={q.data.playerPagesPublic === true} /> : null}
+      </LoadState>
+    </section>
+  );
+}
+
+/** The owner's switch (0037), off by default; the state is said in words (split out so tests render it without effects). */
+export function PlayerPagesSwitch({ on }: { on: boolean }) {
+  const { client, actor, notify, bump } = useAdmin();
+  const act = useAction();
+  const [asking, setAsking] = useState(false);
+  const save = async () => {
+    const r = await act.run(() => client.competitionSetPlayerPagesPublic(actor, { on: !on, reason: `Player pages from results switched ${on ? 'off' : 'on'} by owner` }));
+    setAsking(false);
+    if (!r) return;
+    notify(r.on ? 'Switched on. The pages show only once the release switch is on too and the website is updated.' : 'Switched off. Press "Update the website" on the Home screen to take the pages off the site.');
+    bump();
+  };
+  return (
+    <div className="mt-2 flex flex-col gap-3">
+      <p><Badge tone={on ? 'good' : 'neutral'}>{on ? 'Now: on' : 'Now: off'}</Badge></p>
+      <p className="text-small">{PLAYER_PAGES_WARNING}</p>
+      <p className="text-small text-fg-muted">{PLAYER_PAGES_RELEASE}</p>
+      <div><Button onClick={() => setAsking(true)}>{on ? 'Switch player pages off' : 'Switch player pages on'}</Button></div>
+      {asking ? (
+        <Confirm
+          title={on ? 'Switch player pages off?' : 'Switch player pages on?'}
+          body={on ? 'The pages leave the website at the next update.' : PLAYER_PAGES_WARNING}
+          confirmLabel={on ? 'Switch off' : 'Switch on'}
+          danger={!on}
+          busy={act.busy}
+          onConfirm={() => void save()}
+          onCancel={() => setAsking(false)}
+        />
+      ) : null}
+      <ErrorText text={act.error} />
     </div>
   );
 }

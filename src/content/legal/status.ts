@@ -48,9 +48,15 @@ export interface LegalFeatures {
    * rankings) built from the data the organizer and the owner enter. A player is named only when age_status is
    * adult_confirmed, the player is public, not provisional, not merged and not suppressed (no published video needed:
    * the archive rule stays separate); everyone else, and everyone in a junior event or a minor-signal tournament, is
-   * "Protected player" and left out of rankings. Competition pages never link to player pages (D-012, D-109).
+   * "Protected player" and left out of rankings. They link to a player's page only while playerPages below is on (D-012, D-109).
    */
   readonly competitionPages: boolean;
+  /**
+   * D-159. Pages of players made from the results entered on this site (/players/<slug>/ and the list), for confirmed adults only and
+   * never from a junior event. Separate from archivePages (match videos). Needs competitionPages, and the owner's switch in the
+   * database (player_pages_public): without that switch the data holds no player.
+   */
+  readonly playerPages: boolean;
   /**
    * Platform wave 4 (D-108). Organizer and scorer accounts by the owner's invitation: their email and name are held by Supabase
    * Auth, and results may be entered by invited organizers and scorers for their own tournaments. Switch on together with the
@@ -58,7 +64,7 @@ export interface LegalFeatures {
    */
   readonly organizerAccounts: boolean;
   /**
-   * Platform wave 5 (D-111). Registration pages (/register/<tournament>/<event>/): a player registers for an open adult event; the
+   * Platform wave 5 (D-111). Registration pages (/register/<tournament>/ and /register/<tournament>/<event>/): a player registers for open adult events; the
    * fee is paid outside the website and checked by hand. Junior events never take registrations. Needs REGISTRATION_ENABLED too.
    */
   readonly registrations: boolean;
@@ -125,6 +131,7 @@ export const features: LegalFeatures = {
   youtubeEmbeds: false,
   archivePages: false,
   competitionPages: true,
+  playerPages: false,
   organizerAccounts: false,
   registrations: false,
   liveScores: true,
@@ -158,8 +165,9 @@ export const FEATURE_INFO: Record<FeatureName, { readonly arrives: string; reado
   youtubeEmbeds: { arrives: 'M2c', unlocks: 'the click-to-load video player and thumbnails: cookie and provider wording' },
   archivePages: { arrives: 'M2c', unlocks: 'player, match and tournament pages: protected-player rules (D-012), "Match details by Power Smash"' },
   competitionPages: { arrives: 'platform wave 3 (owner + lawyer)', unlocks: 'the /competitions/ pages in the release build: entry lists, draws, order of play, results and local rankings (not official BWF rankings), with "Protected player" for anyone not confirmed adult' },
+  playerPages: { arrives: 'D-159 (owner + lawyer)', unlocks: 'pages of players made from the results entered on this site (/players/): name, club, district, a short text, wins and losses, tournaments and matches, for confirmed adults only, never from junior events. The owner\'s switch in the admin must be on as well' },
   organizerAccounts: { arrives: 'platform wave 4 (owner + lawyer)', unlocks: 'organizer and scorer accounts by invitation: their email and name held by Supabase Auth, results entered by invited organizers and scorers' },
-  registrations: { arrives: 'platform wave 5 (owner + lawyer)', unlocks: 'registration pages on the website (/register/<tournament>/<event>/): players register for an open adult event, with the owner\'s fee and payment texts; payment is made outside the website and checked by hand by the owner; junior events never take registrations' },
+  registrations: { arrives: 'platform wave 5 (owner + lawyer)', unlocks: 'registration pages on the website (/register/<tournament>/ and /register/<tournament>/<event>/): players register for one or more open adult events, with the owner\'s fee and payment texts; payment is made outside the website and checked by hand by the owner; junior events never take registrations' },
   liveScores: { arrives: 'platform wave 5 (owner + lawyer)', unlocks: 'near-live scores on event pages (refreshed about every minute while a match is scored), "Live" only while points are arriving; names follow the competition rule (Protected player)' },
   liveRealtime: { arrives: 'live scoring system (owner + lawyer)', unlocks: 'instant score updates on the live pages and the OBS overlay: the visitor\'s browser connects to Supabase Realtime (Supabase sees the visitor\'s IP address, as for any website request); without it scores refresh about every minute' },
   internationalLinks: { arrives: 'platform wave 5 (owner + lawyer)', unlocks: 'the /international/ page in the release build: owner-listed international events (name, level, dates, place) with one link to the official site; nothing copied from those sites' },

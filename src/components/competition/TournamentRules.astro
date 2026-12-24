@@ -1,0 +1,13 @@
+---
+// The tournament's own rules (D-159) as the owner wrote them, plain text with its line breaks; checked again by the page model (no phone
+// number, email or web address). Nothing is shown without a text.
+interface Props {
+  text: string;
+  headingId: string;
+}
+const { text, headingId } = Astro.props;
+---
+<div class="ps-card max-w-3xl p-5" data-tournament-rules>
+  <h2 id={headingId} class="text-h4">Tournament rules</h2>
+  <p class="mt-3 whitespace-pre-line text-fg [overflow-wrap:anywhere]">{text}</p>
+</div>

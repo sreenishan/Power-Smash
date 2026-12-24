@@ -24,7 +24,7 @@ function match(
   sideA: string[],
   sideB: string[],
   result: Partial<MatchResult> | null,
-  extra: { category?: Category; round?: RoundCode; date?: string; id?: string; order?: number } = {},
+  extra: { category?: Category; round?: RoundCode; date?: string; id?: string; order?: number; rules?: StatsMatch['rules'] } = {},
 ): StatsMatch {
   n += 1;
   const category = extra.category ?? (sideA.length === 1 ? 'MS' : 'MD');
@@ -38,6 +38,7 @@ function match(
     result: result === null ? null : { status: 'completed', winner: 'A', games: [], confirmed: true, ...result },
   };
   if (extra.order !== undefined) m.order = extra.order;
+  if (extra.rules !== undefined) m.rules = extra.rules;
   return m;
 }
 const g = (a: number, b: number): GameScore => ({ a, b });
@@ -176,6 +177,19 @@ describe('playerStats', () => {
     expect(JSON.parse(JSON.stringify(matches))).toEqual(copy);
   });
 
+  it("uses each match's own scoring rules, and the default for a match without any", () => {
+    const fifteen = { gamesToWin: 2, pointsToWin: 15, winBy: 2, pointCap: 21 };
+    const list = [
+      match(['p1'], ['p2'], win('A', [g(15, 10), g(15, 12)]), { rules: fifteen }),
+      match(['p1'], ['p3'], win('A', [g(21, 10), g(21, 12)])),
+      match(['p1'], ['p4'], win('A', [g(15, 10), g(15, 12)])), // not a full score under the default rules
+      match(['p1'], ['p5'], win('A', [g(21, 10), g(21, 12)]), { rules: { ...fifteen, gamesToWin: 0 } }), // unusable rules: no error, no points
+    ];
+    const s = playerStats(list, 'p1');
+    expect(s.overall).toMatchObject({ won: 4, matchesWithFullScores: 2, matchesWithoutFullScores: 2, points: { won: 72, lost: 44 } });
+    expect(s.limitations.completedWithoutFullScores).toBe(2);
+    expect(headToHead(list, 'p1', 'p2').meetings[0]!.games).toEqual([g(15, 10), g(15, 12)]);
+  });
   it('refuses bad input', () => {
     expect(() => playerStats(matches, '')).toThrow(RangeError);
     expect(() => playerStats(matches, 'p1', { formLength: 0 })).toThrow(RangeError);

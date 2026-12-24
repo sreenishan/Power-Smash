@@ -20,7 +20,25 @@ import type {
   PublicCompetitionMatchGame,
   PublicCompetitionRanking,
 } from '../db';
-import { COMPETITION_TOURNAMENT_COLUMNS, ENTRY_CLUB_COLUMNS, LISTING_DETAILS_COLUMNS, type EntryClubRow, type TournamentListingDetailsRow, type CompetitionEventRow, type CompetitionProvider, type CompetitionTournamentRow, type RawCompetitionData } from './provider';
+import {
+  COMPETITION_TOURNAMENT_COLUMNS,
+  ENTRY_CLUB_COLUMNS,
+  ENTRY_COUNT_COLUMNS,
+  LISTING_DETAILS_COLUMNS,
+  MATCH_VIDEO_COLUMNS,
+  PUBLIC_PLAYER_COLUMNS,
+  TOURNAMENT_RULES_COLUMNS,
+  type CompetitionEventRow,
+  type CompetitionProvider,
+  type CompetitionTournamentRow,
+  type EntryClubRow,
+  type EntryCountRow,
+  type MatchVideoRow,
+  type PublicPlayerRow,
+  type RawCompetitionData,
+  type TournamentListingDetailsRow,
+  type TournamentRulesRow,
+} from './provider';
 
 export const REST_PAGE_SIZE = 1000;
 /** A guard against a runaway loop: 200 pages = 200,000 rows. */
@@ -102,12 +120,31 @@ export function createCompetitionSupabaseProvider(opts: CompetitionSupabaseOptio
       } catch (err) {
         console.warn(`competitions: clubs not read (${(err as Error).message}); draws show no clubs.`);
       }
+      // D-159: the views of 0037, each on its own and forgiving for the same reason: without a view its part is simply not shown
+      const optional = async <T>(view: string, columns: readonly string[], orderBy: string, without: string): Promise<T[]> => {
+        try {
+          return await readAllRows<T>(opts, view, columns, orderBy);
+        } catch (err) {
+          console.warn(`competitions: ${view} not read (${(err as Error).message}); ${without}.`);
+          return [];
+        }
+      };
+      const [matchVideos, tournamentRules, entryCounts, publicPlayers] = await Promise.all([
+        optional<MatchVideoRow>('public_competition_match_videos', MATCH_VIDEO_COLUMNS, 'match_id.asc', 'matches show no video link'),
+        optional<TournamentRulesRow>('public_tournament_rules', TOURNAMENT_RULES_COLUMNS, 'tournament_id.asc', 'pages show no rules text and no last day to register'),
+        optional<EntryCountRow>('public_competition_entry_counts', ENTRY_COUNT_COLUMNS, 'event_id.asc', 'entries are counted from the published draws only'),
+        optional<PublicPlayerRow>('public_competition_players', PUBLIC_PLAYER_COLUMNS, 'entry_id.asc,player_position.asc', 'players have no district and no page'),
+      ]);
       const used = new Set(events.map((e) => e.tournament_id));
       return {
         tournaments: allTournaments.filter((t) => used.has(t.id)),
         listOnly: allTournaments.filter((t) => !used.has(t.id) && (t.match_count ?? 0) === 0),
         listingDetails,
         entryClubs,
+        matchVideos,
+        tournamentRules,
+        entryCounts,
+        publicPlayers,
         events,
         draws,
         slots,

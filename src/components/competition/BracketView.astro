@@ -15,6 +15,7 @@
 import Check from '@lucide/astro/icons/check';
 import MoveHorizontal from '@lucide/astro/icons/move-horizontal';
 import Printer from '@lucide/astro/icons/printer';
+import VideoLink from './VideoLink.astro';
 import {
   BYE_LABEL,
   bracketColumns,
@@ -51,7 +52,8 @@ const hintId = `${id}-hint`;
 // A doubles pair prints one player per line; the slash stays in the text, glued to the first name by a no-break space.
 const players = (name: string): string[] => name.split(' / ');
 const seedOf = (s: SlotView): string => (s.kind === 'entry' ? seedText(s.seed) : '');
-// D-156: the club under the name; never for a side with a protected player (sideClub).
+// D-156: the club under the name; never for a side with a protected player (sideClub). The hidden dot after it keeps a club that ends in
+// a number (a PIN code) from running into the scores: the privacy scan would read the two as one phone number.
 const clubOf = (s: SlotView): string => (s.kind === 'entry' ? sideClub(s.players) : '');
 // Connector lines only between two rounds where the later one has exactly half the matches (a clean knockout step).
 const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.matches.length * 2 === columns[i]!.matches.length;
@@ -99,7 +101,7 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
                   const real = bye ? (m.a.kind === 'bye' ? m.b : m.a) : null;
                   const whenWhere = bye ? '' : bracketWhenWhere(m);
                   return (
-                    <li class="ps-bracket-slot" data-match-id={m.id}>
+                    <li class="ps-bracket-slot" data-match-id={m.id} data-match-db-id={m.dbId ?? undefined}>
                       <div class:list={['ps-bracket-match', { 'ps-bracket-match-bye': bye }]}>
                         <p class="sr-only">{bracketMatchSummary(m)}</p>
                         <div aria-hidden="true">
@@ -123,7 +125,7 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
                                     <span class="ps-bracket-seed ps-num">{seedOf(slot)}</span>
                                     <span class="ps-bracket-who">
                                   <span class="ps-bracket-name">{players(slotText(slot)).map((p, i, all) => <span>{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}</span>
-                                  {clubOf(slot) && <span class="ps-bracket-club">{clubOf(slot)}</span>}
+                                  {clubOf(slot) && <span class="ps-bracket-club">{clubOf(slot)}<span class="sr-only"> · </span></span>}
                                 </span>
                                     <span class="ps-bracket-mark">{win && <Check size={16} stroke-width={3} />}</span>
                                     {games.length > 0 && (
@@ -145,6 +147,8 @@ const feeds = (i: number): boolean => i + 1 < columns.length && columns[i + 1]!.
                             </>
                           )}
                         </div>
+                        {/* D-159: outside the block hidden from screen readers, so the link can be reached and read */}
+                        {m.video && !bye && <div class="px-3"><VideoLink href={m.video.href} match={`${slotText(m.a)} versus ${slotText(m.b)}`} /></div>}
                       </div>
                     </li>
                   );

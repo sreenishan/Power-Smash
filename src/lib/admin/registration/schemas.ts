@@ -17,7 +17,10 @@ export const REGISTRATION_ACTION_SCHEMAS = {
     .object({ enabled: z.boolean(), paymentInstructions: optionalText(1000), upiId: optionalText(130), payeeName: optionalText(80), reason })
     .strict(),
   'registrations.setEvent': z.object({ eventId: uuid, open: z.boolean(), entryFeePaise: paise(1).nullable(), reason }).strict(),
-  'registrations.verifyPayment': z.object({ registrationId: uuid, amountPaise: paise(0), expectedRevision: revision, reason }).strict(),
+  'registrations.verifyPayment': z
+    // alsoFor: the other events of one registration that the same payment covers (at most six events in a registration, 0038)
+    .object({ registrationId: uuid, amountPaise: z.number().int().min(0).max(600_000_000), expectedRevision: revision, alsoFor: z.array(z.object({ registrationId: uuid, expectedRevision: revision }).strict()).max(5).optional(), reason })
+    .strict(),
   'registrations.convert': z
     .object({
       registrationId: uuid,

@@ -10,8 +10,10 @@ interface Props {
   details: ListingDetails;
   name: string;
   headingId: string;
+  /** D-159: registration is over (last day passed, started, cancelled): the button is left out. */
+  closed?: boolean;
 }
-const { details: d, name, headingId } = Astro.props;
+const { details: d, name, headingId, closed = false } = Astro.props;
 const rows = [
   ['Organizer', d.organization],
   ['Categories', d.categories],
@@ -32,7 +34,7 @@ const rows = [
       ))}
     </dl>
   )}
-  {d.registrationLink && (
+  {d.registrationLink && !closed && (
     <div class="mt-5">
       <Button href={d.registrationLink} variant="primary" external rel="noopener nofollow ugc" aria-label={`Register for ${name} on the organizer's site`}>
         Register<ExternalLink size={18} aria-hidden="true" class="ml-1" />

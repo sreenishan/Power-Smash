@@ -88,3 +88,8 @@ export function clubKey(entry: Entry): string | null {
   const club = entry.club?.trim().toLowerCase();
   return club ? club : null;
 }
+
+export function districtKey(entry: Entry): string | null {
+  const district = entry.district?.trim().toLowerCase();
+  return district ? district : null;
+}

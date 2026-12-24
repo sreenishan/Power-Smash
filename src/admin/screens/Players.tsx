@@ -240,7 +240,7 @@ function ProfileFields({ p, initial, onDone }: { p: PlayerSummary; initial: Play
       {asking ? (
         <Confirm
           title={`Save the profile of ${p.displayName}?`}
-          body="District, academy and the text about the player show on the public player page after the next publish."
+          body="District, academy and the text about the player show on the public player page, and the academy also under the name in published draws, after the next website update."
           confirmLabel="Save profile"
           busy={busy}
           onConfirm={() => void go()}

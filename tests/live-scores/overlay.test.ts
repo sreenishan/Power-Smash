@@ -47,6 +47,13 @@ const match = (over: Partial<ClientMatch> = {}): ClientMatch => ({
   server: 'A',
   lastUpdateText: '',
   over: false,
+  tournamentId: '',
+  tournament: '',
+  event: '',
+  court: 'Court 1',
+  round: 'Final',
+  lastUpdate: '',
+  windowSeconds: 300,
   ...over,
 });
 

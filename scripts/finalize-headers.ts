@@ -14,7 +14,8 @@
 //   4. allows the Web Analytics beacon hosts only when PUBLIC_CF_ANALYTICS_TOKEN is set, and the Supabase origin when
 //      PUBLIC_SUPABASE_URL is set; Turnstile (a Cloudflare service that works on any host) and YouTube nocookie are always allowed;
 //   5. long immutable cache for /_astro/*, no-store plus a locked-down CSP for /api, /go and /cdn-cgi;
-//   6. adds the archive redirect routes from the JSON file written by scripts/write-archive-redirects.mjs.
+//   6. adds the archive redirect routes from the JSON file written by scripts/write-archive-redirects.mjs, and the two admin addresses
+//      people type or share (ADMIN_REDIRECT_ROUTES, D-159).
 // It fails (exit 1) when a header value is over the precaution size, the route count passes Vercel's 2,048, or a page has an inline
 // event handler (blocked by `script-src-attr 'none'`). Running it twice gives the same file.
 // Node 24 type stripping: type-annotation-only.
@@ -23,8 +24,22 @@ import { resolve } from 'node:path';
 import { argValue, isMain, listFiles, readText } from './lib/files.ts';
 import { cspHash, finalizeConfig, inlineCodeOf } from './lib/headers-file.ts';
 import { buildPageCsp, parseMaxAge } from '../src/lib/infra/headers.ts';
-import { checkRouteLimits, parseHostSuffixes } from '../src/lib/infra/vercel-routes.ts';
-import type { RedirectLike, VercelConfig } from '../src/lib/infra/vercel-routes.ts';
+import { checkRouteLimits, MANAGED_END_SRC, parseHostSuffixes } from '../src/lib/infra/vercel-routes.ts';
+import type { RedirectLike, VercelConfig, VercelRoute } from '../src/lib/infra/vercel-routes.ts';
+
+/**
+ * D-159: the admin is one page with hash addresses, so these two plain addresses lead into it. `$1` is the slug (letters, digits and
+ * dashes only, so nothing else can end up in the address).
+ */
+export const ADMIN_REDIRECT_ROUTES: readonly VercelRoute[] = [
+  { src: '^/admin/tournaments/?$', status: 308, headers: { Location: '/admin/#/tournaments' } },
+  { src: '^/admin/tournaments/([A-Za-z0-9-]{1,120})/scorer/?$', status: 308, headers: { Location: '/admin/#/scoring/tournament/$1' } },
+];
+
+/** The admin redirects at the end of the managed block, so a second run replaces them with it. */
+export function withAdminRedirects(config: VercelConfig): VercelConfig {
+  return { ...config, routes: (config.routes ?? []).flatMap((r) => (r.src === MANAGED_END_SRC ? [...ADMIN_REDIRECT_ROUTES, r] : [r])) };
+}
 
 export interface FinalizeResult {
   config: VercelConfig;
@@ -75,14 +90,14 @@ export function finalizeFolder(
     analytics: (env.PUBLIC_CF_ANALYTICS_TOKEN ?? '').trim() !== '',
     turnstile: true,
   });
-  const config = finalizeConfig(existing, {
+  const config = withAdminRedirects(finalizeConfig(existing, {
     csp,
     allowIndexing: (env.PUBLIC_ALLOW_INDEXING ?? '').trim() === 'true',
     hstsMaxAge: parseMaxAge(env.PUBLIC_HSTS_MAX_AGE),
     canonicalHost: hostOf(env.PUBLIC_SITE_URL),
     noindexHostSuffixes: parseHostSuffixes(env.PUBLIC_NOINDEX_HOST_SUFFIXES),
     redirects,
-  });
+  }));
   const problems = checkRouteLimits(config.routes ?? []);
   if (eventHandlerPages.length > 0) {
     problems.push(`inline event handler attributes (onclick and similar) in ${eventHandlerPages.slice(0, 5).join(', ')}: the CSP blocks them (script-src-attr 'none'). Use addEventListener in a script instead.`);

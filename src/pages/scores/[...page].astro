@@ -1,7 +1,7 @@
 ---
 // /scores/ (D-131): every court with a match being scored right now, across all public tournaments. The cards come from the same live
 // region as an event page (LiveScoresRegion, endpoint /api/live-scores/now, Realtime topic live:all); names follow the competition
-// rule (Protected player). Built only while features.liveScores is on (liveScoresPagePaths); with JavaScript off it shows the note only.
+// rule (Protected player). Every card says its event and tournament (D-159). Built only while features.liveScores is on (liveScoresPagePaths); with JavaScript off it shows the note only.
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import LiveScoresRegion from '../../components/competition/live/LiveScoresRegion.astro';

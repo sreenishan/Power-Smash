@@ -2,16 +2,18 @@
 // and results; a tournament's courts and schedule; rankings). Sub-pages live in the hash (#/competitions/event/<id>/draw) so the phone's
 // back button works. Each sub-page is its own lazy chunk.
 import { lazy, Suspense, useEffect, useState } from 'react';
-import type { CompetitionEventSummary, CompetitionTournamentDto } from '../../../lib/admin/competition/types';
+import type { CompetitionTournamentDto } from '../../../lib/admin/competition/types';
 import type { AdminErrorCode } from '../../../lib/admin/types';
 import { formatDateRange, isIsoDate } from '../../../lib/dates';
-import { Badge, btnCls, Empty, Icon, LoadState, cardCls, useAdmin, useAsync } from '../../ui';
-import { compHash, DRAW_STATUS_LABEL, EVENT_STATUS_LABEL, eventTitle, FORMAT_LABEL, LEVEL_LABEL, parseCompHash, type CompView } from './logic';
+import { btnCls, Empty, Icon, LoadState, cardCls, useAdmin, useAsync } from '../../ui';
+import { EventRow } from './EventRow';
+import { compHash, LEVEL_LABEL, parseCompHash, type CompView } from './logic';
 import { BackLink, H2, OwnerJob, PublicSwitchNote, useCompetitionCaps } from './shared';
 
 const EventDetail = lazy(() => import('./EventDetail').then((m) => ({ default: m.EventDetail })));
 const EventForm = lazy(() => import('./EventForm').then((m) => ({ default: m.EventFormScreen })));
 const TournamentSchedule = lazy(() => import('./Schedule').then((m) => ({ default: m.TournamentSchedule })));
+const TournamentOverview = lazy(() => import('./TournamentOverview').then((m) => ({ default: m.TournamentOverview })));
 const DrawSheet = lazy(() => import('./DrawSheet').then((m) => ({ default: m.DrawSheet })));
 const OrderOfPlay = lazy(() => import('./OrderOfPlay').then((m) => ({ default: m.OrderOfPlay })));
 const Rankings = lazy(() => import('./Rankings').then((m) => ({ default: m.Rankings })));
@@ -46,6 +48,7 @@ export function Competitions() {
       {v.view === 'newEvent' ? (caps.addEvent ? <EventForm key={`new-${v.tournamentId}`} tournamentId={v.tournamentId} eventId={null} /> : ownerJob(EVENT_SETUP_IS_ORGANIZERS)) : null}
       {v.view === 'editEvent' ? (caps.editEvent ? <EventForm key={`edit-${v.eventId}`} tournamentId={null} eventId={v.eventId} /> : ownerJob(EVENT_SETUP_IS_ORGANIZERS)) : null}
       {v.view === 'tournament' ? <TournamentSchedule key={v.tournamentId} tournamentId={v.tournamentId} /> : null}
+      {v.view === 'overview' ? <TournamentOverview key={v.tournamentId} tournamentId={v.tournamentId} /> : null}
       {v.view === 'sheet' ? <DrawSheet key={v.eventId} eventId={v.eventId} /> : null}
       {v.view === 'order' ? <OrderOfPlay key={v.tournamentId} tournamentId={v.tournamentId} /> : null}
       {v.view === 'rankings' ? (caps.rankings ? <Rankings /> : ownerJob(RANKINGS_ARE_OWNERS)) : null}
@@ -111,37 +114,12 @@ function TournamentCard({ t }: { t: CompetitionTournamentDto }) {
           {t.events.map((e) => <EventRow key={e.id} e={e} />)}
         </ul>
       )}
-      {t.events.length > 0 || caps.addEvent || caps.courts || caps.schedule ? (
-        <div className="mt-4 grid grid-cols-1 gap-2 border-t border-line pt-4 sm:flex sm:flex-wrap">
-          {caps.addEvent ? <a href={compHash({ view: 'newEvent', tournamentId: t.id })} className={btnCls('primary', true)}>Add an event</a> : null}
-          {caps.courts || caps.schedule ? <a href={compHash({ view: 'tournament', tournamentId: t.id })} className={btnCls('quiet', true)}>Courts and schedule</a> : null}
-          {t.events.length > 0 ? <a href={compHash({ view: 'order', tournamentId: t.id })} className={btnCls('quiet', true)}>Order of play</a> : null}
-        </div>
-      ) : null}
+      <div className="mt-4 grid grid-cols-1 gap-2 border-t border-line pt-4 sm:flex sm:flex-wrap">
+        {caps.addEvent ? <a href={compHash({ view: 'newEvent', tournamentId: t.id })} className={btnCls('primary', true)}>Add an event</a> : null}
+        <a href={compHash({ view: 'overview', tournamentId: t.id })} className={btnCls('quiet', true)}>Tournament overview</a>
+        {caps.courts || caps.schedule ? <a href={compHash({ view: 'tournament', tournamentId: t.id })} className={btnCls('quiet', true)}>Courts and schedule</a> : null}
+        {t.events.length > 0 ? <a href={compHash({ view: 'order', tournamentId: t.id })} className={btnCls('quiet', true)}>Order of play</a> : null}
+      </div>
     </article>
-  );
-}
-
-function EventRow({ e }: { e: CompetitionEventSummary }) {
-  const caps = useCompetitionCaps();
-  const places = e.capacity === null ? 'no limit' : `${e.capacity} places`;
-  return (
-    <li>
-      <a href={compHash({ view: 'event', eventId: e.id, tab: caps.entries ? 'entries' : 'matches' })} className="ps-admin-row ps-admin-linkcard min-h-tap p-3">
-        <span className="min-w-0 flex-1">
-        <span className="block font-bold text-heading">{eventTitle(e)}</span>
-        <span className="mt-2 flex flex-wrap gap-1.5">
-          <Badge>{FORMAT_LABEL[e.format]}</Badge>
-          <Badge tone={e.status === 'open' ? 'good' : 'neutral'}>{EVENT_STATUS_LABEL[e.status]}</Badge>
-          <Badge tone={e.drawStatus === 'published' ? 'good' : 'neutral'}>{e.drawStatus ? `Draw: ${DRAW_STATUS_LABEL[e.drawStatus]}` : 'No draw yet'}</Badge>
-          {e.isJunior ? <Badge tone="warn">Junior: nobody named on the site</Badge> : null}
-        </span>
-        <span className="ps-num mt-2 block text-small text-fg-muted">
-          {e.activeEntries} {e.activeEntries === 1 ? 'entry' : 'entries'} ({e.confirmedEntries} confirmed), {places}. {e.matchCount > 0 ? `${e.confirmedResults} of ${e.matchCount} results confirmed.` : 'No matches yet.'}
-        </span>
-        </span>
-        <Icon name="chevronRight" size={20} />
-      </a>
-    </li>
   );
 }

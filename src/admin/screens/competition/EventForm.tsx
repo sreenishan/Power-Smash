@@ -5,6 +5,9 @@ import { okResult } from '../../../lib/admin/types';
 import { rulesetProblems } from '../../../lib/admin/competition/validate';
 import { EVENT_FORMATS, EVENT_STATUSES } from '../../../lib/competition/db';
 import type { Ruleset } from '../../../lib/competition/scoring';
+import { BWF_15_POINTS_FROM } from '../../../lib/competition/scoring/presets';
+import { formatDate } from '../../../lib/dates';
+import { formatInr } from '../../../lib/money';
 import { CATEGORIES, type Category } from '../../../lib/parser/types';
 import { Button, Field, LoadState, TextInput, cardCls, inputCls, useAdmin, useAsync } from '../../ui';
 import {
@@ -78,6 +81,13 @@ export function EventFormScreen({ tournamentId, eventId }: { tournamentId: strin
   const { client, actor } = useAdmin();
   const listQ = useAsync(() => client.competitionTournaments(), []);
   const eventQ = useAsync<CompetitionEventDetail | null>(() => (eventId ? client.competitionEvent({ eventId }, actor) : Promise.resolve(okResult(null))), [eventId]);
+  // the fee lives with the registrations (owner only); if it cannot be read the form still works and only links there
+  const feeQ = useAsync<{ paise: number | null } | null>(async () => {
+    if (actor.role !== 'owner' || !eventId) return okResult(null);
+    const r = await client.registrationEvents();
+    const row = r.ok ? r.data.find((x) => x.id === eventId) : undefined;
+    return okResult(row ? { paise: row.entryFeePaise } : null);
+  }, [eventId, actor.role]);
   const tid = tournamentId ?? eventQ.data?.event.tournamentId ?? null;
   const tournament = (listQ.data ?? []).find((t) => t.id === tid) ?? null;
   const loading = (listQ.loading && !listQ.data) || (eventQ.loading && eventQ.data === null && eventId !== null);
@@ -86,7 +96,7 @@ export function EventFormScreen({ tournamentId, eventId }: { tournamentId: strin
       <BackLink href={eventId ? compHash({ view: 'event', eventId, tab: 'entries' }) : compHash({ view: 'home' })}>{eventId ? 'Back to the event' : 'Back to competitions'}</BackLink>
       <LoadState loading={loading} error={listQ.error ?? eventQ.error}>
         {tournament && (eventId === null || eventQ.data) ? (
-          <EventForm tournamentId={tournament.id} tournamentName={tournament.name} initial={eventQ.data?.event ?? null} hasEntries={(eventQ.data?.entries.length ?? 0) > 0} />
+          <EventForm tournamentId={tournament.id} tournamentName={tournament.name} initial={eventQ.data?.event ?? null} hasEntries={(eventQ.data?.entries.length ?? 0) > 0} fee={feeQ.data} />
         ) : (
           <p role="alert" className="rounded-lg border border-ps-live border-l-4 bg-ps-live-tint p-4 text-ps-ink">That tournament was not found. Go back and open it again.</p>
         )}
@@ -95,7 +105,20 @@ export function EventFormScreen({ tournamentId, eventId }: { tournamentId: strin
   );
 }
 
-function EventForm({ tournamentId, tournamentName, initial, hasEntries }: { tournamentId: string; tournamentName: string; initial: CompEventRow | null; hasEntries: boolean }) {
+/** The entry fee of the event, read only: it is set under Registrations. null = not known (a new event, or it could not be read). */
+export function EntryFee({ fee, isNew }: { fee: { paise: number | null } | null; isNew: boolean }) {
+  const words = isNew ? 'You can set an entry fee once the event is added.' : fee === null ? 'The entry fee is kept with the registrations.' : fee.paise === null ? 'No entry fee is set.' : fee.paise === 0 ? 'Entry is free.' : `${formatInr(fee.paise, { trimZeroPaise: true })} for each entry.`;
+  return (
+    <div className="flex flex-col items-start gap-1" data-entry-fee>
+      <p className="text-small font-semibold text-heading">Entry fee</p>
+      <p>{words}</p>
+      <a href="#/registrations" className="inline-flex min-h-tap items-center">Change it under Registrations</a>
+    </div>
+  );
+}
+
+/** The form itself (exported so tests render it without loading). */
+export function EventForm({ tournamentId, tournamentName, initial, hasEntries, fee = null }: { tournamentId: string; tournamentName: string; initial: CompEventRow | null; hasEntries: boolean; fee?: { paise: number | null } | null }) {
   const { client, actor, notify, bump } = useAdmin();
   const [d, setD] = useState<Draft>(() => draftFrom(initial));
   const act = useAction();
@@ -105,6 +128,8 @@ function EventForm({ tournamentId, tournamentName, initial, hasEntries }: { tour
   const rulesetIssues = ruleset ? rulesetProblems(ruleset) : ['Type whole numbers in the scoring boxes.'];
   const junior = isJuniorEvent(d.category, d.ageGroup === '' ? null : d.ageGroup);
   const f = act.fields;
+  // the rules are locked once scoring has started: the server's sentence then stands beside the rules, not only at the end of the form
+  const rulesRefused = f['ruleset'] ?? (act.error && /scoring rules/i.test(act.error) ? act.error : null);
   const id = (k: string) => `ev-${k}`;
   const described = (k: string) => (f[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${id(k)}-error` } : {});
 
@@ -191,15 +216,17 @@ function EventForm({ tournamentId, tournamentName, initial, hasEntries }: { tour
         <p id="ev-ruleset-words" className="mt-2 text-small" aria-live="polite">
           {ruleset && rulesetIssues.length === 0 ? rulesetWords(ruleset) : <span className="font-semibold text-ps-live">{rulesetIssues.join(' ')}</span>}
         </p>
+        <p className="mt-1 text-small text-fg-muted">The BWF plays best of 3 games to 15 from {formatDate(BWF_15_POINTS_FROM)}; games to 21 stay allowed.</p>
       </fieldset>
-      <ErrorText id={`${id('ruleset')}-error`} text={f['ruleset']} />
+      <ErrorText id={`${id('ruleset')}-error`} text={rulesRefused} />
 
       <Field label="Status" htmlFor={id('status')} hint={EVENT_STATUS_HELP[d.status]}>
         <select id={id('status')} className={inputCls} value={d.status} onChange={(e) => set('status', e.target.value as EventStatus)}>
           {EVENT_STATUSES.map((s) => <option key={s} value={s}>{EVENT_STATUS_LABEL[s]}</option>)}
         </select>
       </Field>
-      <ErrorText text={act.error} />
+      {actor.role === 'owner' ? <EntryFee fee={fee} isNew={initial === null} /> : null}
+      <ErrorText text={act.error !== rulesRefused ? act.error : null} />
       <div><Button type="submit" variant="primary" busy={act.busy}>{initial ? 'Save the event' : 'Add the event'}</Button></div>
     </form>
   );

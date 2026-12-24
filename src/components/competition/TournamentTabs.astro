@@ -1,0 +1,79 @@
+---
+// The tab bar of a tournament's hub (D-159): plain links to real pages, so every tab has its own address, works without JavaScript and
+// can be shared. The open page's tab carries aria-current="page" and a thick underline (never colour alone). On a phone the bar
+// scrolls sideways inside itself; the page never does. A tab with nothing behind it is left out (src/lib/competition/public/tabs.ts).
+// `current` is null on a page inside a tab's area that is not the tab itself; an event page passes "draws", which marks its parent tab.
+import { tournamentTabs, type TabTournament, type TournamentTabKey } from '../../lib/competition/public/tabs';
+
+interface Props {
+  tournament: TabTournament;
+  current: TournamentTabKey | null;
+  /** The page is inside the current tab, not the tab's own page (an event page under Draws): aria-current is then "true". */
+  within?: boolean;
+}
+const { tournament, current, within = false } = Astro.props;
+const tabs = tournamentTabs(tournament);
+---
+<nav class="ps-tabs" aria-label={`Pages of ${tournament.name}`} data-tournament-tabs>
+  <div class="ps-container">
+    <ul class="ps-tabs-list">
+      {tabs.map((t) => (
+        <li>
+          <a class="ps-tabs-link" href={t.href} aria-current={t.key === current ? (within ? 'true' : 'page') : undefined} data-tab={t.key}>{t.label}</a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</nav>
+
+<style>
+  .ps-tabs {
+    border-bottom: 1px solid var(--ps-line);
+    background: var(--ps-bg);
+  }
+  .ps-tabs-list {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    scrollbar-width: thin;
+  }
+  .ps-tabs-link {
+    display: inline-flex;
+    min-height: max(var(--ps-tap), 3rem);
+    align-items: center;
+    padding: 0.5rem 0.875rem;
+    border-bottom: 3px solid transparent;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    color: var(--ps-fg-muted);
+  }
+  .ps-tabs-link:hover {
+    color: var(--ps-fg);
+    border-bottom-color: var(--ps-line-strong);
+  }
+  .ps-tabs-link[aria-current] {
+    border-bottom-color: var(--ps-volt);
+    font-weight: 800;
+    color: var(--ps-heading);
+  }
+  /* inside the scrolling row an outer ring would be cut off */
+  .ps-tabs-link:focus-visible {
+    outline: 3px solid var(--ps-focus);
+    outline-offset: -3px;
+  }
+  @media (forced-colors: active) {
+    .ps-tabs-link[aria-current] {
+      border-bottom-color: Highlight;
+    }
+  }
+  @media print {
+    .ps-tabs {
+      display: none;
+    }
+  }
+</style>

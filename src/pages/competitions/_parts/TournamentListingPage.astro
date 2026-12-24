@@ -1,18 +1,20 @@
 ---
 // /competitions/<slug>/ for an approved tournament that has no event yet (an organizer's listing, D-140). The same address becomes the
 // full draws and results page once the owner adds an event, so a shared link keeps working. Shows only what the owner approved:
-// name, dates, place, level, categories and the approved poster. NO organizer contact, fee or free text (those stay on the lead,
-// D-029; the privacy scan would refuse a phone number in them). Static, no client JavaScript.
+// name, dates, place, level, categories, the checked organizer details, the tournament's rules and last day to register, and the approved
+// poster. NO organizer contact (it stays on the lead, D-029). The WhatsApp button goes to Power Smash's own number. Static, no client
+// JavaScript.
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PageHero from '../../../components/ui/PageHero.astro';
 import Section from '../../../components/ui/Section.astro';
 import Button from '../../../components/ui/Button.astro';
 import OrganizerDetails from '../../../components/competition/OrganizerDetails.astro';
-import CalendarDays from '@lucide/astro/icons/calendar-days';
-import MapPin from '@lucide/astro/icons/map-pin';
-import Trophy from '@lucide/astro/icons/trophy';
-import ListChecks from '@lucide/astro/icons/list-checks';
-import { formatDateRange } from '../../../lib/dates';
+import TournamentFacts from '../../../components/competition/TournamentFacts.astro';
+import TournamentRules from '../../../components/competition/TournamentRules.astro';
+import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
+import WhatsAppButton from '../../../components/site/WhatsAppButton.astro';
+import { registrationOpen } from '../../../lib/competition/public/overview';
+import { formatDateRange, istDateOf } from '../../../lib/dates';
 import { CATEGORY_LABELS } from '../../../lib/archive/labels';
 import { sportsEventJsonLd } from '../../../lib/jsonld';
 import { absoluteUrl, ROUTES } from '../../../lib/urls';
@@ -25,27 +27,18 @@ import ShareBar from '../../../components/archive/ShareBar.astro';
 interface Props {
   t: ListOnlyTournament;
   source: CompetitionSource;
+  generatedAt: string;
 }
-const { t, source } = Astro.props;
+const { t, source, generatedAt } = Astro.props;
 
-const LEVELS: Readonly<Record<string, string>> = {
-  district: 'District', state: 'State', zonal: 'Zonal', national: 'National', open: 'Open', corporate: 'Corporate', veterans: 'Veterans', school_college: 'School or college', other: 'Other',
-};
 const when = formatDateRange(t.startDate, t.endDate);
 const place = [t.venue, t.city, t.district].filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim())
   .filter((x, i, all) => all.indexOf(x) === i).join(', ');
-const level = t.level ? (LEVELS[t.level] ?? null) : null;
 const categories = t.categories.map((c) => CATEGORY_LABELS[c] ?? c);
 const status = t.status === 'cancelled' ? 'Cancelled' : t.status === 'postponed' ? 'Postponed' : null;
 const jsonLd = status === 'Cancelled' || source === 'seed'
   ? undefined
   : sportsEventJsonLd({ name: t.name, startDate: t.startDate, endDate: t.endDate, url: absoluteUrl(t.path, Astro.site ?? Astro.url), venue: t.venue, city: t.city, status: status === 'Postponed' ? 'postponed' : 'scheduled' });
-const facts: Array<{ icon: typeof CalendarDays; label: string; value: string }> = [
-  { icon: CalendarDays, label: 'Dates', value: when },
-  ...(place ? [{ icon: MapPin, label: 'Place', value: place }] : []),
-  ...(level ? [{ icon: Trophy, label: 'Level', value: level }] : []),
-  ...(categories.length ? [{ icon: ListChecks, label: 'Categories', value: categories.join(', ') }] : []),
-];
 ---
 <BaseLayout
   title={titleWithBrand(t.name)}
@@ -57,25 +50,18 @@ const facts: Array<{ icon: typeof CalendarDays; label: string; value: string }> 
   <CompetitionSampleNotice source={source} />
   <PageHero tone="dark" title={t.name} lead={place ? `${when} · ${place}` : when} crumbs={[{ name: 'Tournaments', href: ROUTES.tournaments }, { name: t.name }]}>
     <ShareBar text={`${t.name} on Power Smash ${absoluteUrl(t.path, Astro.site ?? Astro.url)}`} source="tournament-listing" />
+    <WhatsAppButton text={`Hello Power Smash, I have a question about ${t.name}.`} label="Ask on WhatsApp" source="tournament-listing" />
   </PageHero>
+  <TournamentStatusNotice status={t.status} />
 
   <Section labelledBy="details-title" compact>
     <div class:list={['grid items-start gap-8', t.posterUrl && 'md:grid-cols-[minmax(0,1fr)_20rem]']}>
       <div>
         <h2 id="details-title" class="text-h3">Tournament details</h2>
         {status && <p class="mt-4 inline-block rounded-md bg-ps-ink px-3 py-1 text-small font-bold uppercase tracking-wider text-ps-white" data-listing-status>{status}</p>}
-        <dl class="mt-6 grid gap-4 sm:grid-cols-2" data-listing-facts>
-          {facts.map((f) => (
-            <div class="ps-card flex items-start gap-3 p-4">
-              <span class="ps-icon-tile shrink-0"><f.icon size={20} aria-hidden="true" /></span>
-              <div class="min-w-0">
-                <dt class="text-small font-bold uppercase tracking-wider text-fg-muted">{f.label}</dt>
-                <dd class="mt-1 break-words font-semibold text-heading">{f.value}</dd>
-              </div>
-            </div>
-          ))}
-        </dl>
-        {t.details && <div class="mt-6"><OrganizerDetails details={t.details} name={t.name} headingId="organizer-title" /></div>}
+        <div class="mt-6" data-listing-facts><TournamentFacts t={t} categories={categories} /></div>
+        {t.details && <div class="mt-6"><OrganizerDetails details={t.details} name={t.name} headingId="organizer-title" closed={!registrationOpen(t, istDateOf(generatedAt))} /></div>}
+        {t.rulesText && <div class="mt-6"><TournamentRules text={t.rulesText} headingId="rules-title" /></div>}
         <div class="ps-card mt-6 p-5" data-listing-next>
           <h3 class="text-h4">Draws and results</h3>
           <p class="mt-2 text-fg-muted">The players, fixtures and results appear on this page once Power Smash adds them. Come back to this address.</p>

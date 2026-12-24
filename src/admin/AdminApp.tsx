@@ -9,6 +9,8 @@ import { createGoTrue, parseInviteRedirect, setInvitedPassword, type AuthSession
 import { canEnrolTotp, createHttpAdminStore, sessionRole, type AdminClient } from '../lib/admin/http-store';
 import { navAreasFor } from '../lib/admin/accounts/access';
 import { MemoryAdminStore, previewAs } from '../lib/admin/memory-store';
+import { addStateOpenDemo } from '../lib/admin/preview-demo';
+import { istDateOf } from '../lib/dates';
 import type { Actor, UndoDescriptor } from '../lib/admin/types';
 import './admin.css';
 import { Login, type LoginApi } from './Login';
@@ -77,6 +79,7 @@ export function previewRoleFrom(search: string): 'organizer' | 'scorer' | null {
 function PreviewApp() {
   const { client, actor } = useMemo<{ client: AdminClient; actor: Actor }>(() => {
     const store = new MemoryAdminStore();
+    addStateOpenDemo(store.state, istDateOf(new Date()) ?? '2026-12-24');
     const role = previewRoleFrom(typeof location === 'undefined' ? '' : location.search);
     return role ? previewAs(store, role) : { client: store, actor: { userId: 'preview-owner', role: 'owner' } };
   }, []);

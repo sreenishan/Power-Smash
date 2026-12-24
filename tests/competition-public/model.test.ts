@@ -43,8 +43,8 @@ function renderedText(e: CompetitionEventPage): string {
 }
 
 describe('the seed site', () => {
-  it('has both fictional tournaments, newest first, with valid slash paths', () => {
-    expect(site.tournaments.map((t) => t.slug)).toEqual(['sample-city-open-2026', 'demo-corporate-shuttle-league-2026', 'trial-college-games-2026']);
+  it('has the fictional tournaments, newest first, with valid slash paths', () => {
+    expect(site.tournaments.map((t) => t.slug)).toEqual(['mock-winter-cup-2027', 'sample-city-open-2026', 'demo-corporate-shuttle-league-2026', 'trial-college-games-2026']);
     for (const t of site.tournaments) {
       expect(t.path).toBe(path(t.path));
       for (const e of t.events) {
@@ -58,7 +58,7 @@ describe('the seed site', () => {
   it('titles, dates (India dates) and places read plainly', () => {
     expect(eventTitle('MS', null)).toBe("Men's singles");
     expect(bs.title).toMatch(/^Boys' singles, /);
-    const t = site.tournaments[0]!;
+    const t = site.tournaments.find((t) => t.slug === 'sample-city-open-2026')!;
     expect(tournamentWhen(t)).toMatch(/7.8 November 2026/);
     expect(tournamentPlace(t)).toBe('Demo Indoor Stadium, Sampleur');
     expect(tournamentWhen({ startDate: null, endDate: null })).toBe('Dates to be confirmed');
@@ -75,11 +75,16 @@ describe('protected players are never named (D-012, D-109)', () => {
     }
   });
 
-  it('no player slug or player link reaches the model (player pages belong to the archive)', () => {
+  it('only the slug of a player with a page row (D-159) reaches the model, never one from a draw row, and no player link', () => {
     const json = JSON.stringify(site);
+    const allowed = new Set(site.publicPlayers.map((p) => p.slug));
+    expect([...allowed].sort()).toEqual(['demo-karthik-r', 'demo-kavya-p', 'demo-suresh-p', 'mock-bala-s', 'sample-dinesh-k', 'sample-divya-l']);
     for (const face of Object.values(SEED_ENTRY_FACES)) {
-      for (const s of [face.player1_slug, face.player2_slug]) if (s) expect(json).not.toContain(`"${s}"`);
+      for (const s of [face.player1_slug, face.player2_slug]) if (s && !allowed.has(s)) expect(json).not.toContain(`"${s}"`);
     }
+    // without the rows (the owner's switch is off) there is no slug at all
+    const off = JSON.stringify(buildCompetitionSite({ ...seedCompetitionData(), publicPlayers: [] }, { source: 'seed' }));
+    for (const s of allowed) expect(off).not.toContain(`"${s}"`);
     expect(json).not.toContain('/players/');
   });
 
@@ -111,7 +116,7 @@ describe('protected players are never named (D-012, D-109)', () => {
     const events = raw.events.map((e) => (e.id === 'ce-ms' ? { ...e, is_junior: undefined } : e.id === 'ce-xd' ? { ...e, is_junior: null } : e));
     const s2 = buildCompetitionSite({ ...raw, events }, { source: 'seed' });
     for (const code of ['ms', 'xd-open']) {
-      const e = s2.tournaments[0]!.events.find((x) => x.code === code)!;
+      const e = s2.tournaments.find((t) => t.slug === 'sample-city-open-2026')!.events.find((x) => x.code === code)!;
       expect(e.junior).toBe(true);
       expect(renderedText(e)).not.toMatch(/Demo|Mock|Sample/);
     }
@@ -168,11 +173,11 @@ describe('knockout draw', () => {
       m.id === 'cm-ms-sf1' ? { ...m, side_b_entry: 'en-ms-3', side_b_player1_name: 'Sample Arul T', side_b_player1_slug: 'sample-arul-t', side_b_protected: false } : m,
     );
     const s2 = buildCompetitionSite({ ...raw, matches }, { source: 'seed' });
-    const e = s2.tournaments[0]!.events.find((x) => x.code === 'ms')!;
+    const e = s2.tournaments.find((t) => t.slug === 'sample-city-open-2026')!.events.find((x) => x.code === 'ms')!;
     const cols = bracketColumns(e.bracket ?? []);
     // as stored: two quarter-finals, two semi-finals, one final (no derived bye lines)
     expect(cols.map((c) => c.matches.length)).toEqual([2, 2, 1]);
-    expect(bracketMatchSummary(cols[1]!.matches[0]!)).toBe('Demo Karthik R (Demo Smash Academy) versus Sample Arul T, winner Demo Karthik R, score 21-12, 21-15, Sat, 7 Nov, 3:00 pm, Court 1');
+    expect(bracketMatchSummary(cols[1]!.matches[0]!)).toBe('[1] Demo Karthik R (Demo Smash Academy) versus Sample Arul T, winner [1] Demo Karthik R, score 21-12, 21-15, Sat, 7 Nov, 3:00 pm, Court 1');
     // the draw and the results list agree
     const r = e.results.find((x) => x.id === 'cm-ms-sf1')!;
     expect(r.winner).toBe('A');
@@ -269,8 +274,8 @@ describe('fail closed on bad data', () => {
       { source: 'seed' },
     );
     expect(s.tournaments).toEqual([]);
-    expect(s.dropped.tournaments).toBe(3);
-    expect(s.dropped.events).toBe(5);
+    expect(s.dropped.tournaments).toBe(4);
+    expect(s.dropped.events).toBe(9);
   });
 
   it('drops an event with an age group outside the vocabulary or a draft status', () => {
@@ -283,7 +288,7 @@ describe('fail closed on bad data', () => {
   it('a draw that is not a clean bracket falls back to the stored rounds without guessing', () => {
     const raw = seedCompetitionData();
     const s = buildCompetitionSite({ ...raw, slots: raw.slots.filter((x) => !(x.draw_id === 'cd-ms' && x.position === 8)) }, { source: 'seed' });
-    const e = s.tournaments[0]!.events.find((x) => x.code === 'ms')!;
+    const e = s.tournaments.find((t) => t.slug === 'sample-city-open-2026')!.events.find((x) => x.code === 'ms')!;
     const cols = bracketColumns(e.bracket ?? []);
     expect(cols.map((c) => c.code)).toEqual(['QF', 'SF', 'F']);
     expect(cols[0]!.matches).toHaveLength(2);
@@ -314,7 +319,7 @@ describe('links and structured data', () => {
   });
 
   it('SportsEvent JSON-LD only for real data, with the canonical slash URL and no player', () => {
-    const t = site.tournaments[0]!;
+    const t = site.tournaments.find((t) => t.slug === 'sample-city-open-2026')!;
     expect(competitionTournamentJsonLd(t, 'seed', 'https://example.test')).toBeNull();
     const ld = competitionTournamentJsonLd(t, 'supabase', 'https://example.test');
     expect(ld).toMatchObject({ '@type': 'SportsEvent', url: 'https://example.test/competitions/sample-city-open-2026/', startDate: '2026-11-07' });

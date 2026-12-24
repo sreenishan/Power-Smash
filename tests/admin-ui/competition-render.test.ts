@@ -55,7 +55,7 @@ describe('competition screens render (server render, fictional seed)', () => {
     d = ok(await client.competitionEvent({ eventId: COMP_SEED.eventMs }, ACTOR));
     t = text(render(createElement(DrawTab, { detail: d })));
     expect(t).toContain('Draw number 42');
-    expect(t).toContain('Publish the draw');
+    expect(t).toContain('Lock and publish the draw');
     expect(t).toContain('Make the draw again');
     expect(t).toContain('Semi-final');
     expect(t).toContain('Demo Comp Anand Mockwell');

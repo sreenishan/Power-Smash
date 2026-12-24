@@ -7,20 +7,14 @@
 // Built only when registrationInBuild() (the strict release build needs features.competitionPages AND features.registrations), and
 // only for events that take registrations now (api.public_registration_events: public, open, registration_open, NOT junior, and
 // the owner's switch on). Always noindex: a form page has nothing to index.
-// The fee and the payment details are the owner's settings (integer paise, D-020): nothing is shown when they are not set, and
-// nothing is charged on the site. The form never asks for card or UPI credentials, or for an age.
+// The form is the one of the whole tournament (../index.astro, D-159) with this event already ticked.
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PageHero from '../../../components/ui/PageHero.astro';
-import Section from '../../../components/ui/Section.astro';
-import FormSection from '../../../components/forms/FormSection.astro';
-import RegistrationForm from '../../../components/registration/RegistrationForm';
-import PaymentDetails from '../../../components/registration/PaymentDetails.astro';
+import RegistrationBody from '../../../components/registration/RegistrationBody.astro';
 import CompetitionSampleNotice from '../../competitions/_parts/CompetitionSampleNotice.astro';
 import { loadRegistrationSite } from '../../../lib/registration/public/load';
 import type { RegistrationPage } from '../../../lib/registration/public/model';
-import { REGISTRATION_CONSENT } from '../../../lib/registration/consent';
-import { formPageConfig } from '../../../lib/forms/page-config';
 import { formatDateRange } from '../../../lib/dates';
 import { COMPETITION_ROUTES } from '../../../lib/urls';
 import { titleWithBrand } from '../../../lib/seo';
@@ -35,7 +29,6 @@ interface Props {
   source: 'seed' | 'supabase';
 }
 const { p, source } = Astro.props;
-const cfg = formPageConfig();
 const when = p.startDate ? formatDateRange(p.startDate, p.endDate) : null;
 ---
 <BaseLayout
@@ -50,77 +43,7 @@ const when = p.startDate ? formatDateRange(p.startDate, p.endDate) : null;
     eyebrow={p.tournamentName}
     title={`Register: ${p.eventTitle}`}
     lead={when ?? undefined}
-    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: p.tournamentName, href: p.tournamentPath }, { name: p.eventTitle, href: p.eventPath }, { name: 'Register' }]}
+    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: p.tournamentName, href: p.tournamentPath }, { name: 'Register', href: p.tournament.path }, { name: p.eventTitle }]}
   />
-
-  <Section compact labelledBy="how-title">
-    <div class:list={['grid gap-8', p.payment && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start']}>
-      <div class="max-w-3xl">
-        <h2 id="how-title" class="text-h3">How it works</h2>
-        <ol role="list" class="ps-reg-steps mt-4" data-registration-steps>
-          <li>Send the form below. You get a reference number straight away.</li>
-          {p.feeText ? <li>Pay the entry fee of <strong class="ps-num" data-fee>{p.feeText}</strong> outside this website{p.payment ? ', as shown in the payment box,' : ''} and type the payment reference in the form (or send it later on WhatsApp with your reference number).</li> : null}
-          <li>The organiser checks each registration by hand{p.feeText ? ' and the payment' : ''}, then adds confirmed players to the entry list.</li>
-        </ol>
-        <p class="mt-4 text-small text-fg-muted">Nothing is charged on this website, and we never ask for card details, a UPI PIN or a password.</p>
-      </div>
-      {p.payment && <PaymentDetails headingId="pay-title" feeText={p.feeText} payment={p.payment} />}
-    </div>
-  </Section>
-
-  <FormSection id="register" compact title="Registration form" route={p.path} blocked={cfg.turnstileMode === 'blocked'}>
-    <RegistrationForm
-      client:visible
-      eventId={p.eventId}
-      eventTitle={p.eventTitle}
-      playersNeeded={p.playersNeeded}
-      feeText={p.feeText}
-      notice={REGISTRATION_CONSENT}
-      privacyHref={cfg.privacyHref}
-      turnstileMode={cfg.turnstileMode}
-      turnstileSiteKey={cfg.turnstileSiteKey}
-    />
-    <Fragment slot="aside">
-      <h2 class="text-h3 normal-case">Good to know</h2>
-      <ul class="ps-ticks">
-        <li>{p.playersNeeded === 2 ? 'This is a doubles event: give both players’ names.' : 'This is a singles event: one player per registration.'}</li>
-        <li>Your phone number and email are never shown on the website.</li>
-        <li>Junior events do not take registrations on this website.</li>
-      </ul>
-    </Fragment>
-  </FormSection>
+  <RegistrationBody tournament={p.tournament} page={p} />
 </BaseLayout>
-
-<style>
-  /* Numbered steps as broadcast-style counters: a court-tinted number tile beside each step (the numbers are real list numbers,
-     drawn with a CSS counter, so a screen reader still hears an ordered list). */
-  .ps-reg-steps {
-    display: flex;
-    flex-direction: column;
-    gap: 0.875rem;
-    counter-reset: ps-step;
-  }
-  .ps-reg-steps > li {
-    position: relative;
-    padding-left: 2.75rem;
-    counter-increment: ps-step;
-  }
-  .ps-reg-steps > li::before {
-    content: counter(ps-step);
-    position: absolute;
-    top: -0.0625rem;
-    left: 0;
-    display: flex;
-    width: 1.875rem;
-    height: 1.875rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--ps-radius-md);
-    background: var(--ps-court-tint);
-    color: var(--ps-court-text);
-    font-family: var(--ps-font-display);
-    font-size: 1.0625rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-</style>

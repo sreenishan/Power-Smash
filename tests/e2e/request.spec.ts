@@ -3,7 +3,7 @@
 // is specific to it: the type selector decides the lead kind, the request notice is what is sent, the parent or guardian note is on screen,
 // and no personal data reaches the WhatsApp fallback. Cloudflare and the lead endpoint are stubbed (helpers.ts); every value is fictional.
 import { expect, test } from '@playwright/test';
-import { fillWholeForm, form, installStubs, sendButton, waitForHydration } from './helpers';
+import { fillWholeForm, form, installStubs, sendButton, spamCheckPassed, waitForHydration } from './helpers';
 
 const NAME = 'Test Person';
 const WHAT = 'https://example.org/players/sample-player/';
@@ -33,7 +33,7 @@ test.describe('/request/', () => {
     await page.goto('/request/');
     await waitForHydration(page);
     await fillRequest(page, /Remove a video or other content/, /rights holder/);
-    await expect(page.getByText('Spam check passed.')).toBeVisible({ timeout: 15_000 });
+    await spamCheckPassed(page);
     await sendButton(page).click();
     await expect(page.getByRole('heading', { name: 'Thank you. We have received it.' })).toBeVisible({ timeout: 15_000 });
 
@@ -56,7 +56,7 @@ test.describe('/request/', () => {
     await page.goto('/request/');
     await waitForHydration(page);
     await fillRequest(page, /Hide a profile/, /parent or guardian of the player/);
-    await expect(page.getByText('Spam check passed.')).toBeVisible({ timeout: 15_000 });
+    await spamCheckPassed(page);
     await sendButton(page).click();
     await expect(page.getByRole('heading', { name: 'Thank you. We have received it.' })).toBeVisible({ timeout: 15_000 });
     const body = probe.leadBodies[0] as Record<string, any>;
@@ -70,7 +70,7 @@ test.describe('/request/', () => {
     await page.goto('/request/');
     await waitForHydration(page);
     await fillRequest(page, /Hide a profile/, /parent or guardian of the player/);
-    await expect(page.getByText('Spam check passed.')).toBeVisible({ timeout: 15_000 });
+    await spamCheckPassed(page);
     await sendButton(page).click();
     await expect(page.getByRole('heading', { name: /It did not go through/ })).toBeVisible({ timeout: 20_000 });
     const href = await page.locator('#ps-failure-title ~ div a[href^="https://wa.me/"]').first().getAttribute('href');
@@ -85,7 +85,7 @@ test.describe('/request/', () => {
     await page.goto('/request/');
     await waitForHydration(page);
     await fillWholeForm(page);
-    await expect(page.getByText('Spam check passed.')).toBeVisible({ timeout: 15_000 });
+    await spamCheckPassed(page);
     await sendButton(page).click();
     await expect(page.getByRole('heading', { name: 'Thank you. We have received it.' })).toBeVisible({ timeout: 15_000 });
     expect(probe.leadBodies).toHaveLength(1);

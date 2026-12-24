@@ -1,12 +1,15 @@
 // A tournament's courts and its order of play. The plan is worked out on the server: first a preview (nothing saved) with every clash in
 // plain English, then "Save this plan", which is refused if a match changed since the preview. Matches that already have a time stay
-// where they are; a clash with them is reported, not prevented.
+// where they are unless the organizer ticks the box to move them; a clash with them is reported, not prevented. Below the plan, "Check
+// for clashes" looks at the whole saved schedule.
 import { useState } from 'react';
-import type { CompetitionTournamentDto, ScheduleResultDto } from '../../../lib/admin/competition/types';
+import type { CompCourtRow, CompetitionTournamentDto, ScheduleResultDto } from '../../../lib/admin/competition/types';
 import { formatDate, isIsoDate } from '../../../lib/dates';
 import { formatTimeIst, istDateOf } from '../../../components/competition/helpers';
 import { Badge, btnCls, Button, Confirm, Empty, Field, LoadState, cardCls, inputCls, useAdmin, useAsync } from '../../ui';
-import { COMP_LIMITS, compHash, eventTitle, includedIds, parseInRange, toggleLeftOut, windowsProblems, type WindowDraft } from './logic';
+import { ConflictPanel, useConflictCheck, type CheckNumbers } from './ConflictPanel';
+import { COMP_LIMITS, compHash, eventTitle, includedIds, toggleLeftOut, windowsProblems, type WindowDraft } from './logic';
+import { COURT_COUNT, courtsPreview, courtsToAdd, DEFAULT_DURATION, DEFAULT_REST, minutesForm, nextWindow, tournamentWindows } from './schedule-logic';
 import { BackLink, ErrorText, H2, Input, Note, OwnerJob, PublicSwitchNote, useAction, useCompetitionCaps, byRole } from './shared';
 
 export function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
@@ -14,6 +17,8 @@ export function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
   const caps = useCompetitionCaps();
   const listQ = useAsync(() => client.competitionTournaments(), []);
   const t = (listQ.data ?? []).find((x) => x.id === tournamentId) ?? null;
+  // the clash check starts with the numbers of the plan just saved, so it judges the plan by its own match length
+  const [numbers, setNumbers] = useState<CheckNumbers>({ durationMinutes: DEFAULT_DURATION, restMinutes: DEFAULT_REST });
   if (!caps.courts && !caps.schedule) {
     return (
       <div className="flex flex-col gap-4">
@@ -24,7 +29,7 @@ export function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <BackLink href={compHash({ view: 'home' })}>Back to competitions</BackLink>
+      <BackLink href={compHash({ view: 'overview', tournamentId })}>Back to the tournament</BackLink>
       <LoadState loading={listQ.loading && !listQ.data} error={listQ.error}>
         {t ? (
           <>
@@ -32,7 +37,8 @@ export function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
             <PublicSwitchNote />
             <p><a href={compHash({ view: 'order', tournamentId: t.id })} className={btnCls('quiet', true)}>See the order of play</a></p>
             <Courts tournamentId={t.id} />
-            {caps.schedule ? <Planner t={t} /> : null}
+            {caps.schedule ? <Planner t={t} onSaved={setNumbers} /> : null}
+            {caps.conflicts ? <ScheduleClashes key={`${numbers.durationMinutes}-${numbers.restMinutes}`} tournamentId={t.id} start={numbers} /> : null}
           </>
         ) : (
           <p role="alert" className="ps-admin-callout ps-admin-callout-warn">That tournament was not found. Go back and open it again.</p>
@@ -40,6 +46,11 @@ export function TournamentSchedule({ tournamentId }: { tournamentId: string }) {
       </LoadState>
     </div>
   );
+}
+
+function ScheduleClashes({ tournamentId, start }: { tournamentId: string; start: CheckNumbers }) {
+  const check = useConflictCheck(tournamentId, start);
+  return <ConflictPanel tournamentId={tournamentId} check={check} />;
 }
 
 // ----------------------------------------------------------------------------- courts and venues
@@ -84,11 +95,12 @@ export function Courts({ tournamentId }: { tournamentId: string }) {
           <ul aria-label="Courts of this tournament" className="flex flex-col gap-1">
             {courts.map((c) => {
               const v = c.venueId ? venueOf.get(c.venueId) : undefined;
-              return <li key={c.id}><span className="font-semibold">{c.label}</span>{v ? ` · ${v.name}${v.city ? `, ${v.city}` : ''}` : ''}</li>;
+              return <CourtRow key={c.id} court={c} place={v ? `${v.name}${v.city ? `, ${v.city}` : ''}` : ''} canRename={caps.courts} />;
             })}
           </ul>
         )}
       </LoadState>
+      {caps.courts && q.data ? <SeveralCourts tournamentId={tournamentId} courts={courts} /> : null}
       {caps.courts ? <form aria-label="Add a court" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void addCourt(); }}>
         <Field label="Court name" htmlFor="court-label" hint='For example "Court 3" or "Centre court".'>
           <Input id="court-label" value={label} maxLength={40} onChange={setLabel} error={courtAct.fields['label']} />
@@ -122,15 +134,94 @@ export function Courts({ tournamentId }: { tournamentId: string }) {
   );
 }
 
+/** One court with its rename form. There is no delete: matches and scores point at the court. */
+export function CourtRow({ court, place, canRename }: { court: CompCourtRow; place: string; canRename: boolean }) {
+  const { client, actor, notify, bump } = useAdmin();
+  const [name, setName] = useState<string | null>(null);
+  const act = useAction();
+  const id = `court-name-${court.id}`;
+  const close = () => {
+    setName(null);
+    act.clear();
+  };
+  const save = async () => {
+    const label = (name ?? '').trim();
+    if (label === '') return act.fail('Type a name for the court.', { label: 'Type a name for the court.' });
+    if (label === court.label) return close();
+    const r = await act.run(() => client.competitionSaveCourt(actor, { id: court.id, tournamentId: court.tournamentId, venueId: court.venueId, label, sort: court.sort, reason: `Court renamed ${byRole(actor.role)}` }));
+    if (!r) return;
+    notify(`${court.label} is now called ${label}.`);
+    close();
+    bump();
+  };
+  return (
+    <li className="flex flex-col gap-2 border-b border-line py-1 last:border-b-0">
+      <div className="flex min-h-tap items-center justify-between gap-3">
+        <span className="min-w-0 break-words"><span className="font-semibold">{court.label}</span>{place ? ` · ${place}` : ''}</span>
+        {canRename && name === null ? <Button small onClick={() => setName(court.label)}>Rename<span className="sr-only"> {court.label}</span></Button> : null}
+      </div>
+      {name !== null ? (
+        <form aria-label={`Rename ${court.label}`} className="flex flex-col gap-2 pb-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <Field label={`New name for ${court.label}`} htmlFor={id}>
+            <Input id={id} value={name} maxLength={40} onChange={setName} error={act.error} />
+          </Field>
+          <ErrorText id={`${id}-error`} text={act.fields['label'] ?? act.error} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" small variant="primary" busy={act.busy}>Save the name</Button>
+            <Button small onClick={close}>Cancel</Button>
+          </div>
+        </form>
+      ) : null}
+    </li>
+  );
+}
+
+/** "How many courts?": Court 1 to Court N in one press; names already there are left alone. */
+function SeveralCourts({ tournamentId, courts }: { tournamentId: string; courts: readonly CompCourtRow[] }) {
+  const { client, actor, notify, bump } = useAdmin();
+  const [count, setCount] = useState('');
+  const act = useAction();
+  const labels = courts.map((c) => c.label);
+  const add = courtsToAdd(count, labels);
+  const go = async () => {
+    if (add === null) return act.fail(`Type a number from ${COURT_COUNT.min} to ${COURT_COUNT.max}.`);
+    let sort = courts.reduce((m, c) => Math.max(m, c.sort), 0);
+    let done = 0;
+    for (const label of add) {
+      sort += 1;
+      const at = sort;
+      const r = await act.run(() => client.competitionSaveCourt(actor, { id: null, tournamentId, venueId: null, label, sort: at, reason: `Court added ${byRole(actor.role)}` }));
+      // stop at the first refusal: its sentence shows below, and the courts added so far stay
+      if (!r) break;
+      done += 1;
+    }
+    if (add.length === 0) notify('All of these courts are there already.');
+    if (done === 0) return;
+    notify(done === add.length ? `${done} ${done === 1 ? 'court' : 'courts'} added.` : `${done} of ${add.length} courts added. Press the button again to add the rest.`);
+    if (done === add.length) setCount('');
+    bump();
+  };
+  return (
+    <form aria-label="Add several courts" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void go(); }}>
+      <Field label="How many courts?" htmlFor="court-count" hint={courtsPreview(count, labels)}>
+        <Input id="court-count" value={count} inputMode="numeric" maxLength={2} onChange={setCount} error={act.error} />
+      </Field>
+      <ErrorText id="court-count-error" text={act.error} />
+      <div><Button type="submit" variant="primary" busy={act.busy}>Add these courts</Button></div>
+    </form>
+  );
+}
+
 // ----------------------------------------------------------------------------- the plan
 
-function Planner({ t }: { t: CompetitionTournamentDto }) {
+function Planner({ t, onSaved }: { t: CompetitionTournamentDto; onSaved: (n: CheckNumbers) => void }) {
   const { client, actor, notify, bump } = useAdmin();
   const courtsQ = useAsync(() => client.competitionCourts({ tournamentId: t.id }), [t.id]);
   const courts = [...(courtsQ.data?.courts ?? [])].sort((a, b) => a.sort - b.sort);
-  const [windows, setWindows] = useState<WindowDraft[]>(() => [{ date: t.startDate && isIsoDate(t.startDate) ? t.startDate : '', start: '', end: '' }]);
-  const [duration, setDuration] = useState('30');
-  const [rest, setRest] = useState('');
+  const [windows, setWindows] = useState<WindowDraft[]>(() => tournamentWindows(t.startDate, t.endDate));
+  const [duration, setDuration] = useState(String(DEFAULT_DURATION));
+  const [rest, setRest] = useState(String(DEFAULT_REST));
+  const [moveScheduled, setMoveScheduled] = useState(false);
   // The boxes the owner UNticked: a court or event added later is ticked by default.
   const [eventsLeftOut, setEventsLeftOut] = useState<string[]>([]);
   const [courtsLeftOut, setCourtsLeftOut] = useState<string[]>([]);
@@ -148,17 +239,15 @@ function Planner({ t }: { t: CompetitionTournamentDto }) {
     const errors: Record<string, string> = {};
     const wp = windowsProblems(windows.map((w) => ({ date: w.date.trim(), start: w.start.trim(), end: w.end.trim() })));
     if (wp.length > 0) errors['windows'] = wp.join(' ');
-    const d = parseInRange(duration, COMP_LIMITS.durationMinutes);
-    const r = parseInRange(rest, COMP_LIMITS.restMinutes);
-    if (d === null || Number.isNaN(d)) errors['duration'] = `Type how long one match takes, in minutes (${COMP_LIMITS.durationMinutes.min} to ${COMP_LIMITS.durationMinutes.max}).`;
-    if (r === null || Number.isNaN(r)) errors['rest'] = `Type the shortest rest between two matches of one player, in minutes (${COMP_LIMITS.restMinutes.min} to ${COMP_LIMITS.restMinutes.max}).`;
+    const minutes = minutesForm(duration, rest);
+    Object.assign(errors, minutes.errors);
     if (chosenEvents.length === 0) errors['events'] = 'Choose at least one event.';
     if (chosenCourts.length === 0) errors['courts'] = 'Choose at least one court.';
-    if (Object.keys(errors).length > 0) {
+    if (Object.keys(errors).length > 0 || !minutes.value) {
       act.fail('Check the form.', errors);
       return null;
     }
-    return { tournamentId: t.id, eventIds: chosenEvents, courtIds: chosenCourts, windows: windows.map((w) => ({ date: w.date.trim(), start: w.start.trim(), end: w.end.trim() })), durationMinutes: d as number, restMinutes: r as number };
+    return { tournamentId: t.id, eventIds: chosenEvents, courtIds: chosenCourts, windows: windows.map((w) => ({ date: w.date.trim(), start: w.start.trim(), end: w.end.trim() })), ...minutes.value, moveScheduled };
   };
   const preview = async () => {
     const i = input();
@@ -176,6 +265,7 @@ function Planner({ t }: { t: CompetitionTournamentDto }) {
       return;
     }
     setPlan(r);
+    onSaved({ durationMinutes: i.durationMinutes, restMinutes: i.restMinutes });
     notify(`${r.saved} ${r.saved === 1 ? 'match' : 'matches'} given a time and court.${r.problems.length > 0 ? ' Some could not be saved: see the list.' : ''}`);
     bump();
   };
@@ -183,31 +273,36 @@ function Planner({ t }: { t: CompetitionTournamentDto }) {
   return (
     <section aria-labelledby="plan-h" className={`${cardCls} flex flex-col gap-3`}>
       <H2 id="plan-h">Plan the order of play</H2>
-      <p className="text-small text-fg-muted">Gives a time and a court to every match that has no result yet. Matches already given a time stay where they are. A later round waits for the matches that feed it.</p>
+      <p className="text-small text-fg-muted">Gives a time and a court to every match that has no result yet. Matches already given a time stay where they are, unless you tick the box below. A later round waits for the matches that feed it.</p>
       <form aria-label="Plan the order of play" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void preview(); }}>
         <fieldset className="flex flex-col gap-3" aria-describedby={act.fields['windows'] ? 'plan-windows-error' : undefined}>
-          <legend className="text-small font-semibold text-heading">Playing days (India time, 24-hour clock)</legend>
+          <legend className="text-small font-semibold text-heading">Playing days (India time)</legend>
+          <p className="text-small text-fg-muted">The hours are only a start: change them to the hours of your hall.</p>
           {windows.map((w, i) => (
-            <div key={i} className="grid grid-cols-1 gap-3 rounded-md bg-(--ps-admin-chip-bg) p-3 sm:grid-cols-3">
-              <Field label={`Day ${i + 1}: date`} htmlFor={`plan-d${i}`}><Input id={`plan-d${i}`} value={w.date} placeholder="YYYY-MM-DD" maxLength={10} onChange={(v) => setWindow(i, 'date', v)} /></Field>
-              <Field label="From" htmlFor={`plan-s${i}`}><Input id={`plan-s${i}`} value={w.start} placeholder="09:00" maxLength={5} onChange={(v) => setWindow(i, 'start', v)} /></Field>
-              <Field label="Until" htmlFor={`plan-e${i}`}><Input id={`plan-e${i}`} value={w.end} placeholder="18:00" maxLength={5} onChange={(v) => setWindow(i, 'end', v)} /></Field>
-              {windows.length > 1 ? <div><Button small onClick={() => { setWindows((ws) => ws.filter((_, j) => j !== i)); setPlan(null); }}>{`Remove day ${i + 1}`}</Button></div> : null}
+            <div key={i} role="group" aria-label={`Day ${i + 1}`} className="grid grid-cols-2 gap-3 rounded-md bg-(--ps-admin-chip-bg) p-3 sm:grid-cols-3">
+              <div className="col-span-2 sm:col-span-1"><Field label={`Day ${i + 1}: date`} htmlFor={`plan-d${i}`}><Input id={`plan-d${i}`} type="date" value={w.date} onChange={(v) => setWindow(i, 'date', v)} /></Field></div>
+              <Field label="From" htmlFor={`plan-s${i}`}><Input id={`plan-s${i}`} type="time" value={w.start} onChange={(v) => setWindow(i, 'start', v)} /></Field>
+              <Field label="Until" htmlFor={`plan-e${i}`}><Input id={`plan-e${i}`} type="time" value={w.end} onChange={(v) => setWindow(i, 'end', v)} /></Field>
+              {windows.length > 1 ? <div className="col-span-2 sm:col-span-3"><Button small onClick={() => { setWindows((ws) => ws.filter((_, j) => j !== i)); setPlan(null); }}>{`Remove day ${i + 1}`}</Button></div> : null}
             </div>
           ))}
-          {windows.length < COMP_LIMITS.playingDays.max ? <div><Button small onClick={() => setWindows((ws) => [...ws, { date: '', start: '', end: '' }])}>Add a day</Button></div> : <p className="text-small text-fg-muted">{`At most ${COMP_LIMITS.playingDays.max} playing days in one plan.`}</p>}
+          {windows.length < COMP_LIMITS.playingDays.max ? <div><Button small onClick={() => { setWindows((ws) => [...ws, nextWindow(ws)]); setPlan(null); }}>Add a day</Button></div> : <p className="text-small text-fg-muted">{`At most ${COMP_LIMITS.playingDays.max} playing days in one plan.`}</p>}
         </fieldset>
         <ErrorText id="plan-windows-error" text={act.fields['windows']} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="One match takes (minutes)" htmlFor="plan-duration" hint={`Usually 30. ${COMP_LIMITS.durationMinutes.min} to ${COMP_LIMITS.durationMinutes.max}.`}>
             <Input id="plan-duration" value={duration} inputMode="numeric" maxLength={3} onChange={(v) => { setDuration(v); setPlan(null); }} error={act.fields['duration']} />
           </Field>
-          <Field label="Rest between a player's matches (minutes)" htmlFor="plan-rest" hint={`For example 20. ${COMP_LIMITS.restMinutes.min} to ${COMP_LIMITS.restMinutes.max}.`}>
+          <Field label="Rest between a player's matches (minutes)" htmlFor="plan-rest" hint={`Usually 20. ${COMP_LIMITS.restMinutes.min} to ${COMP_LIMITS.restMinutes.max}.`}>
             <Input id="plan-rest" value={rest} inputMode="numeric" maxLength={3} onChange={(v) => { setRest(v); setPlan(null); }} error={act.fields['rest']} />
           </Field>
         </div>
         <ErrorText id="plan-duration-error" text={act.fields['duration']} />
         <ErrorText id="plan-rest-error" text={act.fields['rest']} />
+        <label className="flex min-h-tap items-center gap-2">
+          <input type="checkbox" className="h-5 w-5" checked={moveScheduled} onChange={(e) => { setMoveScheduled(e.target.checked); setPlan(null); }} />
+          Also move matches that already have a time
+        </label>
         <fieldset>
           <legend className="text-small font-semibold text-heading">Events</legend>
           {t.events.length === 0 ? <p className="text-fg-muted">No events yet.</p> : t.events.map((e) => (
@@ -239,7 +334,7 @@ function Planner({ t }: { t: CompetitionTournamentDto }) {
           {asking ? (
             <Confirm
               title="Save this plan?"
-              body={`${plan.placed.length} ${plan.placed.length === 1 ? 'match gets' : 'matches get'} the time and court shown.${plan.conflicts.length > 0 ? ` There ${plan.conflicts.length === 1 ? 'is 1 clash' : `are ${plan.conflicts.length} clashes`}: you can still change single matches afterwards.` : ''} You can change any match later until it has a result.`}
+              body={`${plan.placed.length} ${plan.placed.length === 1 ? 'match gets' : 'matches get'} the time and court shown.${plan.conflicts.length > 0 ? ` There ${plan.conflicts.length === 1 ? 'is 1 clash' : `are ${plan.conflicts.length} clashes`}: you can still change single matches afterwards.` : ''}${moveScheduled ? ' Matches that already had a time can move.' : ''} You can change any match later until it has a result.`}
               confirmLabel="Save this plan"
               busy={act.busy}
               onConfirm={() => void save()}

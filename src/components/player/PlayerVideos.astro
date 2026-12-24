@@ -1,0 +1,79 @@
+---
+// What the VIDEO ARCHIVE knows about a player: counts read from video titles, the match videos, partners, opponents and tournaments.
+// Moved here from src/pages/players/[slug].astro so a page can show it next to, but apart from, the entered results (D-110, D-016).
+// Adult players with an archive page only (src/lib/archive/model.ts).
+import Section from '../ui/Section.astro';
+import SectionHeading from '../ui/SectionHeading.astro';
+import StatCounter from '../ui/StatCounter.astro';
+import MatchCard from '../archive/MatchCard.astro';
+import { formatDate } from '../../lib/dates';
+import type { ArchivePlayer } from '../../lib/archive/model';
+import { playerPath, tournamentPath } from '../../lib/urls';
+
+interface Props {
+  player: ArchivePlayer;
+}
+const { player: p } = Astro.props;
+// A name that opens another player's profile: link colour and an underline, so it does not read as plain bold text.
+const PLAYER_LINK = 'inline-flex min-h-tap items-center font-semibold text-link underline decoration-[0.08em] underline-offset-[0.2em] hover:text-ps-court-deep';
+---
+<Section labelledBy="videos-title">
+  <SectionHeading id="videos-title" title="On video" lead="From match videos on the Power Smash channel." />
+  <div class="ps-surface-dark mt-6 grid max-w-4xl gap-5 rounded-lg p-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:items-center sm:p-6">
+    <div class="grid grid-cols-2 gap-4">
+      <StatCounter value={String(p.matchCount)} label="Matches on record" />
+      <StatCounter value={String(p.tournamentCount)} label="Tournaments" />
+    </div>
+    <dl class="flex flex-col gap-3 border-t border-line pt-4 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+      <div>
+        <dt class="text-small font-bold uppercase tracking-wider text-fg-muted">First seen</dt>
+        <dd class="mt-0.5 text-lead font-semibold text-fg ps-num">{formatDate(p.firstDate)}</dd>
+      </div>
+      <div>
+        <dt class="text-small font-bold uppercase tracking-wider text-fg-muted">Latest match</dt>
+        <dd class="mt-0.5 text-lead font-semibold text-fg ps-num">{formatDate(p.latestDate)}</dd>
+      </div>
+    </dl>
+  </div>
+  <p class="mt-3 text-small text-fg-muted">Counts are read from video titles by Power Smash.</p>
+</Section>
+
+<Section tone="surface" labelledBy="matches-title">
+  <SectionHeading id="matches-title" title="Match videos" lead="Newest first. Titles are exactly as on YouTube." />
+  <ul class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    {p.matches.map((m) => <li><MatchCard match={m} /></li>)}
+  </ul>
+</Section>
+
+{(p.partners.length > 0 || p.opponents.length > 0) && (
+  <Section labelledBy="with-title">
+    <SectionHeading id="with-title" title="Played with and against" lead="Players with a profile page, by Power Smash." />
+    <div class="mt-6 grid gap-8 md:grid-cols-2">
+      {p.partners.length > 0 && (
+        <div>
+          <h3 class="text-h4">Partners</h3>
+          <ul class="mt-3 flex flex-col gap-1">
+            {p.partners.map((o) => <li><a href={playerPath(o.slug)} class={PLAYER_LINK}>{o.name}</a> <span class="text-small text-fg-muted">({o.count})</span></li>)}
+          </ul>
+        </div>
+      )}
+      {p.opponents.length > 0 && (
+        <div>
+          <h3 class="text-h4">Opponents</h3>
+          <ul class="mt-3 flex flex-col gap-1">
+            {p.opponents.map((o) => <li><a href={playerPath(o.slug)} class={PLAYER_LINK}>{o.name}</a> <span class="text-small text-fg-muted">({o.count})</span></li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  </Section>
+)}
+
+{p.tournaments.length > 0 && (
+  <Section tone="surface" labelledBy="tournaments-title">
+    <SectionHeading id="tournaments-title" title="Tournaments" />
+    <ul class="mt-6 flex flex-col gap-2">
+      {p.tournaments.map((t) => <li>{t.slug ? <a href={tournamentPath(t.slug)} class="font-semibold">{t.name}</a> : t.name} <span class="text-small text-fg-muted">({t.count} {t.count === 1 ? 'match' : 'matches'})</span></li>)}
+    </ul>
+  </Section>
+)}

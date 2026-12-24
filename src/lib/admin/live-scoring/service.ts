@@ -61,6 +61,8 @@ function consoleOf(f: LiveMatchFacts, snapshot: LiveSnapshot, actor: Actor | nul
   if (!state) throw new LiveScoringError('BACKEND_ERROR', SCORE_MISMATCH);
   return {
     matchId: f.matchId,
+    eventId: f.eventId,
+    confirmed: f.confirmed,
     tournamentName: f.tournamentName,
     label: labelOf(f),
     courtLabel: f.courtLabel,

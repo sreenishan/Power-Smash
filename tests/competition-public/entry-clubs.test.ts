@@ -15,6 +15,7 @@ describe('sideClub', () => {
     expect(sideClub([p('Demo Club'), p('Other Club', true)])).toBe('');
     expect(sideClub([p('Demo Club', null)])).toBe('');
     expect(sideClub([p(null)])).toBe('');
+    expect(sideClub([p(null), p('Demo Club')])).toBe('');
     expect(sideClub(null)).toBe('');
   });
 });
@@ -28,6 +29,12 @@ describe('clubs on the event pages', () => {
   });
   it('never carries the club of a junior event, even when the row leaks one', () => {
     expect(JSON.stringify(site())).not.toContain('Trial Junior Club');
+  });
+  it('leaves out a club that holds contact details, keeps an ordinary one with a number', () => {
+    const phone = ['98765', '43210'].join(' ');
+    const swap = (club: string) => JSON.stringify(site(SEED_ENTRY_CLUBS.map((c) => ({ ...c, player1_club: c.player1_club && club, player2_club: c.player2_club && club }))));
+    for (const bad of [`Demo Academy ${phone}`, 'Demo Academy demo@example.com', 'www.example.com']) expect(swap(bad)).not.toContain(bad);
+    expect(swap('Demo Academy 1998')).toContain('Demo Academy 1998');
   });
   it('builds without clubs when the view is not there yet', () => {
     expect(JSON.stringify(site([]))).not.toContain('Demo Smash Academy');

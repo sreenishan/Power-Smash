@@ -26,6 +26,8 @@ import {
   type CompTournamentRef,
   type CompVenueRow,
   type CompetitionBackend,
+  type EntryPaymentStatus,
+  type MatchVideo,
 } from './types';
 
 export interface MemoryCompetitionState {
@@ -38,6 +40,9 @@ export interface MemoryCompetitionState {
   venues: CompVenueRow[];
   snapshots: (CompSnapshotRow & { entries: CompSnapshotEntryRow[] })[];
   settings: CompSettings;
+  /** 0037: match id -> its video; entry id -> its paid mark. Absent = none. */
+  videos?: Record<string, MatchVideo>;
+  payments?: Record<string, Exclude<EntryPaymentStatus, 'pending'>>;
 }
 
 export interface MemoryCompetitionDeps {
@@ -54,6 +59,10 @@ export interface MemoryCompetitionDeps {
   /** The memory copy of the suppression list for the organizer search (0024): a suppressed player id or matching name. Absent = none. */
   suppressed?: (p: { id: string; nameNormalized: string }) => boolean;
   /** Adds a provisional, hidden, unknown-age player (0024). Absent = this store cannot add players (refused). */
+  /** Has this match any tap in the live scoring log (match_score_events)? Absent = no live scoring here. */
+  hasScoreEvents?: (matchId: string) => boolean;
+  /** Was this YouTube video removed on request (an active suppression)? Absent = none. */
+  videoSuppressed?: (videoId: string) => boolean;
   addPlayer?: (p: { displayName: string; nameNormalized: string; tournamentId: string }) => string;
   markDirty: () => void;
   now: () => Date;
@@ -61,7 +70,7 @@ export interface MemoryCompetitionDeps {
 }
 
 export function emptyCompetitionState(): MemoryCompetitionState {
-  return { events: [], entries: [], draws: [], matches: [], games: [], courts: [], venues: [], snapshots: [], settings: { rankingsPublic: false, registrationEnabled: false, pointsTable: null } };
+  return { events: [], entries: [], draws: [], matches: [], games: [], courts: [], venues: [], snapshots: [], settings: { rankingsPublic: false, registrationEnabled: false, pointsTable: null, playerPagesPublic: false } };
 }
 
 /** Fictional ids of the competition seed (players are added to the identity seed by memory-store.ts). */
@@ -215,6 +224,10 @@ export function createMemoryCompetitionBackend(d: MemoryCompetitionDeps): Compet
       if (fields.length === 0) return { id, created: false, fields: [] };
       const matchIds = new Set(st().matches.filter((m) => m.eventId === id).map((m) => m.id));
       if (fields.includes('ruleset') && st().games.some((g) => matchIds.has(g.matchId))) invalid('the scoring rules cannot change once a game is recorded');
+      // 0037: the live score is replayed under the event's rules, so they may not change under a match being played
+      if (fields.includes('ruleset') && st().matches.some((m) => matchIds.has(m.id) && (m.status === 'live' || m.status === 'paused' || (d.hasScoreEvents?.(m.id) ?? false)))) {
+        invalid('the scoring rules cannot change once live scoring of a match has started');
+      }
       if ((fields.includes('format') || fields.includes('category')) && (drawOf(id)?.status ?? 'draft') !== 'draft') invalid('the format and category cannot change once the draw is published');
       if (fields.includes('category') && st().entries.some((x) => x.eventId === id)) invalid('the category cannot change once the event has entries');
       if (r.capacity !== null && st().entries.filter((x) => x.eventId === id && ACTIVE.has(x.status)).length > r.capacity) invalid('the capacity is below the entries already accepted');
@@ -353,15 +366,24 @@ export function createMemoryCompetitionBackend(d: MemoryCompetitionDeps): Compet
         for (const s of r.slots) counts.set(s.group ?? '', (counts.get(s.group ?? '') ?? 0) + 1);
         if ([...counts.values()].some((c) => c < 2)) invalid('every group needs at least 2 entries');
       }
+      const advancePerGroup = r.advancePerGroup ?? null;
+      if (advancePerGroup !== null) {
+        if (!Number.isInteger(advancePerGroup) || advancePerGroup < 1 || advancePerGroup > 64) invalid('the number that goes through from each group must be a whole number from 1 to 64');
+        if (e.format !== 'groups_knockout') invalid('only a groups + knockout draw has a number that goes through from each group');
+        const sizes = new Map<string, number>();
+        for (const s of r.slots) sizes.set(s.group ?? '', (sizes.get(s.group ?? '') ?? 0) + 1);
+        if (advancePerGroup > Math.min(...sizes.values())) invalid('more go through from each group than the smallest group holds');
+      }
       const slots = r.slots.map((s) => ({ position: s.position, entryId: s.entryId, group: s.group }));
       let id: string;
       if (existing) {
         existing.seed = r.seed;
         existing.slots = slots;
+        existing.advancePerGroup = advancePerGroup;
         id = existing.id;
       } else {
         id = d.newId();
-        st().draws.push({ id, eventId, seed: r.seed, status: 'draft', publishedAt: null, slots });
+        st().draws.push({ id, eventId, seed: r.seed, status: 'draft', publishedAt: null, advancePerGroup, slots });
       }
       d.audit(actor, 'competition.save_draw', 'draws', id, reason);
       return { id, status: 'draft' as const, slots: n };
@@ -382,6 +404,86 @@ export function createMemoryCompetitionBackend(d: MemoryCompetitionDeps): Compet
       d.audit(actor, 'competition.publish_draw', 'draws', drawId, reason);
       d.markDirty();
       return { id: drawId, status: 'published' as const };
+    },
+
+    // 0037 admin_make_knockout: every knockout match of a finished group stage at once, or none
+    async makeKnockout(actor, eventId, rows, reason) {
+      reasonOk(reason);
+      const e = event(eventId);
+      if (e.format !== 'groups_knockout') invalid('only a groups + knockout event has a knockout after the groups');
+      const dr = drawOf(eventId);
+      if (!dr || dr.status === 'draft') invalid('publish the draw before making the knockout');
+      const mine = st().matches.filter((m) => m.eventId === eventId);
+      if (mine.some((m) => m.roundCode !== 'group')) invalid('the knockout of this event is already made');
+      if (mine.length === 0) invalid('this event has no group matches yet');
+      if (mine.some((m) => !m.confirmed)) invalid('confirm every group match before making the knockout');
+      if (mine.some((m) => m.status === 'abandoned')) invalid('a group match was abandoned, so the groups have no final order');
+      if (rows.length < 1 || rows.length > 128) invalid('a knockout has 1 to 128 matches');
+      const inDraw = new Set(dr!.slots.map((s) => s.entryId));
+      const numbers = new Set(mine.map((m) => m.matchNumber));
+      const seen = new Set<string>();
+      const room: Partial<Record<string, number>> = { F: 1, '3P': 1, SF: 2, QF: 4, R16: 8, R32: 16, R64: 32, R128: 64 };
+      for (const r of rows) {
+        const left = room[r.roundCode];
+        if (left === undefined) invalid('a knockout match needs a knockout round');
+        if (left === 0) invalid('a round has more matches than it can hold');
+        room[r.roundCode] = (left as number) - 1;
+        if (!Number.isInteger(r.matchNumber) || r.matchNumber < 1 || r.matchNumber > 9999 || numbers.has(r.matchNumber)) invalid('a match number of the knockout is already used in this event');
+        numbers.add(r.matchNumber);
+        for (const side of [r.sideA, r.sideB]) {
+          if (side === null) continue;
+          if (seen.has(`${r.roundCode} ${side}`)) invalid('an entry is placed twice in one round');
+          if (!st().entries.some((x) => x.id === side && x.eventId === eventId && x.status === 'confirmed')) invalid('each side must be a confirmed entry of this event');
+          if (!inDraw.has(side)) invalid('a side is not in the draw of this event');
+          seen.add(`${r.roundCode} ${side}`);
+        }
+      }
+      for (const r of rows) {
+        st().matches.push({ id: d.newId(), eventId, roundCode: r.roundCode, matchNumber: r.matchNumber, groupLabel: null, sideA: r.sideA, sideB: r.sideB, scheduledAt: null, courtId: null, status: 'scheduled', winnerSide: null, confirmed: false, revision: 1 });
+      }
+      d.audit(actor, 'competition.make_knockout', 'tournament_events', eventId, reason);
+      d.markDirty();
+      return { created: rows.length };
+    },
+
+    // ------------------------------------------------------------------ match videos, entry fees, player pages (0037)
+    listMatchVideos: async (ids) => copy(Object.fromEntries(Object.entries(st().videos ?? {}).filter(([id]) => ids.includes(id)))),
+    listEntryPayments: async (ids) => copy(Object.fromEntries(Object.entries(st().payments ?? {}).filter(([id]) => ids.includes(id)))),
+
+    async setMatchVideo(actor, matchId, video, reason) {
+      if (actor.role !== 'owner') throw new CompetitionError('FORBIDDEN');
+      reasonOk(reason);
+      if (!st().matches.some((m) => m.id === matchId)) notFound('match not found');
+      if (video !== null && d.videoSuppressed?.(video.videoId)) invalid('this video was removed on request, so it cannot be linked');
+      const videos = (st().videos ??= {});
+      if (JSON.stringify(videos[matchId] ?? null) === JSON.stringify(video)) return { id: matchId, video };
+      if (video === null) delete videos[matchId];
+      else videos[matchId] = { ...video };
+      d.audit(actor, 'competition.set_match_video', 'competition_matches', matchId, reason);
+      d.markDirty();
+      return { id: matchId, video };
+    },
+
+    async setEntryPayment(actor, entry, status, reason) {
+      reasonOk(reason);
+      if (!st().entries.some((x) => x.id === entry)) notFound('entry not found');
+      const payments = (st().payments ??= {});
+      if ((payments[entry] ?? 'pending') === status) return { id: entry, status };
+      if (status === 'pending') delete payments[entry];
+      else payments[entry] = status;
+      // private: nothing on the website changes
+      d.audit(actor, 'competition.set_entry_payment', 'event_entries', entry, reason);
+      return { id: entry, status };
+    },
+
+    async setPlayerPagesPublic(actor, on, reason) {
+      if (actor.role !== 'owner') throw new CompetitionError('FORBIDDEN');
+      reasonOk(reason);
+      if (st().settings.playerPagesPublic === on) return { on };
+      st().settings.playerPagesPublic = on;
+      d.audit(actor, 'competition.set_player_pages_public', 'competition_settings', '1', reason);
+      d.markDirty();
+      return { on };
     },
 
     // ------------------------------------------------------------------ matches and results

@@ -4,12 +4,11 @@
 import { loadCompetitionSite } from '../../competition/public/load';
 import type { EnvLike } from '../../competition/in-build';
 import { registrationInBuild } from '../in-build';
-import { buildRegistrationPages, type RegistrationPage } from './model';
+import { buildRegistrationPages, type RegistrationPages } from './model';
 import { selectRegistrationProvider, registrationSeedProvider, type RegistrationProvider } from './provider';
 
-export interface RegistrationSite {
+export interface RegistrationSite extends RegistrationPages {
   source: RegistrationProvider['id'];
-  pages: RegistrationPage[];
 }
 
 let cached: Promise<RegistrationSite> | null = null;
@@ -17,17 +16,19 @@ let cached: Promise<RegistrationSite> | null = null;
 export function loadRegistrationSite(env: EnvLike = readEnv()): Promise<RegistrationSite> {
   if (!cached) {
     cached = (async () => {
-      if (!registrationInBuild(env)) return { source: 'supabase', pages: [] } satisfies RegistrationSite;
+      if (!registrationInBuild(env)) return { source: 'supabase', tournaments: [], pages: [] } satisfies RegistrationSite;
       const provider = selectRegistrationProvider(env);
-      let raw;
-      try {
-        raw = await provider.load();
-      } catch (err) {
-        console.warn(`registration: provider "${provider.id}" failed (${(err as Error).message}); falling back to seed data.`);
-        raw = await registrationSeedProvider.load();
-      }
       const site = await loadCompetitionSite();
-      return { source: provider.id, pages: buildRegistrationPages(site, raw) };
+      try {
+        return { source: provider.id, ...buildRegistrationPages(site, await provider.load()) };
+      } catch (err) {
+        // The competition pages fell back to their seed too: the sample form, marked as the seed (sample notice, refused by the strict
+        // build). With real tournaments no form is made: made-up fees and payees never stand beside a real tournament.
+        const sample = site.source === 'seed';
+        console.warn(`registration: provider "${provider.id}" failed (${(err as Error).message}); ${sample ? 'falling back to seed data' : 'no registration pages in this build'}.`);
+        if (!sample) return { source: provider.id, tournaments: [], pages: [] };
+        return { source: registrationSeedProvider.id, ...buildRegistrationPages(site, await registrationSeedProvider.load()) };
+      }
     })();
   }
   return cached;

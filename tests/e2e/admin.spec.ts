@@ -351,11 +351,11 @@ test.describe('Tournament details (D-102)', () => {
     await approve.getByRole('button', { name: 'Yes' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Approved.' })).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Approved (1)' }).click();
+    await page.getByRole('tab', { name: 'Approved (2)' }).click();
     const approved = page.locator('article').filter({ hasText: 'Demo Open Cup' });
     await approved.getByRole('button', { name: 'Details' }).click();
-    // the form says plainly that these edits are not on the site yet (archive pages are off)
-    await expect(approved.getByText('Saved in the admin only for now')).toBeVisible();
+    // the form says plainly when these edits reach the website
+    await expect(approved.getByText(/Changes here show on powersmash\.in after you press/)).toBeVisible();
     await approved.getByLabel('Venue').fill('Demo Indoor Stadium');
     await approved.getByLabel('First day').fill('2026-11-16');
     await approved.getByLabel('Last day').fill('2026-11-14');
@@ -418,7 +418,7 @@ test.describe('Filming permission (D-019, D-105)', () => {
     const approve = page.getByRole('alertdialog', { name: /Approve/ });
     for (const box of await approve.getByRole('checkbox').all()) await box.check();
     await approve.getByRole('button', { name: 'Yes' }).click();
-    await page.getByRole('tab', { name: 'Approved (1)' }).click();
+    await page.getByRole('tab', { name: 'Approved (2)' }).click();
     const approved = page.locator('article').filter({ hasText: 'Demo Open Cup' });
     await expect(approved.getByText('Filming permission: Not recorded')).toBeVisible();
 

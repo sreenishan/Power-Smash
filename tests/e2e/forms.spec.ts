@@ -1,7 +1,8 @@
 // Browser tests for the six enquiry form pages (M1). Run with `npm run e2e` after a build (see docs/m1/tooling-notes.md).
 // Cloudflare and the lead endpoint are always stubbed (helpers.ts); every value typed here is fictional.
+import { SPAM_CHECK_ENABLED } from '../../src/lib/contracts/spam-check';
 import { expect, test, type Page } from '@playwright/test';
-import { FORM_PAGES, fillWholeForm, form, installStubs, sendButton, spamBox, waitForHydration } from './helpers';
+import { FORM_PAGES, fillWholeForm, form, installStubs, sendButton, spamBox, spamCheckPassed, waitForHydration } from './helpers';
 
 for (const path of FORM_PAGES) {
   test.describe(`form page ${path}`, () => {
@@ -74,7 +75,7 @@ for (const path of FORM_PAGES) {
       }
     });
 
-    test('Turnstile is not loaded before interaction and is requested once the form is touched', async ({ page }) => {
+    test('Turnstile is not loaded before interaction; after a touch only while the spam check is switched on (D-132)', async ({ page }) => {
       const probe = await installStubs(page);
       await page.goto(path);
       await waitForHydration(page);
@@ -85,8 +86,13 @@ for (const path of FORM_PAGES) {
       // One focus is enough. A one-step form shows the spam-check box at once; a multi-step form shows it on the last step.
       await form(page).locator('input:not([name=website]), textarea').first().focus();
       if (!(await spamBox(page).isVisible())) await fillWholeForm(page);
-      await expect.poll(() => probe.turnstileRequests.length, { timeout: 15_000 }).toBeGreaterThan(0);
-      expect(probe.turnstileRequests[0]).toContain('render=explicit');
+      if (SPAM_CHECK_ENABLED) {
+        await expect.poll(() => probe.turnstileRequests.length, { timeout: 15_000 }).toBeGreaterThan(0);
+        expect(probe.turnstileRequests[0]).toContain('render=explicit');
+      } else {
+        await page.waitForTimeout(1500);
+        expect(probe.turnstileRequests).toEqual([]);
+      }
       expect(probe.strayRequests, 'nothing outside the preview server and the stubbed script').toEqual([]);
     });
 
@@ -95,7 +101,7 @@ for (const path of FORM_PAGES) {
       await page.goto(path);
       await waitForHydration(page);
       await fillWholeForm(page);
-      await expect(page.getByText('Spam check passed.')).toBeVisible({ timeout: 15_000 });
+      await spamCheckPassed(page);
       await sendButton(page).click();
 
       await expect(page.getByRole('heading', { name: 'Thank you. We have received it.' })).toBeVisible({ timeout: 15_000 });
@@ -117,7 +123,7 @@ for (const path of FORM_PAGES) {
       await page.goto(path);
       await waitForHydration(page);
       await fillWholeForm(page);
-      await expect(page.getByText('Spam check passed.')).toBeVisible({ timeout: 15_000 });
+      await spamCheckPassed(page);
       await sendButton(page).click();
 
       await expect(page.getByRole('heading', { name: /It did not go through/ })).toBeVisible({ timeout: 20_000 });

@@ -1,0 +1,101 @@
+---
+// The part that both registration pages share (D-159): how it works, how to pay, and the form. /register/<tournament>/ offers every
+// event of the tournament that takes registrations; /register/<tournament>/<event>/ is the same form with that event already ticked.
+// The fee and the payment details are the owner's settings (integer paise, D-020): nothing is shown when they are not set, and
+// nothing is charged on the site. The form never asks for card or UPI credentials, or for an age.
+import Section from '../ui/Section.astro';
+import FormSection from '../forms/FormSection.astro';
+import RegistrationForm from './RegistrationForm';
+import PaymentDetails from './PaymentDetails.astro';
+import type { RegistrationPage, RegistrationTournament } from '../../lib/registration/public/model';
+import { REGISTRATION_CONSENT } from '../../lib/registration/consent';
+import { formPageConfig } from '../../lib/forms/page-config';
+import { formatDate } from '../../lib/dates';
+import { absoluteUrl } from '../../lib/urls';
+
+interface Props {
+  tournament: RegistrationTournament;
+  /** The event of the one-event page; null on the tournament page. */
+  page: RegistrationPage | null;
+}
+const { tournament: t, page } = Astro.props;
+const cfg = formPageConfig();
+const route = page?.path ?? t.path;
+const hasFee = page ? page.feePaise !== null : t.events.some((e) => e.feePaise !== null);
+const payment = page ? page.payment : t.payment;
+const hasDoubles = t.events.some((e) => e.playersNeeded === 2);
+---
+<Section compact labelledBy="how-title">
+  <div class:list={['grid gap-8', payment && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start']}>
+    <div class="max-w-3xl">
+      <h2 id="how-title" class="text-h3">How it works</h2>
+      {t.deadline && <p class="mt-3">Last day to register: <strong class="ps-num"><time datetime={t.deadline} data-registration-deadline>{formatDate(t.deadline)}</time></strong></p>}
+      <ol role="list" class="ps-reg-steps mt-4" data-registration-steps>
+        <li>Fill in the form below{t.events.length > 1 ? '. You can choose several events in one go' : ''}. You get one confirmation code straight away.</li>
+        {hasFee && <li>{page?.feeText ? <Fragment>Pay the entry fee of <strong class="ps-num" data-fee>{page.feeText}</strong></Fragment> : 'Pay the entry fee'} outside this website{payment ? ', as shown in the payment box,' : ''} and type the payment reference in the form (or send it later on WhatsApp with your code).</li>}
+        <li>Each registration is checked by hand{hasFee ? ', with the payment' : ''}; then confirmed players are added to the entry list.</li>
+      </ol>
+      <p class="mt-4 text-small text-fg-muted">Nothing is charged on this website, and we never ask for card details, a UPI PIN or a password.</p>
+    </div>
+    {payment && <PaymentDetails headingId="pay-title" feeText={page?.feeText ?? null} payment={payment} />}
+  </div>
+</Section>
+
+<FormSection id="register" compact title="Registration form" route={route} blocked={cfg.turnstileMode === 'blocked'}>
+  <RegistrationForm
+    client:visible
+    tournamentName={t.name}
+    events={t.events}
+    preselected={page?.eventId ?? null}
+    payment={t.payment}
+    lastDay={t.lastDay}
+    pageUrl={absoluteUrl(route, Astro.site ?? Astro.url)}
+    notice={REGISTRATION_CONSENT}
+    privacyHref={cfg.privacyHref}
+    turnstileMode={cfg.turnstileMode}
+    turnstileSiteKey={cfg.turnstileSiteKey}
+  />
+  <Fragment slot="aside">
+    <h2 class="text-h3 normal-case">Good to know</h2>
+    <ul class="ps-ticks">
+      {t.events.length > 1 && <li>One registration can cover several events. The player is the same in all of them.</li>}
+      {hasDoubles && <li>For each doubles event, give your partner’s name. It can be a different partner each time.</li>}
+      <li>Your phone number, email, club and district are not shown on the website from this form.</li>
+      <li>Junior events do not take registrations on this website.</li>
+    </ul>
+  </Fragment>
+</FormSection>
+
+<style>
+  /* Numbered steps as broadcast-style counters: a court-tinted number tile beside each step (the numbers are real list numbers,
+     drawn with a CSS counter, so a screen reader still hears an ordered list). */
+  .ps-reg-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    counter-reset: ps-step;
+  }
+  .ps-reg-steps > li {
+    position: relative;
+    padding-left: 2.75rem;
+    counter-increment: ps-step;
+  }
+  .ps-reg-steps > li::before {
+    content: counter(ps-step);
+    position: absolute;
+    top: -0.0625rem;
+    left: 0;
+    display: flex;
+    width: 1.875rem;
+    height: 1.875rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--ps-radius-md);
+    background: var(--ps-court-tint);
+    color: var(--ps-court-text);
+    font-family: var(--ps-font-display);
+    font-size: 1.0625rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

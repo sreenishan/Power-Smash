@@ -114,6 +114,14 @@ export const MANIFEST = [
   { name: 'public_tournament_listing_details', pk: 'tournament_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
   // 0036_public_entry_clubs.sql (D-156): clubs of named players in published draws, select only
   { name: 'public_competition_entry_clubs', pk: 'entry_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
+  // 0037_platform_completion.sql: the three tables are denied; the four api views allow select only (payments have no view)
+  { name: 'competition_match_videos', pk: 'match_id', pkSample: NIL_UUID },
+  { name: 'competition_entry_payments', pk: 'entry_id', pkSample: NIL_UUID },
+  { name: 'tournament_rules', pk: 'tournament_id', pkSample: NIL_UUID },
+  { name: 'public_competition_match_videos', pk: 'match_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
+  { name: 'public_tournament_rules', pk: 'tournament_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
+  { name: 'public_competition_entry_counts', pk: 'event_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
+  { name: 'public_competition_players', pk: 'entry_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
   // 0022_international_links.sql (D-112): both tables denied; the api view allows select only
   { name: 'international_events', pk: 'id', pkSample: NIL_UUID },
   { name: 'international_settings', pk: 'id', pkSample: '0' },

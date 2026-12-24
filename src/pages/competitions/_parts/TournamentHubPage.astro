@@ -1,21 +1,31 @@
 ---
 // /competitions/<tournament-slug>/ (rendered by [tournament]/index.astro): one tournament's hub (tournament platform phase 1): key figures, the champions of every decided
-// event, the events (each linking to its own page) and a link to every match by day. Static, no client JavaScript.
+// event, the events (each linking to its own page) and a link to every match by day. Static, no client JavaScript. Since D-159 it is the
+// Overview tab: facts (dates, venue, level, last day to register), Cancelled or Postponed in words, the rules, the scoring of every event,
+// Register buttons (only for registration pages this build carries, and only while registration can be open), and a WhatsApp button to
+// Power Smash's own number; never an organizer's phone. The player list is on the Entries tab.
 // Names appear only in the champions list, through the page model (protect.ts; a junior event has no podium at all). SportsEvent structured data only for real data (never for the fictional seed).
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PageHero from '../../../components/ui/PageHero.astro';
 import Section from '../../../components/ui/Section.astro';
-import ChevronRight from '@lucide/astro/icons/chevron-right';
-import Users from '@lucide/astro/icons/users';
 import CalendarDays from '@lucide/astro/icons/calendar-days';
+import ClipboardPen from '@lucide/astro/icons/clipboard-pen';
 import Trophy from '@lucide/astro/icons/trophy';
 import StatusBadge from '../../../components/competition/StatusBadge.astro';
 import TournamentFigures from '../../../components/competition/TournamentFigures.astro';
-import { sideName, tournamentPlayers } from '../../../components/competition/helpers';
-import { PHASE_TITLE } from '../../../lib/competition/public/overview';
+import { sideName } from '../../../components/competition/helpers';
+import { phaseBadge, registrationOpen } from '../../../lib/competition/public/overview';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
 import OrganizerDetails from '../../../components/competition/OrganizerDetails.astro';
+import EventCards from '../../../components/competition/EventCards.astro';
+import TournamentFacts from '../../../components/competition/TournamentFacts.astro';
+import TournamentRules from '../../../components/competition/TournamentRules.astro';
+import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
+import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
+import WhatsAppButton from '../../../components/site/WhatsAppButton.astro';
+import { loadRegistrationSite } from '../../../lib/registration/public/load';
+import { istDateOf } from '../../../lib/dates';
 import { competitionTournamentJsonLd, tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
 import { absoluteUrl, COMPETITION_ROUTES } from '../../../lib/urls';
@@ -34,8 +44,14 @@ const when = tournamentWhen(t);
 const place = tournamentPlace(t);
 const jsonLd = competitionTournamentJsonLd(t, source, Astro.site ?? Astro.url) ?? undefined;
 const champions = t.events.filter((e) => e.podium !== null);
-// D-152: named players only (protected players never appear), from entry lists already public on the event pages
-const roster = tournamentPlayers(t.events);
+const badge = phaseBadge(t);
+const canRegister = registrationOpen(t, istDateOf(generatedAt));
+const registrations = canRegister
+  ? (await loadRegistrationSite()).pages.filter((p) => p.tournamentSlug === t.slug).flatMap((p) => {
+      const e = t.events.find((x) => x.id === p.eventId);
+      return e ? [{ path: p.path, title: e.title }] : [];
+    })
+  : [];
 const players = (name: string): string[] => name.split(' / ');
 // D-149: share text holds the tournament name and address only (no player name)
 const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.path, Astro.site ?? Astro.url)}`;
@@ -53,17 +69,33 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
       <CalendarDays size={20} aria-hidden="true" />All matches by day
     </a>
     <ShareBar text={shareText} source="competition-tournament" />
+    <WhatsAppButton text={`Hello Power Smash, I have a question about ${t.name}.`} label="Ask on WhatsApp" size="lg" source="competition-tournament" />
   </PageHero>
+  <TournamentTabs tournament={t} current="overview" />
+  <TournamentStatusNotice status={t.status} />
 
   <Section labelledBy="overview-title" compact>
     <div class="flex flex-wrap items-center gap-3">
       <h2 id="overview-title" class="text-h3">At a glance</h2>
-      <StatusBadge text={PHASE_TITLE[t.phase]} tone={t.phase === 'on_now' ? 'court' : 'neutral'} />
+      <StatusBadge text={badge.text} tone={badge.tone} />
     </div>
     <div class:list={['mt-6', t.posterUrl && 'grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_16rem]']}>
-      <div class="flex flex-col gap-6">
+      <div class="flex min-w-0 flex-col gap-6">
+        <TournamentFacts t={t} courts={t.figures.courts} />
+        {registrations.length > 0 && (
+          <div class="ps-card p-5" data-register>
+            <h2 class="text-h4">Register</h2>
+            <ul class="mt-4 flex flex-wrap gap-3">
+              {registrations.map((r) => (
+                <li>
+                  <a class="ps-btn ps-btn-primary" href={r.path} data-registration-link><ClipboardPen size={18} aria-hidden="true" />Register: {r.title}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <TournamentFigures figures={t.figures} label={`${t.name} in figures`} />
-        {t.details && <OrganizerDetails details={t.details} name={t.name} headingId="organizer-title" />}
+        {t.details && <OrganizerDetails closed={!canRegister} details={t.details} name={t.name} headingId="organizer-title" />}
       </div>
       {t.posterUrl && (
         <figure class="ps-card max-w-[16rem] p-3" data-tournament-poster>
@@ -107,42 +139,14 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
   <Section labelledBy="events-title">
     <SectionHeading id="events-title" title="Events" />
     {updated && <p class="mt-4 text-small text-fg-muted ps-num" data-updated-note>{updated}.</p>}
-    <ul class="mt-8 grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3" data-competition-events>
-      {t.events.map((e) => (
-        <li>
-          <article class="ps-card ps-card-hover ps-card-accent group flex h-full flex-col p-5 pt-6">
-            <div class="pb-5">
-              <p class="ps-eyebrow">{e.formatText}</p>
-              <h3 class="mt-2 text-h4">
-                <a href={e.path} class="text-heading no-underline after:absolute after:inset-0 hover:underline">{e.title}</a>
-              </h3>
-            </div>
-            <div class="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
-              <p class="flex items-start gap-2 text-small">
-                <Users size={18} aria-hidden="true" class="shrink-0 text-link" />
-                <span class:list={['ps-num', e.drawPublished ? 'font-semibold' : 'text-fg-muted']}>{e.drawPublished ? `${e.entries.length} ${e.entries.length === 1 ? 'entry' : 'entries'} in the draw` : 'The draw is not published yet.'}</span>
-              </p>
-              <ChevronRight size={20} aria-hidden="true" class="shrink-0 text-link ps-transition group-hover:translate-x-0.5" />
-            </div>
-          </article>
-        </li>
-      ))}
-    </ul>
+    <div class="mt-8">
+      <EventCards events={t.events} showRules />
+    </div>
   </Section>
-  {roster.players.length > 0 && (
-    <Section labelledBy="players-title" tone="surface">
-      <SectionHeading id="players-title" title={`Players (${roster.players.length})`} />
-      <ul class="mt-8 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3" data-tournament-players>
-        {roster.players.map((p) => (
-          <li class="[overflow-wrap:anywhere]">
-            <span class="font-semibold text-heading">{p.name}</span>
-            <span class="block text-small text-fg-muted">
-              {p.events.map((e, i) => <>{i > 0 && ', '}<a href={e.path}>{e.title}</a></>)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {roster.someProtected && <p class="mt-6 text-small text-fg-muted">Players under 18, or whose age is not confirmed, are not named here.</p>}
+
+  {t.rulesText && (
+    <Section labelledBy="rules-title" tone="surface">
+      <TournamentRules text={t.rulesText} headingId="rules-title" />
     </Section>
   )}
 </BaseLayout>

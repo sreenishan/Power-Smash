@@ -1,0 +1,117 @@
+---
+// A player's decided matches, newest first: result in words, opponents, score from the player's side, the event page and, when the
+// owner linked one, the match video as a plain "Watch on YouTube" link (nothing is loaded from YouTube here).
+import CirclePlay from '@lucide/astro/icons/circle-play';
+import StatusBadge from '../competition/StatusBadge.astro';
+import PlayerName from './PlayerName.astro';
+import { formatDate } from '../../lib/dates';
+import type { ProfileMatch } from '../../lib/competition/players/profile';
+
+interface Props {
+  matches: readonly ProfileMatch[];
+  label: string;
+}
+const { matches, label } = Astro.props;
+---
+<ol class="ps-pm" aria-label={label}>
+  {matches.map((m) => (
+    <li class="ps-card ps-pm-row" data-player-match={m.id}>
+      <div class="ps-pm-main">
+        <p class="ps-pm-context">
+          {m.date && <span class="ps-num">{formatDate(m.date)} · </span>}
+          <a href={m.eventPath}>{m.eventTitle}, {m.tournamentName}</a>
+          {m.roundText && <span> · {m.roundText}</span>}
+        </p>
+        <p class="ps-pm-side"><span class="ps-pm-versus">Against</span> <PlayerName players={m.opponents} /></p>
+        {m.partner && <p class="ps-pm-partner">With <PlayerName players={[m.partner]} /></p>}
+        {m.videoHref && (
+          <a class="ps-pm-video" href={m.videoHref} rel="noopener" target="_blank">
+            <CirclePlay size={18} aria-hidden="true" />Watch on YouTube<span class="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
+      </div>
+      <div class="ps-pm-end">
+        <StatusBadge text={m.won ? 'Won' : 'Lost'} tone={m.won ? 'court' : 'neutral'} />
+        {m.score && <span class="ps-pm-score ps-num">{m.score}</span>}
+        {m.note && <span class="ps-pm-note">{m.note}</span>}
+      </div>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .ps-pm {
+    display: grid;
+    gap: 0.625rem;
+    max-width: 56rem;
+  }
+  .ps-pm-row {
+    display: grid;
+    gap: 0.5rem 1rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--ps-radius-md);
+    box-shadow: none;
+  }
+  @media (min-width: 40rem) {
+    .ps-pm-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+  }
+  .ps-pm-main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ps-pm-context,
+  .ps-pm-partner,
+  .ps-pm-versus {
+    font-size: var(--ps-text-small);
+    color: var(--ps-fg-muted);
+  }
+  .ps-pm-context a {
+    display: inline-block;
+    padding-block: 0.625rem;
+    font-weight: 700;
+    color: var(--ps-link);
+  }
+  .ps-pm-side {
+    font-weight: 700;
+    color: var(--ps-heading);
+  }
+  .ps-pm-versus {
+    font-weight: 400;
+  }
+  .ps-pm-video {
+    display: inline-flex;
+    min-height: var(--ps-tap);
+    align-items: center;
+    gap: 0.375rem;
+    font-weight: 700;
+    color: var(--ps-link);
+  }
+  .ps-pm-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+  @media (min-width: 40rem) {
+    .ps-pm-end {
+      flex-direction: column;
+      align-items: flex-end;
+    }
+  }
+  .ps-pm-score {
+    font-family: var(--ps-font-score);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--ps-heading);
+  }
+  .ps-pm-note {
+    font-size: var(--ps-text-caption);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ps-fg-muted);
+  }
+</style>

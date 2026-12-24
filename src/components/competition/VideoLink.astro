@@ -1,0 +1,32 @@
+---
+// "Watch on YouTube" for one match (D-159): a plain link to the video (no thumbnail, no embed, no title), opened in a new tab. The page
+// model sets the address only for a match whose players are all named, never in a junior event (src/lib/competition/public/model.ts).
+import CirclePlay from '@lucide/astro/icons/circle-play';
+
+interface Props {
+  href: string;
+  /** Who plays, for screen readers ("Demo A versus Demo B"), so several links on a page can be told apart. */
+  match: string;
+}
+const { href, match } = Astro.props;
+---
+<a class="ps-video-link" href={href} target="_blank" rel="noopener" data-match-video>
+  <CirclePlay size={18} aria-hidden="true" />Watch on YouTube<span class="sr-only">: {match} (opens in a new tab)</span>
+</a>
+
+<style>
+  .ps-video-link {
+    display: inline-flex;
+    min-height: var(--ps-tap);
+    align-items: center;
+    gap: 0.375rem;
+    font-size: var(--ps-text-small);
+    font-weight: 700;
+    color: var(--ps-link);
+  }
+  @media print {
+    .ps-video-link {
+      display: none;
+    }
+  }
+</style>

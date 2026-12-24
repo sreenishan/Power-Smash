@@ -1,0 +1,43 @@
+---
+// The categories of a tournament as cards (D-159): format, entries, optionally the scoring rules in words and where the category stands,
+// and a link to its page. Used by the hub's Overview and Draws pages. No names. The whole card is the link (one link per card).
+import ChevronRight from '@lucide/astro/icons/chevron-right';
+import Users from '@lucide/astro/icons/users';
+import { entryCountText, eventProgress } from '../../lib/competition/public/overview';
+import type { CompetitionEventPage } from '../../lib/competition/public/model';
+
+interface Props {
+  events: readonly CompetitionEventPage[];
+  /** The scoring rules in words. */
+  showRules?: boolean;
+  /** "Draw published", "5 of 12 matches played", "Finished". */
+  showProgress?: boolean;
+}
+const { events, showRules = false, showProgress = false } = Astro.props;
+---
+<ul class="grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3" data-competition-events>
+  {events.map((e) => {
+    const count = entryCountText(e);
+    return (
+      <li>
+        <article class="ps-card ps-card-hover ps-card-accent group flex h-full flex-col p-5 pt-6" data-event-card={e.code}>
+          <div class="pb-5">
+            <p class="ps-eyebrow">{e.formatText}</p>
+            <h3 class="mt-2 text-h4">
+              <a href={e.path} class="text-heading no-underline after:absolute after:inset-0 hover:underline">{e.title}</a>
+            </h3>
+            {showRules && e.rulesetWords && <p class="mt-3 text-small text-fg-muted" data-event-rules>{e.rulesetWords}</p>}
+            {showProgress && <p class="mt-3 font-semibold text-heading ps-num" data-event-progress>{eventProgress(e)}</p>}
+          </div>
+          <div class="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
+            <p class="flex items-start gap-2 text-small">
+              <Users size={18} aria-hidden="true" class="shrink-0 text-link" />
+              <span class:list={['ps-num', count ? 'font-semibold' : 'text-fg-muted']} data-event-entries>{count ?? (e.drawPublished ? 'No entries' : 'The draw is not published yet.')}</span>
+            </p>
+            <ChevronRight size={20} aria-hidden="true" class="shrink-0 text-link ps-transition group-hover:translate-x-0.5" />
+          </div>
+        </article>
+      </li>
+    );
+  })}
+</ul>

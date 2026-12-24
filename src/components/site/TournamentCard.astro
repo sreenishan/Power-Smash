@@ -3,15 +3,18 @@
 // visitor who sees the tournament for the first time: a lime date block, then name, place, categories, age groups, entry fee and the
 // organizer, the approved poster, and a Register button when the organizer gave a link. What it says comes from tournamentTicket()
 // (src/lib/tournament-ticket.ts); a detail nobody gave is left out. The layout follows the ticket's own width (container query): one
-// row on a wide page, stacked on a phone or two abreast. The whole ticket opens the tournament's page; Register sits above that link.
+// row on a wide page, stacked on a phone or two abreast. The whole ticket opens the tournament's page; the buttons (Register, and since D-159
+// View draws and Live scores) sit above that link.
+import CalendarClock from '@lucide/astro/icons/calendar-clock';
 import ChevronRight from '@lucide/astro/icons/chevron-right';
 import ExternalLink from '@lucide/astro/icons/external-link';
 import IndianRupee from '@lucide/astro/icons/indian-rupee';
+import ListChecks from '@lucide/astro/icons/list-checks';
 import MapPin from '@lucide/astro/icons/map-pin';
 import Users from '@lucide/astro/icons/users';
 import Button from '../ui/Button.astro';
 import type { ListingDetails } from '../../lib/contracts/listing-details';
-import { tournamentTicket } from '../../lib/tournament-ticket';
+import { tournamentTicket, type TicketExtras } from '../../lib/tournament-ticket';
 import { path } from '../../lib/urls';
 import type { TournamentRecord } from '../../content/tournaments';
 
@@ -28,11 +31,13 @@ interface Props {
   posterUrl?: string | null;
   /** The organizer's own details (D-141), or null. */
   details?: ListingDetails | null;
+  /** D-159: entries, draws, live page and last day to register (extrasLookup in lib/competition/public/listing.ts), or null. */
+  extras?: TicketExtras | null;
 }
-const { tournament: t, today, headingLevel = 3, featured = false, href, posterUrl = null, details = null } = Astro.props;
+const { tournament: t, today, headingLevel = 3, featured = false, href, posterUrl = null, details = null, extras = null } = Astro.props;
 const link = href === null ? null : (href ?? path(`/tournaments/${t.slug}`));
 const Tag = headingLevel === 2 ? 'h2' : 'h3';
-const k = tournamentTicket(t, details, today);
+const k = tournamentTicket(t, details, today, extras);
 const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPowerSmash;
 ---
 <div class="ticket-box">
@@ -64,11 +69,13 @@ const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPo
     {posterUrl && <img class="ticket-poster" src={posterUrl} alt={`Poster of ${t.name}`} width="120" height="160" loading="lazy" decoding="async" />}
 
     <div class="ticket-info">
-      {(k.place || k.placeMissing || k.entryFee || k.ageGroups) && (
+      {(k.place || k.placeMissing || k.entryFee || k.ageGroups || k.entryText || k.registerBy) && (
         <ul class="ticket-facts">
           {(k.place || k.placeMissing) && <li><MapPin size={18} aria-hidden="true" /><span>{k.place ?? 'Place not given yet'}</span></li>}
           {k.entryFee && <li><IndianRupee size={18} aria-hidden="true" /><span>Entry fee: <b>{k.entryFee}</b></span></li>}
           {k.ageGroups && <li><Users size={18} aria-hidden="true" /><span>Ages: {k.ageGroups}</span></li>}
+          {k.entryText && <li data-ticket-entries><ListChecks size={18} aria-hidden="true" /><span class="ps-num">{k.entryText}</span></li>}
+          {k.registerBy && <li data-ticket-deadline><CalendarClock size={18} aria-hidden="true" /><span class="ps-num">{k.registerBy}</span></li>}
         </ul>
       )}
       {k.categories.length > 0 && (
@@ -79,13 +86,15 @@ const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPo
       )}
     </div>
 
-    {(link || k.registerUrl) && (
+    {(link || k.registerUrl || k.drawsHref || k.liveHref) && (
       <div class="ticket-go">
         {k.registerUrl && (
-          <Button href={k.registerUrl} variant="primary" external rel="noopener nofollow ugc" class="ticket-register" aria-label={`Register for ${t.name} on the organizer's site (opens in a new tab)`}>
+          <Button href={k.registerUrl} variant="primary" external rel="noopener nofollow ugc" class="ticket-button" aria-label={`Register for ${t.name} on the organizer's site (opens in a new tab)`}>
             Register<ExternalLink size={18} aria-hidden="true" />
           </Button>
         )}
+        {k.liveHref && <Button href={k.liveHref} variant="primary" class="ticket-button" aria-label={`Live scores: ${t.name}`} data-ticket-live>Live scores</Button>}
+        {k.drawsHref && <Button href={k.drawsHref} variant="secondary" class="ticket-button" aria-label={`View draws: ${t.name}`} data-ticket-draws>View draws</Button>}
         {/* the name above is the real link and covers the ticket; this only shows where a tap goes */}
         {link && <span class="ticket-more" aria-hidden="true">{k.detailsLabel}<ChevronRight size={18} /></span>}
       </div>
@@ -271,7 +280,7 @@ const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPo
     gap: 0.5rem 1.25rem;
     padding: 1rem 1.25rem 1.125rem;
   }
-  .ticket-go :global(.ticket-register) {
+  .ticket-go :global(.ticket-button) {
     position: relative;
     z-index: 1;
     flex: 1 1 10rem;
@@ -346,7 +355,7 @@ const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPo
       min-width: 12.5rem;
       padding: 1.5rem;
     }
-    .ticket-go :global(.ticket-register) {
+    .ticket-go :global(.ticket-button) {
       flex: none;
       width: 100%;
     }

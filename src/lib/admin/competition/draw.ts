@@ -7,15 +7,15 @@
 // - round robin: slot order is the circle order (seeded entries by seed, then the others in seeded-random order); matches are the
 //   circle-method rounds numbered 1, 2, 3 ... in order.
 // - groups + knockout: slots in group order (A first) with the group letter; each group's round robin numbered on from the last group.
-//   The knockout stage after the groups needs the group standings (not built yet): it is added by hand for now.
+//   The knockout after the groups is made from the final group standings (planKnockout), numbered on from the last group match.
 import { BYE, applyResult, createBracket, type Bracket } from '../../competition/brackets';
 import { bracketSizeFor, groupsThenKnockout, MAX_BRACKET_SIZE, roundRobin, singleElimination } from '../../competition/draws';
 import { knockoutQualifierLines } from '../../competition/draws/groups-knockout';
-import { knockoutRoundCodes } from '../../competition/draws/bracket';
+import { knockoutLinesAfterGroups } from '../../competition/public/knockout-lines';
 import { computeStandings, type StandingResult, type Standings } from '../../competition/public/standings';
-import { shuffle } from '../../competition/draws/bracket';
+import { bwfMaxSeeds, shuffle } from '../../competition/draws/bracket';
 import { seededRandom, type Entry, type MatchResult, type RoundCode, type Side } from '../../competition/types';
-import type { CompEntryRow, CompEventRow, CompGameRow, CompMatchRow, CompPlayerRef, CompSlotRow, SaveMatchRecord } from './types';
+import type { CompEntryRow, CompEventRow, CompGameRow, CompMatchRow, CompPlayerRef, CompSlotRow, MakeKnockoutMatch, PlaceChoice, SaveMatchRecord } from './types';
 
 export const DECIDED_OR_ABANDONED = new Set(['completed', 'walkover', 'retired', 'abandoned']);
 const EDITABLE = new Set(['scheduled', 'ready', 'postponed']);
@@ -23,6 +23,8 @@ const EDITABLE = new Set(['scheduled', 'ready', 'postponed']);
 export interface DrawOptions {
   seed: number;
   separateClubs: boolean;
+  /** Default false: a softer rule after the clubs. */
+  separateDistricts?: boolean;
   seeds: number;
   groupCount?: number | null;
   advancePerGroup?: number | null;
@@ -37,12 +39,20 @@ function clubOf(entry: CompEntryRow, players: ReadonlyMap<string, CompPlayerRef>
   return first !== null && clubs.every((c) => c === first) ? first : null;
 }
 
+/** The district of an entry for draw separation, the same way as the club. Only confirmed adults have one here. */
+function districtOf(entry: CompEntryRow, players: ReadonlyMap<string, CompPlayerRef>): string | null {
+  const districts = entry.players.map((id) => players.get(id)?.district?.trim().toLowerCase() || null);
+  const first = districts[0] ?? null;
+  return first !== null && districts.every((d) => d === first) ? first : null;
+}
+
 function toEngineEntries(entries: readonly CompEntryRow[], players: ReadonlyMap<string, CompPlayerRef>, seeds: number): Entry[] {
   return entries.map((e) => ({
     id: e.id,
     players: [...e.players],
     ...(e.seed !== null && e.seed <= seeds ? { seed: e.seed } : {}),
     club: clubOf(e, players),
+    district: districtOf(e, players),
   }));
 }
 
@@ -56,7 +66,7 @@ export function planDraw(event: CompEventRow, confirmed: readonly CompEntryRow[]
     if (confirmed.length > MAX_BRACKET_SIZE) return { ok: false, reasons: [`A knockout draw holds at most ${MAX_BRACKET_SIZE} entries.`] };
     const size = bracketSizeFor(confirmed.length);
     if (opts.seeds > size / 2) return { ok: false, reasons: [`A draw of ${size} lines can have at most ${size / 2} seeds.`] };
-    const out = singleElimination(entries, { seed: opts.seed, separateClubs: opts.separateClubs, maxSeeds: opts.seeds });
+    const out = singleElimination(entries, { seed: opts.seed, separateClubs: opts.separateClubs, separateDistricts: opts.separateDistricts === true, maxSeeds: opts.seeds });
     if (!out.ok) return { ok: false, reasons: out.refusals.map((r) => r.message) };
     const d = out.draw;
     const notes: string[] = [`A knockout draw of ${d.bracketSize} lines for ${d.entryCount} entries.`];
@@ -64,6 +74,14 @@ export function planDraw(event: CompEventRow, confirmed: readonly CompEntryRow[]
     if (opts.separateClubs && d.separation.unresolved.length > 0) {
       notes.push(`${d.separation.unresolved.length} first-round ${d.separation.unresolved.length === 1 ? 'match pairs' : 'matches pair'} two players of one club; they could not be kept apart.`);
     }
+    const sameDistrict = opts.separateDistricts === true ? d.districtSeparation.unresolved.length : 0;
+    if (sameDistrict > 0) {
+      notes.push(`${sameDistrict} first-round ${sameDistrict === 1 ? 'match pairs' : 'matches pair'} two players of one district. You can swap places by hand.`);
+    }
+    // a note, never a refusal: a small local event may use more seeds than the BWF regulations allow
+    const seeded = entries.filter((e) => e.seed !== undefined).length;
+    const bwf = bwfMaxSeeds(confirmed.length);
+    if (seeded > bwf) notes.push(`This draw uses ${seeded} seeds. The BWF allows up to ${bwf} for ${confirmed.length} entries.`);
     return { ok: true, slots: d.lines.map((l) => ({ position: l.line, entryId: l.entryId, group: null })), notes };
   }
 
@@ -86,7 +104,7 @@ export function planDraw(event: CompEventRow, confirmed: readonly CompEntryRow[]
   for (const group of g.draw.groups) for (const id of group.entryIds) slots.push({ position: slots.length + 1, entryId: id, group: group.name });
   const notes = [
     `${g.draw.groups.length} groups: ${g.draw.groups.map((x) => `group ${x.name} has ${x.entryIds.length}`).join(', ')}.`,
-    `The top ${advance} of each group go to the knockout. When every group result is confirmed, press "Make the knockout" on this tab.`,
+    `The top ${advance} of each group go to the knockout. When every group result is confirmed, the knockout is made by itself, or press "Make the knockout" on this tab.`,
   ];
   return { ok: true, slots, notes };
 }
@@ -199,44 +217,80 @@ export function knockoutPlanned(lines: readonly string[], offset: number, matche
  * next-round match. Null when there is no knockout yet or the stored matches do not follow that layout (added by hand).
  */
 export function storedKnockoutLines(groupMatches: number, matches: readonly CompMatchRow[]): string[] | null {
-  const ko = matches.filter((m) => m.matchNumber > groupMatches && m.roundCode !== 'group');
-  if (ko.length === 0) return null;
-  const first = ko.reduce((x, m) => ((ROUND_SIZE[m.roundCode] ?? 0) > (ROUND_SIZE[x.roundCode] ?? 0) ? m : x));
-  const size = ROUND_SIZE[first.roundCode];
-  if (!size) return null;
-  const codes = knockoutRoundCodes(size);
-  const byNumber = new Map(ko.map((m) => [m.matchNumber - groupMatches, m]));
-  // every stored row must sit where the layout puts it
-  let start = 0;
-  const roundOf = new Map<number, RoundCode>();
-  codes.forEach((c, r) => {
-    const count = size / 2 ** (r + 1);
-    for (let k = 1; k <= count; k++) roundOf.set(start + k, c);
-    start += count;
-  });
-  for (const [n, m] of byNumber) if (roundOf.get(n) !== m.roundCode) return null;
-  const lines: string[] = [];
-  for (let k = 1; k <= size / 2; k++) {
-    const row = byNumber.get(k);
-    if (row) {
-      if (row.sideA === null || row.sideB === null) return null;
-      lines.push(row.sideA, row.sideB);
-      continue;
-    }
-    if (size === 2) return null;
-    const next = byNumber.get(size / 2 + Math.ceil(k / 2));
-    const who = next ? (k % 2 === 1 ? next.sideA : next.sideB) : null;
-    if (who === null) return null;
-    lines.push(who, BYE);
+  // one rule for the admin and the public draw (a match for third place is no part of the tree)
+  return knockoutLinesAfterGroups(groupMatches, matches.filter((m) => m.matchNumber > groupMatches && m.roundCode !== 'group'));
+}
+
+/** A place that decides who goes through, but that the results leave open: a tie, or an entry that withdrew. */
+export interface OpenPlace {
+  group: string;
+  place: number;
+  why: 'tie' | 'withdrawn';
+  /** The entries that may take it. */
+  options: string[];
+}
+
+/** One group's places up to `advance`: its open places, and how many of the tied entries still playing must be among the choices. */
+function openPlacesOf(group: string, st: Standings, confirmed: ReadonlySet<string>, advance: number): { open: OpenPlace[]; tied: { places: number[]; alive: string[] }[] } {
+  const open: OpenPlace[] = [];
+  const tied: { places: number[]; alive: string[] }[] = [];
+  const spare = st.rows.filter((r) => r.position > advance && confirmed.has(r.entryId)).map((r) => r.entryId);
+  for (const position of [...new Set(st.rows.map((r) => r.position))].filter((p) => p <= advance)) {
+    const block = st.rows.filter((r) => r.position === position).map((r) => r.entryId);
+    const alive = block.filter((id) => confirmed.has(id));
+    if (block.length === 1 && alive.length === 1) continue;
+    const places = block.map((_, k) => position + k).filter((p) => p <= advance);
+    // a tie is settled among the tied entries; somebody else only comes in when too few of them are still there
+    const options = alive.length >= places.length ? alive : [...alive, ...spare];
+    for (const place of places) open.push({ group, place, why: block.length > 1 ? 'tie' : 'withdrawn', options });
+    tied.push({ places, alive });
   }
-  return lines;
+  return { open, tied };
+}
+
+/** Every open place of finished groups, for the "Make the knockout" form. */
+export function openPlaces(groups: ReadonlyMap<string, Standings>, confirmed: ReadonlySet<string>, advance: number): OpenPlace[] {
+  return [...groups].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([label, st]) => (st.complete ? openPlacesOf(label, st, confirmed, advance).open : []));
+}
+
+/** The organizer's decision (lots, or a replacement) for every open place, as "A|1" -> entry id, or why it cannot be used. */
+function settlePlaces(groups: ReadonlyMap<string, Standings>, confirmed: ReadonlySet<string>, advance: number, choices: readonly PlaceChoice[]): { ok: true; places: Map<string, string> } | { ok: false; reason: string } {
+  const places = new Map<string, string>();
+  const used = new Set<string>();
+  const wanted = new Map(choices.map((c) => [`${c.group}|${c.place}`, c.entryId]));
+  if (wanted.size !== choices.length) return { ok: false, reason: 'One place was chosen twice.' };
+  for (const [label, st] of groups) {
+    const { open, tied } = openPlacesOf(label, st, confirmed, advance);
+    for (const o of open) {
+      const key = `${label}|${o.place}`;
+      const id = wanted.get(key);
+      if (id === undefined) {
+        return {
+          ok: false,
+          reason: o.why === 'tie' ? `Group ${label} has a tie for place ${o.place}. Choose who takes it on the Draw tab, for example by drawing lots.` : `The entry in place ${o.place} of group ${label} has withdrawn. Choose who takes the place on the Draw tab.`,
+        };
+      }
+      if (!o.options.includes(id)) return { ok: false, reason: `The entry chosen for place ${o.place} of group ${label} cannot take it. Reload and choose again.` };
+      if (used.has(id)) return { ok: false, reason: `One entry was chosen for two places of group ${label}.` };
+      used.add(id);
+      places.set(key, id);
+      wanted.delete(key);
+    }
+    for (const t of tied) {
+      const taken = t.places.filter((p) => t.alive.includes(places.get(`${label}|${p}`) ?? '')).length;
+      if (taken < Math.min(t.places.length, t.alive.length)) return { ok: false, reason: `In group ${label} an entry that finished level is still playing, so it goes through before anyone below it.` };
+    }
+  }
+  if (wanted.size > 0) return { ok: false, reason: 'A place was chosen that the group results already decide. Reload and try again.' };
+  return { ok: true, places };
 }
 
 /**
- * D-150: the knockout lines from the final group standings: group places from the 'seeded' layout, filled with the entry in that
- * place. Refused while a group is unfinished or two entries share a place that decides who goes through or where.
+ * D-150: the knockout lines from the final group standings: group places from knockoutQualifierLines (crossed over for two from
+ * each of 2, 4, 8 or 16 groups, D-162), filled with the entry in that place. Refused while a group is unfinished, or two entries share a
+ * place that decides who goes through or where and `chosen` ("A|1" -> entry id) does not settle it.
  */
-export function knockoutLinesFromStandings(groups: ReadonlyMap<string, Standings>, advancePerGroup: number): { ok: true; lines: string[] } | { ok: false; reason: string } {
+export function knockoutLinesFromStandings(groups: ReadonlyMap<string, Standings>, advancePerGroup: number, chosen: ReadonlyMap<string, string> = new Map()): { ok: true; lines: string[] } | { ok: false; reason: string } {
   const labels = [...groups.keys()].sort();
   const layout = knockoutQualifierLines(labels.length, advancePerGroup);
   if (!layout.ok) return { ok: false, reason: layout.message };
@@ -244,23 +298,79 @@ export function knockoutLinesFromStandings(groups: ReadonlyMap<string, Standings
     const st = groups.get(label) as Standings;
     if (!st.complete) return { ok: false, reason: `Group ${label} is not finished: confirm every group result first.` };
     if (st.rows.length <= advancePerGroup) return { ok: false, reason: `Group ${label} has only ${st.rows.length}, so fewer than ${st.rows.length} must go through.` };
-    const tie = st.rows.find((r) => r.tied && r.position <= advancePerGroup);
-    if (tie) return { ok: false, reason: `Group ${label} has a tie for place ${tie.position}. Decide it (for example by lots) and add the knockout by hand.` };
+    const tie = st.rows.find((r) => r.tied && r.position <= advancePerGroup && !chosen.has(`${label}|${r.position}`));
+    if (tie) return { ok: false, reason: `Group ${label} has a tie for place ${tie.position}. Choose who takes it on the Draw tab, for example by drawing lots.` };
   }
   const letter = new Map(labels.map((l, i) => [String.fromCharCode(65 + i), l]));
   const lines: string[] = [];
   for (const q of layout.lines) {
     if (q === null) { lines.push(BYE); continue; }
-    const st = groups.get(letter.get(q.group) as string) as Standings;
-    const row = st.rows.find((r) => r.position === q.position);
-    if (!row) return { ok: false, reason: `Group ${q.group} has nobody in place ${q.position}.` };
-    lines.push(row.entryId);
+    const label = letter.get(q.group) as string;
+    const who = chosen.get(`${label}|${q.position}`) ?? groups.get(label)?.rows.find((r) => r.position === q.position)?.entryId;
+    if (!who) return { ok: false, reason: `Group ${label} has nobody in place ${q.position}.` };
+    lines.push(who);
   }
   return { ok: true, lines };
 }
 
+// ----------------------------------------------------------------------------- making the knockout after the groups (D-150, D-161)
+
+/** Where a groups + knockout event stands: is every group match there and confirmed, and is there a knockout already? */
+export function groupStage(event: CompEventRow, slots: readonly CompSlotRow[], entries: readonly CompEntryRow[], matches: readonly CompMatchRow[]) {
+  const groupMatches = plannedMatches(event, slots, entries, matches).planned.filter((p) => p.roundCode === 'group').length;
+  const rows = matches.filter((m) => m.roundCode === 'group');
+  return {
+    /** How many group matches the draw needs; the knockout is numbered on from here. */
+    groupMatches,
+    rows,
+    missing: Math.max(0, groupMatches - rows.length),
+    unfinished: rows.filter((m) => !m.confirmed || !DECIDED_OR_ABANDONED.has(m.status)).length,
+    abandoned: rows.filter((m) => m.confirmed && m.status === 'abandoned').length,
+    hasKnockout: matches.some((m) => m.roundCode !== 'group'),
+  };
+}
+
+/**
+ * The knockout matches of a groups event, from its confirmed group results, or the plain reason they cannot be made: a knockout that
+ * exists, group matches missing, open or abandoned, or a place left open by a tie or a withdrawn qualifier that `choices` does not settle.
+ * admin_make_knockout (0037) checks the state again and stores them all or none.
+ */
+export function planKnockout(
+  event: CompEventRow,
+  slots: readonly CompSlotRow[],
+  entries: readonly CompEntryRow[],
+  matches: readonly CompMatchRow[],
+  games: readonly CompGameRow[],
+  advancePerGroup: number,
+  choices: readonly PlaceChoice[] = [],
+): { ok: true; matches: MakeKnockoutMatch[] } | { ok: false; reason: string } {
+  const stage = groupStage(event, slots, entries, matches);
+  const no = (reason: string) => ({ ok: false as const, reason });
+  if (stage.hasKnockout) return no('This event already has knockout matches.');
+  if (stage.missing > 0) return no('Some group matches are missing. Press "Update matches" first.');
+  if (stage.unfinished > 0) return no(`${stage.unfinished} group ${stage.unfinished === 1 ? 'match has' : 'matches have'} no confirmed result yet.`);
+  if (stage.abandoned > 0) return no(`${stage.abandoned} group ${stage.abandoned === 1 ? 'match was' : 'matches were'} abandoned without a winner, so the group order is not final and the knockout cannot be made here.`);
+  const standings = groupStandings(slots, stage.rows, games);
+  const confirmed = new Set(entries.filter((e) => e.status === 'confirmed').map((e) => e.id));
+  // the shape and the group sizes first, so nobody is asked to settle a place that cannot be used anyway
+  const every = new Map([...standings].flatMap(([label, st]) => st.rows.map((r, k) => [`${label}|${k + 1}`, r.entryId] as const)));
+  const shape = knockoutLinesFromStandings(standings, advancePerGroup, every);
+  if (!shape.ok) return shape;
+  const settled = settlePlaces(standings, confirmed, advancePerGroup, choices);
+  if (!settled.ok) return settled;
+  const made = knockoutLinesFromStandings(standings, advancePerGroup, settled.places);
+  if (!made.ok) return made;
+  const plan = knockoutPlanned(made.lines, stage.groupMatches, []);
+  if (plan.problems.length > 0) return no(plan.problems.join(' '));
+  return { ok: true, matches: plan.planned.map((p) => ({ roundCode: p.roundCode, matchNumber: p.matchNumber, sideA: p.sideA, sideB: p.sideB })) };
+}
+
 /** The standings of every group of a groups draw from its confirmed results (games for the tie rules). */
-export function groupStandings(slots: readonly CompSlotRow[], matches: readonly CompMatchRow[], games: readonly CompGameRow[]): Map<string, Standings> {
+export function groupStandings(
+  slots: readonly CompSlotRow[],
+  matches: readonly Pick<CompMatchRow, 'id' | 'roundCode' | 'confirmed' | 'sideA' | 'sideB' | 'status' | 'winnerSide'>[],
+  games: readonly CompGameRow[],
+): Map<string, Standings> {
   const members = new Map<string, string[]>();
   for (const s of [...slots].sort((a, b) => a.position - b.position)) {
     if (s.group === null || s.entryId === null) continue;
@@ -309,9 +419,13 @@ export function planMatchSync(event: CompEventRow, slots: readonly CompSlotRow[]
 
 /** Knockout only: for each match number, the match numbers that feed it (a final waits for both semi-finals). */
 export function knockoutFeeders(slots: readonly CompSlotRow[]): Map<number, number[]> {
+  return lineFeeders([...slots].sort((a, b) => a.position - b.position).map((s) => s.entryId ?? BYE));
+}
+
+/** knockoutFeeders over plain lines (an entry id or BYE). */
+function lineFeeders(lines: readonly string[]): Map<number, number[]> {
   const out = new Map<number, number[]>();
-  const lines = [...slots].sort((a, b) => a.position - b.position).map((s) => s.entryId ?? BYE);
-  const made = createBracket(lines);
+  const made = createBracket([...lines]);
   if (!made.ok) return out;
   const index = new Map(made.bracket.matches.map((m, i) => [m.id, i + 1]));
   made.bracket.matches.forEach((m, i) => {
@@ -320,6 +434,34 @@ export function knockoutFeeders(slots: readonly CompSlotRow[]): Map<number, numb
     if (target === undefined) return;
     out.set(target, [...(out.get(target) ?? []), i + 1]);
   });
+  return out;
+}
+
+/**
+ * For each match number of an event, the match numbers it waits for (the planner and the clash report). In a groups + knockout event
+ * the knockout follows its bracket when it was made from the groups; one added by hand waits, round by round, for every match of the
+ * round before. A knockout match nothing else feeds waits for the group matches that are still open. A league has no order.
+ */
+export function eventFeeders(event: CompEventRow, slots: readonly CompSlotRow[], entries: readonly CompEntryRow[], matches: readonly CompMatchRow[]): Map<number, number[]> {
+  if (event.format === 'knockout') return knockoutFeeders(slots);
+  const out = new Map<number, number[]>();
+  if (event.format !== 'groups_knockout') return out;
+  const knockout = matches.filter((m) => m.roundCode !== 'group' && m.roundCode !== 'league');
+  if (knockout.length === 0) return out;
+  const { groupMatches } = groupStage(event, slots, entries, matches);
+  const lines = storedKnockoutLines(groupMatches, matches);
+  if (lines) {
+    for (const [target, from] of lineFeeders(lines)) out.set(target + groupMatches, from.map((n) => n + groupMatches));
+  } else {
+    // the match for third place is played next to the final
+    const size = (m: CompMatchRow): number => ROUND_SIZE[m.roundCode] ?? 2;
+    for (const m of knockout) {
+      const before = Math.min(...knockout.map(size).filter((s) => s > size(m)));
+      out.set(m.matchNumber, knockout.filter((x) => size(x) === before).map((x) => x.matchNumber));
+    }
+  }
+  const open = matches.filter((m) => m.roundCode === 'group' && !m.confirmed).map((m) => m.matchNumber);
+  for (const m of knockout) if ((out.get(m.matchNumber) ?? []).length === 0) out.set(m.matchNumber, open);
   return out;
 }
 

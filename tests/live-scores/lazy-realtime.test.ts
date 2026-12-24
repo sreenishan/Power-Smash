@@ -30,6 +30,7 @@ function page(lazy: boolean) {
   const doc = {
     visibilityState: 'visible',
     querySelector: (sel: string) => (sel === '[data-live-scores]' ? root : null),
+    querySelectorAll: () => [],
     addEventListener: () => undefined,
     createElement: () => new FakeEl(),
   };

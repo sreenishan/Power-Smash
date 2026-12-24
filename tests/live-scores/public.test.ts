@@ -63,6 +63,8 @@ describe('toLiveMatchJson', () => {
     expect(m).toMatchObject({ sideA: 'Demo Arun', sideB: 'Demo Bala', status: 'live', isLive: true, statusText: 'Live', current: { a: 7, b: 5 }, gamesWon: { a: 1, b: 0 }, server: 'A' });
     expect(m.label).toBe('Final · Court 2');
     expect(m.lastUpdateText).toMatch(/IST$/);
+    // D-159: which event and tournament, for the live courts and the draw
+    expect(m).toMatchObject({ event: "Men's singles", round: 'Final', court: 'Court 2', eventId: liveRow().event_id, tournamentId: liveRow().tournament_id, windowSeconds: 300 });
   });
   it('"Live" only while points arrive; a paused match never says Live', () => {
     expect(json({ is_live: false }).statusText).toBe('Score may be out of date');

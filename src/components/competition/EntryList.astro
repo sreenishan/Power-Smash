@@ -5,6 +5,7 @@
 // hidden as well. A compact table: a narrow seed column (only when some entry has a seed), the name taking the free width, and a
 // readable maximum width on wide screens.
 import { entryRows, type EntryItem } from './helpers';
+import { playerHref } from '../../lib/competition/public/player-link';
 
 interface Props {
   /** Caption, for example "Men's singles entries". */
@@ -14,6 +15,8 @@ interface Props {
 const { caption, items } = Astro.props;
 const rows = entryRows(items);
 const hasSeed = rows.some((r) => r.seedText !== '');
+// D-159: the district, only for a player with a public page (sideDistrict in ./helpers.ts)
+const hasDistrict = rows.some((r) => r.district !== '');
 const hasClub = rows.some((r) => r.club !== '');
 const hasStatus = rows.some((r) => r.statusText !== '');
 const entered = rows.filter((r) => !r.withdrawn).length;
@@ -37,15 +40,20 @@ const players = (name: string): string[] => name.split(' / ');
             {hasSeed && <th scope="col" class="ps-entry-seedcol">Seed</th>}
             <th scope="col">Player or pair</th>
             {hasClub && <th scope="col">Club</th>}
+            {hasDistrict && <th scope="col">District</th>}
             {hasStatus && <th scope="col">Status</th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr class:list={{ 'ps-entry-withdrawn': r.withdrawn }} data-entry={r.id}>
+            <tr class:list={{ 'ps-entry-withdrawn': r.withdrawn }} data-entry={r.id} data-names={r.name.toLowerCase()}>
               {hasSeed && <td class="ps-entry-seed ps-num">{r.seedText ? <span>{r.seedText.replace(/^\[|\]$/g, '')}<span class="sr-only"> (seed)</span></span> : <span class="sr-only">Unseeded</span>}</td>}
-              <th scope="row">{players(r.name).map((p, i, all) => <span class="ps-entry-player">{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}</th>
+              <th scope="row">{players(r.name).map((p, i, all) => {
+                const href = playerHref(r.players[i]?.slug);
+                return <span class="ps-entry-player">{href ? <a href={href}>{p}</a> : p}{i < all.length - 1 && <>&nbsp;/ </>}</span>;
+              })}</th>
               {hasClub && <td>{r.club || '–'}</td>}
+              {hasDistrict && <td>{r.district || '–'}</td>}
               {hasStatus && <td>{r.statusText || '–'}</td>}
             </tr>
           ))}

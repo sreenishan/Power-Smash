@@ -4,12 +4,13 @@
 // Rules and decisions:
 // - Bracket size = the next power of two (bracket.ts), at most 128 entries (RoundCode stops at R128).
 // - Seeds: seed 1 on line 1, seed 2 on line N; seeds 3-4 drawn by lot into the two rank-3/4 lines, seeds 5-8 by lot into the
-//   rank-5..8 lines, 9-16 into the rank-9..16 lines, and so on. The rank-to-line table defaults to the perfect seeding order
-//   (bracket.ts; an ASSUMPTION, not a verified regulation) and is configurable through `seedingOrder` for a competition's own
-//   seeding tables; the referee confirms the lines against the competition's regulations. Seeds must run 1..S; S is capped by `maxSeeds`
-//   (default N / 2, the structural limit; regulations such as the BWF's usually allow fewer seeds per draw size, set it lower).
-// - Byes (N minus entries) go to the top seeds first (standard practice): seed 1's opponent line is a bye, then seed 2's, and so
-//   on; when there are more byes than seeds, the rest go opposite the next free lines in rank order. Two byes never meet.
+//   rank-5..8 lines, 9-16 into the rank-9..16 lines, and so on. The rank-to-line table is the official BWF one (bracket.ts, D-158) and
+//   is configurable through `seedingOrder` for a competition's own seeding tables. Seeds must run 1..S; S is capped by `maxSeeds`
+//   (default N / 2, the structural limit; the BWF allows fewer, see bwfMaxSeeds: the admin says so, and the organizer decides).
+// - Byes (N minus entries) are placed as in the BWF tables: opposite seed 1's line, then seed 2's, then the lines of seeds 3-4, 5-8 and
+//   on, and past the seeds opposite the same lines in the same order, so they spread evenly over the draw. When the byes end inside a
+//   group drawn by lot (3 byes: seeds 1, 2 and one of 3-4), the lot decides who of that group gets one. A seed always comes before
+//   an unseeded entry. Two byes never meet.
 // - Unseeded entries are sorted by id (so input order never matters), shuffled with the seeded random source, and fill the
 //   remaining lines from the top.
 // - Club separation (configurable, default OFF so the draw stays purely by lot unless the referee asks): avoid two entries of
@@ -27,16 +28,18 @@ import {
   type SeedingOrderFn,
 } from './bracket';
 import { separateFirstRound, type SeparationClash } from './separation';
-import { clubKey, splitBySeed, validateEntries, type DrawOutcome, type DrawRefusal } from './validate';
+import { clubKey, districtKey, splitBySeed, validateEntries, type DrawOutcome, type DrawRefusal } from './validate';
 
 export interface SingleEliminationOptions {
   /** Integer 0 .. 2^32 - 1 fed to seededRandom; recorded on the draw. */
   seed: number;
   /** Keep entries of one club apart in round 1 when possible. Default false. */
   separateClubs?: boolean;
+  /** Keep entries of one district apart in round 1 when possible, after the clubs and never at their cost. Default false (D-162). */
+  separateDistricts?: boolean;
   /** Most seeds allowed: a whole number from 0 to bracket size / 2. Default bracket size / 2. */
   maxSeeds?: number;
-  /** The competition's seeding table (rank on each line). Default: bracket.ts `seedingOrder` (perfect seeding). */
+  /** The competition's seeding table (rank on each line). Default: bracket.ts `seedingOrder` (the BWF table). */
   seedingOrder?: SeedingOrderFn;
 }
 
@@ -69,6 +72,8 @@ export interface SingleEliminationDraw {
   /** Entries that advance on a bye, with their line. */
   byes: { line: number; entryId: string }[];
   separation: { applied: boolean; swaps: number; unresolved: SeparationClash[] };
+  /** The same for districts (D-162). */
+  districtSeparation: { applied: boolean; swaps: number; unresolved: SeparationClash[] };
 }
 
 /** The seed group of seed s: [1], [2], [3, 4], [5, 8], [9, 16], ... as an inclusive rank range. */
@@ -127,14 +132,18 @@ export function singleElimination(entries: readonly Entry[], options: SingleElim
     }
   }
 
-  // Byes: opposite the seeds in seed order, then opposite the free lines in rank order.
+  // Byes: opposite the lines of ranks 1, 2, 3 ... (the BWF tables place them by line, whoever the lot put there).
   const byeCount = size - entries.length;
-  const byeTargets: number[] = seedLines.slice(0, byeCount);
-  for (let r = 1; r <= size / 2 && byeTargets.length < byeCount; r++) {
-    const line = rankLine(r);
-    if (!taken.has(line)) byeTargets.push(line);
+  // A seed group with empty places (5 seeds, say; the BWF only knows 2, 4, 8 and 16) serves its seeds before the free lines.
+  const byeOrder: number[] = [];
+  for (let lo = 1; lo <= size / 2; ) {
+    const hi = seedGroup(lo)[1];
+    const groupLines: number[] = [];
+    for (let r = lo; r <= Math.min(hi, size / 2); r++) groupLines.push(rankLine(r));
+    byeOrder.push(...groupLines.filter((l) => taken.has(l)), ...groupLines.filter((l) => !taken.has(l)));
+    lo = hi + 1;
   }
-  const byeLines = new Set(byeTargets.map(partnerLine));
+  const byeLines = new Set(byeOrder.slice(0, byeCount).map(partnerLine));
 
   // Unseeded: shuffled, filling the remaining lines from the top.
   const pool = shuffle(unseeded, random);
@@ -149,11 +158,22 @@ export function singleElimination(entries: readonly Entry[], options: SingleElim
   let placed = lines;
   let swaps = 0;
   let unresolved: SeparationClash[] = [];
+  const movable = (line: number): boolean => !seedLineSet.has(line) && !byeLines.has(line);
   if (separateClubs) {
-    const result = separateFirstRound(lines, clubKey, (line) => !seedLineSet.has(line) && !byeLines.has(line));
+    const result = separateFirstRound(lines, clubKey, movable);
     placed = result.lines;
     swaps = result.swaps;
     unresolved = result.unresolved;
+  }
+  const separateDistricts = options.separateDistricts ?? false;
+  let districtSwaps = 0;
+  let districtUnresolved: SeparationClash[] = [];
+  if (separateDistricts) {
+    const sameClub = (a: Entry, b: Entry): boolean => clubKey(a) !== null && clubKey(a) === clubKey(b);
+    const result = separateFirstRound(placed, districtKey, movable, () => false, sameClub);
+    placed = result.lines;
+    districtSwaps = result.swaps;
+    districtUnresolved = result.unresolved;
   }
 
   const rounds = knockoutRoundCodes(size);
@@ -181,6 +201,7 @@ export function singleElimination(entries: readonly Entry[], options: SingleElim
       firstRound,
       byes,
       separation: { applied: separateClubs, swaps, unresolved },
+      districtSeparation: { applied: separateDistricts, swaps: districtSwaps, unresolved: districtUnresolved },
     },
   };
 }

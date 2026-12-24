@@ -11,6 +11,7 @@ import { isStaffWideAction } from './accounts/access';
 import { ACCOUNT_SCHEMAS } from './accounts/schemas';
 import { createScopedCompetitionStore, createScopedLiveScoringStore, type ScopeDeps } from './accounts/scoped-store';
 import { isScopedRole } from './accounts/types';
+import { ENTRY_PAYMENT_STATUSES } from './competition/types';
 import { INTERNATIONAL_ACTION_SCHEMAS } from './international/schemas';
 import { LIVE_SCORING_SCHEMAS } from './live-scoring/schemas';
 import { NOTICES_ACTION_SCHEMAS } from './notices/schemas';
@@ -80,10 +81,12 @@ const COMPETITION_SCHEMAS = {
   'competition.deleteEvent': z.object({ eventId: uuid, reason }).strict(),
   'competition.setEntry': z.object({ entryId: uuid, status: z.enum(['pending', 'confirmed', 'waitlisted', 'rejected']), seed: smallInt(1, 256).nullable(), reason }).strict(),
   'competition.generateDraw': z
-    .object({ eventId: uuid, seed: smallInt(0, 4294967295).nullable().optional(), separateClubs: z.boolean(), seeds: smallInt(0, 64), groupCount: smallInt(1, 26).nullable().optional(), advancePerGroup: smallInt(1, 64).nullable().optional(), reason })
+    .object({ eventId: uuid, seed: smallInt(0, 4294967295).nullable().optional(), separateClubs: z.boolean(), separateDistricts: z.boolean().optional(), seeds: smallInt(0, 64), groupCount: smallInt(1, 26).nullable().optional(), advancePerGroup: smallInt(1, 64).nullable().optional(), reason })
     .strict(),
   'competition.publishDraw': z.object({ eventId: uuid, drawId: uuid, reason }).strict(),
-  'competition.makeKnockout': z.object({ eventId: uuid, advancePerGroup: smallInt(1, 64), reason }).strict(),
+  'competition.makeKnockout': z
+    .object({ eventId: uuid, advancePerGroup: smallInt(1, 64), places: z.array(z.object({ group: z.string().regex(/^[A-Z]{1,2}$/), place: smallInt(1, 64), entryId: uuid }).strict()).max(128).optional(), reason })
+    .strict(),
   'competition.replaceDrawEntry': z.object({ eventId: uuid, oldEntryId: uuid, newEntryId: uuid, reason }).strict(),
   'competition.swapDrawPlaces': z.object({ eventId: uuid, drawId: uuid, a: smallInt(1, 1024), b: smallInt(1, 1024), reason }).strict(),
   'competition.syncMatches': z.object({ eventId: uuid, reason }).strict(),
@@ -110,6 +113,7 @@ const COMPETITION_SCHEMAS = {
       durationMinutes: smallInt(5, 300),
       restMinutes: smallInt(0, 600),
       courtIds: z.array(uuid).min(1).max(64).optional(),
+      moveScheduled: z.boolean().optional(),
       save: z.boolean(),
       expected: z.record(z.uuid(), revision).optional(),
       reason,
@@ -134,6 +138,11 @@ const COMPETITION_SCHEMAS = {
   // 0024: an organizer's player search (3 to 80 characters, 25 a page) and a new provisional player (a name only; the age is never sent)
   'competition.searchPlayers': z.object({ tournamentId: uuid, q: z.string().trim().min(3).max(80), limit: z.number().int().min(1).max(25).default(10), offset: z.number().int().min(0).max(500).default(0) }).strict(),
   'competition.createPlayer': z.object({ tournamentId: uuid, name: z.string().trim().min(2).max(80), reason }).strict(),
+  // 0037: a match's YouTube link (read by competition/match-video.ts), the paid mark, the player pages switch, the clash report
+  'competition.setMatchVideo': z.object({ matchId: uuid, url: z.string().max(500).nullable(), reason }).strict(),
+  'competition.setEntryPayment': z.object({ entryId: uuid, status: z.enum(ENTRY_PAYMENT_STATUSES), reason }).strict(),
+  'competition.setPlayerPagesPublic': z.object({ on: z.boolean(), reason }).strict(),
+  'competition.getConflicts': z.object({ tournamentId: uuid, durationMinutes: smallInt(5, 300), restMinutes: smallInt(0, 600) }).strict(),
   'competition.approvePointsTable': z
     .object({
       label: z.string().max(200),
@@ -201,6 +210,9 @@ const SCHEMAS: Record<AdminActionName, z.ZodType> = {
       reason,
     })
     .strict(),
+  'tournaments.rules': z.object({ tournamentId: uuid }).strict(),
+  // generous bounds here; the exact rules (3000 characters, no contact details, a real date) are in tournament-rules.ts and 0037
+  'tournaments.setRules': z.object({ tournamentId: uuid, rulesText: z.string().max(6000).nullable(), registrationDeadline: z.string().max(20).nullable(), reason }).strict(),
   // generous bounds here; the exact rules (the submission's rule, a real first day) are in newTournamentRecord and the SQL (0028)
   'tournaments.create': z
     .object({ name: z.string().max(200), startDate: isoDate, endDate: isoDate.nullable().optional(), venue: z.string().max(300).nullable().optional(), city: z.string().max(200).nullable().optional(), district: z.string().max(200).nullable().optional(), reason })
@@ -507,8 +519,10 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'tournaments.previewSubmission': return fromStore(await s.previewSubmission(input), cors);
     case 'tournaments.addSubmission': return fromStore(await s.addSubmission(actor, input), cors);
     case 'tournaments.listingDetails': return fromStore(await s.getListingDetails(input), cors);
-    case 'tournaments.setListingDetails': {
-      const r = await s.setListingDetails(actor, input);
+    case 'tournaments.rules': return fromStore(await s.getTournamentRules(input), cors);
+    case 'tournaments.setListingDetails':
+    case 'tournaments.setRules': {
+      const r: StoreResult<{ changed: string[] }> = action === 'tournaments.setRules' ? await s.setTournamentRules(actor, input) : await s.setListingDetails(actor, input);
       if (!r.ok || r.data.changed.length === 0) return fromStore(r, cors);
       // D-141: the page shows the new details after a website update (asked for like an approval; it changes nothing for a hidden one)
       const deploy = deps.dispatch ? ((await deps.dispatch('publish')).ok ? 'requested' : 'failed') : 'not_configured';
@@ -570,6 +584,10 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'competition.approvePointsTable': return fromStore(await s.competitionApprovePointsTable(actor, input), cors);
     case 'competition.searchPlayers': return fromStore(await s.competitionSearchPlayers(actor, input), cors);
     case 'competition.createPlayer': return fromStore(await s.competitionCreatePlayer(actor, input), cors);
+    case 'competition.setMatchVideo': return fromStore(await s.competitionSetMatchVideo(actor, input), cors);
+    case 'competition.setEntryPayment': return fromStore(await s.competitionSetEntryPayment(actor, input), cors);
+    case 'competition.setPlayerPagesPublic': return fromStore(await s.competitionSetPlayerPagesPublic(actor, input), cors);
+    case 'competition.getConflicts': return fromStore(await s.competitionGetConflicts(actor, input), cors);
     case 'competition.liveMatches': return fromStore(await s.liveScoringMatches(actor), cors);
     case 'competition.liveMatch': return fromStore(await s.liveScoringMatch(input, actor), cors);
     case 'competition.liveSettings': return fromStore(await s.liveScoringSettings(), cors);

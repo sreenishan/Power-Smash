@@ -2,6 +2,7 @@
 // Three implementations: memory-store.ts (tests and the no-backend preview, fictional seed), supabase-store.ts (Worker, calls
 // the SECURITY DEFINER RPCs from src/lib/archive/types.ts `AdminRpcArgs`), http-store.ts (the browser app, calls /api/admin/*).
 import type { ListingDetailField, ListingDetails } from '../contracts/listing-details';
+import type { TournamentRules, TournamentRulesField } from '../contracts/tournament-rules';
 import type { SubmissionDecision, SubmissionDecisionResult } from './submission-decision';
 import type { NewTournamentInput } from './owner-setup';
 import type { AgeStatus, ArchiveSettingKey, ProtectedMatchMode, SuppressionKind } from '../archive/types';
@@ -382,6 +383,10 @@ export interface AdminStore
   /** D-141: set all six details at once (null or '' clears one). A field with a phone number, email or web address is refused (INVALID,
    *  fieldErrors per field); public.admin_set_tournament_listing_details (0031) checks it again. */
   setListingDetails(actor: Actor, input: { tournamentId: string; details: Partial<Record<ListingDetailField, string | null>>; reason: string }): Promise<StoreResult<{ changed: ListingDetailField[] }>>;
+  /** 0037: the tournament's own rules and the last day to register (both null when none were set). */
+  getTournamentRules(opts: { tournamentId: string }): Promise<StoreResult<TournamentRules>>;
+  /** 0037: set both at once (null or '' clears one). Same text guard as the listing details; admin_set_tournament_rules checks it again. */
+  setTournamentRules(actor: Actor, input: { tournamentId: string; rulesText: string | null; registrationDeadline: string | null; reason: string }): Promise<StoreResult<{ changed: TournamentRulesField[] }>>;
   /** Where an organizer's or the owner's tournament is (0029, D-138): Tamil Nadu or not known. An approved one shows or leaves the site. */
   setTournamentRegion(actor: Actor, input: { id: string; region: 'tamil_nadu' | 'unknown'; reason: string }): Promise<StoreResult<{ id: string; region: 'tamil_nadu' | 'unknown'; visibility: string }>>;
   /** One-step Approve or Reject of an organizer's listing (D-137, ./submission-decision.ts): add + approve + enquiry Won, or enquiry Lost. */

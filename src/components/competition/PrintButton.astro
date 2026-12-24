@@ -1,0 +1,58 @@
+---
+// "Print ..." for one part of a page (D-159): the groups of an event, or the order of play. The button is hidden until its script runs.
+// While <html> carries data-print-part, the paper shows only the region marked data-print-region with the same name, black on white.
+// One region per name and page. The knockout draw has its own print rules in BracketView.astro.
+import Printer from '@lucide/astro/icons/printer';
+import PrintPartScript from './interactive/PrintPartScript.astro';
+
+interface Props {
+  /** The name of the region: <div data-print-region="groups">. */
+  part: string;
+  label: string;
+}
+const { part, label } = Astro.props;
+---
+<button type="button" class="ps-btn ps-btn-quiet" data-print-part-button={part} hidden><Printer size={18} aria-hidden="true" />{label}</button>
+<PrintPartScript />
+
+<style is:global>
+  [data-print-title] {
+    display: none;
+  }
+  @media print {
+    html[data-print-part],
+    html[data-print-part] body {
+      background: #fff !important;
+    }
+    html[data-print-part] body *:not(:has([data-print-active]), [data-print-active], [data-print-active] *) {
+      display: none !important;
+    }
+    html[data-print-part] body *:has([data-print-active]) {
+      margin: 0 !important;
+      padding: 0 !important;
+      max-width: none !important;
+      background: none !important;
+    }
+    html[data-print-part] [data-print-active],
+    html[data-print-part] [data-print-active] * {
+      border-color: #999 !important;
+      background: none !important;
+      color: #000 !important;
+      box-shadow: none !important;
+    }
+    html[data-print-part] [data-print-active] {
+      max-width: none !important;
+    }
+    html[data-print-part] [data-print-active] [data-print-title] {
+      display: block;
+      margin: 0 0 0.5rem;
+      font-weight: 700;
+    }
+    html[data-print-part] [data-print-active] [data-print-hide] {
+      display: none !important;
+    }
+    html[data-print-part] [data-print-active] :is(tr, li) {
+      break-inside: avoid;
+    }
+  }
+</style>

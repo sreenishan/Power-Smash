@@ -4,13 +4,14 @@
 // once entered in this tournament) and may add a NEW provisional player of unknown age when no found name is exactly the typed one; they
 // never edit an existing player. The "On the site" badge shows on the entry card once the player is entered.
 import { useEffect, useState } from 'react';
+import { features } from '../../../content/legal/status';
 import type { AgeStatus } from '../../../lib/archive/types';
-import type { CompetitionEntryDto, CompetitionEventDetail } from '../../../lib/admin/competition/types';
+import type { CompetitionEntryDto, CompetitionEventDetail, EntryPaymentStatus } from '../../../lib/admin/competition/types';
 import { normalizeName } from '../../../lib/parser/normalize';
 import { newPlayerNameProblem, ORGANIZER_PLAYER_LIMITS } from '../../../lib/admin/competition/validate';
 import { okResult } from '../../../lib/admin/types';
 import { AgeBadge, Badge, Button, Confirm, Empty, Field, cardCls, inputCls, useAdmin, useAsync } from '../../ui';
-import { COMP_LIMITS, ENTRY_STATUS_LABEL, ownerEntryName, parseInRange, playersNeeded, publicEntryName, reasonProblem } from './logic';
+import { COMP_LIMITS, ENTRY_STATUS_LABEL, feeSummary, ownerEntryName, parseInRange, PAYMENT_LABEL, paymentOf, playersNeeded, publicEntryName, reasonProblem, websiteFeeNote } from './logic';
 import { ErrorText, H2, Input, Note, ReasonField, useAction, useCompetitionCaps, byRole } from './shared';
 import { BULK_MAX_LINES, matchName, parseBulkEntries, planBulkEntries, type LinePlan, type NameMatch } from './bulk-entries';
 
@@ -18,9 +19,28 @@ const OPEN = new Set(['pending', 'confirmed', 'waitlisted']);
 const SEED_ERROR = `A seed is a whole number from ${COMP_LIMITS.seed.min} to ${COMP_LIMITS.seed.max}, or empty for no seed.`;
 
 export function EntriesTab({ detail }: { detail: CompetitionEventDetail }) {
+  const { client, actor } = useAdmin();
+  const eventId = detail.event.id;
+  // the fee lives with the registrations, which only the owner can read; when it is not known the marks show as they are
+  const feeQ = useAsync<{ paise: number | null } | null>(async () => {
+    if (actor.role !== 'owner') return okResult(null);
+    const r = await client.registrationEvents();
+    const row = r.ok ? r.data.find((x) => x.id === eventId) : undefined;
+    return okResult(row ? { paise: row.entryFeePaise } : null);
+  }, [eventId, actor.role]);
+  return <EntriesView detail={detail} fee={feeQ.data ? feeQ.data.paise : undefined} />;
+}
+
+/** The tab itself (exported so tests render it with a fee). `fee`: paise, null = none set, undefined = not known. */
+export function EntriesView({ detail, fee }: { detail: CompetitionEventDetail; fee?: number | null | undefined }) {
+  const { actor } = useAdmin();
+  const caps = useCompetitionCaps();
+  const [unpaidOnly, setUnpaidOnly] = useState(false);
   const live = detail.entries.filter((e) => OPEN.has(e.status));
   const gone = detail.entries.filter((e) => !OPEN.has(e.status));
   const confirmed = live.filter((e) => e.status === 'confirmed').length;
+  const { noFee, words: feeWords } = feeSummary(live, fee);
+  const shown = caps.entryPayment && unpaidOnly && !noFee ? live.filter((e) => paymentOf(e) === 'pending') : live;
   const published = detail.draw !== null && detail.draw.status !== 'draft';
   return (
     <div className="flex flex-col gap-4">
@@ -36,7 +56,16 @@ export function EntriesTab({ detail }: { detail: CompetitionEventDetail }) {
       ) : <><AddEntry detail={detail} /><BulkEntries detail={detail} /></>}
       <section aria-labelledby="entries-h" className="flex flex-col gap-3">
         <H2 id="entries-h">Entries ({live.length})</H2>
-        {live.length === 0 ? <Empty>No entries yet.</Empty> : live.map((e) => <EntryCard key={e.id} e={e} detail={detail} />)}
+        {caps.entryPayment && live.length > 0 ? (
+          <>
+            <p className="ps-num text-small text-fg-muted" data-unpaid-count>{feeWords}{!noFee && features.registrations ? ` ${websiteFeeNote(actor.role === 'owner')}` : ''}</p>
+            {noFee ? null : <label className="ps-admin-row flex min-h-tap cursor-pointer items-center gap-3 px-3 py-2 font-medium">
+              <input type="checkbox" className="h-5 w-5" checked={unpaidOnly} onChange={(e) => setUnpaidOnly(e.target.checked)} />
+              Show only entries not paid
+            </label>}
+          </>
+        ) : null}
+        {live.length === 0 ? <Empty>No entries yet.</Empty> : shown.length === 0 ? <Empty>No entry is waiting for payment.</Empty> : shown.map((e) => <EntryCard key={e.id} e={e} detail={detail} noFee={noFee} />)}
       </section>
       {gone.length > 0 ? (
         <details className="ps-admin-row px-3 py-1">
@@ -50,9 +79,11 @@ export function EntriesTab({ detail }: { detail: CompetitionEventDetail }) {
   );
 }
 
-function EntryCard({ e, detail }: { e: CompetitionEntryDto; detail: CompetitionEventDetail }) {
+function EntryCard({ e, detail, noFee }: { e: CompetitionEntryDto; detail: CompetitionEventDetail; /** Nobody has to pay: "Not paid" is not shown. */ noFee: boolean }) {
   const { client, actor, notify, bump } = useAdmin();
+  const caps = useCompetitionCaps();
   const act = useAction();
+  const payment = paymentOf(e);
   const [seed, setSeed] = useState(e.seed === null ? '' : String(e.seed));
   // Follow the saved seed after a reload (the card is keyed by entry id, so it is not made again when only the seed changes).
   useEffect(() => setSeed(e.seed === null ? '' : String(e.seed)), [e.seed]);
@@ -69,6 +100,13 @@ function EntryCard({ e, detail }: { e: CompetitionEntryDto; detail: CompetitionE
     const r = await act.run(() => client.competitionSetEntry(actor, { entryId: e.id, status, seed: status === 'rejected' ? null : seedValue, reason: `Entry set to ${status} ${byRole(actor.role)}` }));
     setAsking(null);
     if (r) after(r.draftDrawCleared, text);
+  };
+  const setPayment = async (status: EntryPaymentStatus) => {
+    const words = PAYMENT_LABEL[status].toLowerCase();
+    const r = await act.run(() => client.competitionSetEntryPayment(actor, { entryId: e.id, status, reason: `Entry fee set to ${words} ${byRole(actor.role)}` }));
+    if (!r) return;
+    notify(`${name}: ${words}.`);
+    bump();
   };
   const saveSeed = async () => {
     const n = parseInRange(seed, COMP_LIMITS.seed);
@@ -98,6 +136,7 @@ function EntryCard({ e, detail }: { e: CompetitionEntryDto; detail: CompetitionE
       <p className="mt-3 flex flex-wrap gap-1.5">
         <Badge tone={e.status === 'confirmed' ? 'good' : 'neutral'}>{ENTRY_STATUS_LABEL[e.status]}</Badge>
         {e.seed !== null ? <Badge>{`Seed ${e.seed}`}</Badge> : null}
+        {caps.entryPayment && !(noFee && payment === 'pending') ? <Badge tone={payment === 'paid' ? 'good' : 'neutral'}>{PAYMENT_LABEL[payment]}</Badge> : null}
         {e.isProtected ? <Badge tone="warn">On the site: Protected player</Badge> : null}
       </p>
       {e.isProtected ? <p className="mt-1 text-small text-fg-muted">The website will show &quot;{publicEntryName(e)}&quot; for this entry{detail.event.isJunior ? ' (junior event)' : ''}.</p> : null}
@@ -117,6 +156,14 @@ function EntryCard({ e, detail }: { e: CompetitionEntryDto; detail: CompetitionE
         {e.status === 'pending' ? <Button small onClick={() => setAsking('reject')}>Reject</Button> : null}
         <Button small onClick={() => { setReason(''); setReasonError(null); setAsking('withdraw'); }}>Withdraw</Button>
       </div>
+      {caps.entryPayment ? (
+        <div role="group" aria-label={`Entry fee of ${name}`} className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+          <span className="text-small font-semibold text-heading">Entry fee</span>
+          {payment !== 'paid' ? <Button small onClick={() => void setPayment('paid')} busy={act.busy}>Mark as paid</Button> : null}
+          {payment !== 'waived' ? <Button small onClick={() => void setPayment('waived')} busy={act.busy}>Waive the fee</Button> : null}
+          {payment !== 'pending' ? <Button small onClick={() => void setPayment('pending')} busy={act.busy}>Mark as not paid</Button> : null}
+        </div>
+      ) : null}
       <ErrorText text={act.error} />
       {asking === 'reject' ? (
         <Confirm title={`Reject ${name}?`} body="The entry is taken off this event. It can be added again later." confirmLabel="Reject" danger busy={act.busy} onConfirm={() => void setStatus('rejected', null, 'Entry rejected.')} onCancel={() => setAsking(null)} />

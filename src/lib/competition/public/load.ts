@@ -5,7 +5,9 @@
 //    features.competitionPages is off), the site is empty: no tournament or event page is generated, and the fixed pages are not generated either
 //    (competitionFixedPaths in ../in-build.ts), so the build writes no competitions folder.
 //  - The strict build refuses the seed: CompetitionSampleNotice prints a Todo on every page built from it, so the release gate fails.
+import { withStateOpenDemo } from '../demo/merge';
 import { competitionInBuild, type EnvLike } from '../in-build';
+import { playerPagesInBuild } from '../players/in-build';
 import { buildCompetitionSite, type CompetitionSite } from './model';
 import { emptyCompetitionData, type CompetitionProvider } from './provider';
 import { competitionSeedProvider } from './seed';
@@ -44,6 +46,8 @@ export function loadCompetitionSite(): Promise<CompetitionSite> {
         data = await competitionSeedProvider.load();
         source = competitionSeedProvider.id;
       }
+      // the sample site also shows one large made-up tournament, so every kind of page has something on it
+      if (source === competitionSeedProvider.id) data = withStateOpenDemo(data, { playerPages: playerPagesInBuild() });
       // posters (D-139) come only from the real project's public bucket, never for the seed
       const supabaseUrl = source === 'supabase' ? (readEnv().PUBLIC_SUPABASE_URL ?? '').trim() || null : null;
       const site = buildCompetitionSite(data, { source, supabaseUrl });

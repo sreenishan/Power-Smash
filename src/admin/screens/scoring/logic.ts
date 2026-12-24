@@ -6,7 +6,7 @@
 // connection loses nothing. saveQueue/loadQueue can also keep them across a reload in a browser store passed in by the caller; the
 // screen passes none today, because the Privacy Policy says our pages store nothing in the browser (tests/legal/reality.test.ts):
 // that needs a policy sentence first (see docs/m5/integration/live.md).
-import type { LiveConsoleDto, LiveSnapshot, LiveTapDto, ScoreEventKind } from '../../../lib/admin/live-scoring/types';
+import type { LiveConsoleDto, LiveMatchSummaryDto, LiveSnapshot, LiveTapDto, ScoreEventKind } from '../../../lib/admin/live-scoring/types';
 import type { StoreResult } from '../../../lib/admin/types';
 import type { Side } from '../../../lib/competition/types';
 import type { LiveState } from '../../../lib/competition/scoring';
@@ -77,7 +77,7 @@ export function shownCues(m: ConsoleModel): string[] {
 }
 
 /** What the buttons may do now (the server checks again). */
-export function abilities(m: ConsoleModel): { point: boolean; undo: boolean; correct: boolean; firstServer: boolean; start: boolean; pause: boolean; resume: boolean; end: boolean } {
+export function abilities(m: ConsoleModel): { point: boolean; undo: boolean; correct: boolean; firstServer: boolean; start: boolean; pause: boolean; resume: boolean; end: boolean; walkover: boolean } {
   const t = shownTracked(m);
   const s = t?.state ?? null;
   const status = m.data.status;
@@ -91,6 +91,8 @@ export function abilities(m: ConsoleModel): { point: boolean; undo: boolean; cor
     pause: !m.needsReload && status === 'live' && m.queue.length === 0,
     resume: !m.needsReload && status === 'paused',
     end: !m.needsReload && (status === 'live' || status === 'paused') && m.queue.length === 0,
+    // a walkover is for a side that did not play: once a point is played it is a retirement
+    walkover: !blocked && ['scheduled', 'ready', 'live', 'paused'].includes(status) && m.queue.length === 0 && (s?.rallies.length ?? 1) === 0,
   };
 }
 
@@ -205,6 +207,7 @@ export const STATUS_WORDS: Readonly<Record<string, string>> = {
   live: 'Live',
   paused: 'Paused',
   completed: 'Finished, waiting for confirmation',
+  walkover: 'Walkover, waiting for confirmation',
   retired: 'Retired, waiting for confirmation',
   abandoned: 'Abandoned, waiting for confirmation',
 };
@@ -216,3 +219,144 @@ export const STATUS_REASON: Readonly<Record<'start' | 'pause' | 'resume' | 'end'
   resume: 'Resumed from the scoring console',
   end: 'Ended from the scoring console',
 };
+
+// ----------------------------------------------------------------------------- addresses (D-159)
+
+export interface ListFilter {
+  /** A tournament id or its slug; null = every tournament. */
+  tournament: string | null;
+  courtId: string | null;
+  show: ShowKind;
+}
+export const SHOW_KINDS = ['all', 'playing', 'next'] as const;
+export type ShowKind = (typeof SHOW_KINDS)[number];
+export const SHOW_LABEL: Readonly<Record<ShowKind, string>> = { all: 'All matches', playing: 'Being played now', next: 'Next up on each court' };
+export const NO_FILTER: ListFilter = { tournament: null, courtId: null, show: 'all' };
+
+export type ScoringView = { view: 'list'; filter: ListFilter } | { view: 'match'; matchId: string };
+
+const ADDRESS_PART = /^[A-Za-z0-9-]{1,120}$/;
+
+/** `#/scoring/match/<id>`, `#/scoring/tournament/<id or slug>?court=<id>&show=next`. Anything unreadable is the plain list (never throws). */
+export function parseScoringHash(hash: string): ScoringView {
+  const [path = '', query = ''] = hash.replace(/^#\/?/, '').split('?');
+  const [area, kind, id] = path.split('/').filter((p) => p !== '');
+  if (area !== 'scoring') return { view: 'list', filter: NO_FILTER };
+  const okId = id !== undefined && ADDRESS_PART.test(id) ? id : null;
+  if (kind === 'match' && okId) return { view: 'match', matchId: okId };
+  const q = new URLSearchParams(query);
+  const court = q.get('court') ?? '';
+  const show = SHOW_KINDS.find((s) => s === q.get('show')) ?? 'all';
+  return { view: 'list', filter: { tournament: kind === 'tournament' ? okId : null, courtId: ADDRESS_PART.test(court) ? court : null, show } };
+}
+
+export function scoringHash(v: ScoringView): string {
+  if (v.view === 'match') return `#/scoring/match/${v.matchId}`;
+  const q = new URLSearchParams();
+  if (v.filter.courtId) q.set('court', v.filter.courtId);
+  if (v.filter.show !== 'all') q.set('show', v.filter.show);
+  const tail = q.toString();
+  return `#/scoring${v.filter.tournament ? `/tournament/${v.filter.tournament}` : ''}${tail ? `?${tail}` : ''}`;
+}
+
+// ----------------------------------------------------------------------------- the match list
+
+type ListedMatch = LiveMatchSummaryDto;
+const inPlay = (m: Pick<ListedMatch, 'status'>): boolean => m.status === 'live' || m.status === 'paused';
+const timeOf = (m: Pick<ListedMatch, 'scheduledAt'>): number => {
+  const t = m.scheduledAt ? Date.parse(m.scheduledAt) : NaN;
+  return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
+};
+
+/** The matches being played first, then by time (no time last), then as the server sent them. */
+export function sortForScorer(list: readonly ListedMatch[]): ListedMatch[] {
+  const rank = (m: ListedMatch) => (m.status === 'live' ? 0 : m.status === 'paused' ? 1 : 2);
+  return list
+    .map((m, i) => ({ m, i, t: timeOf(m) }))
+    .sort((x, y) => rank(x.m) - rank(y.m) || (x.t === y.t ? x.i - y.i : x.t - y.t))
+    .map((x) => x.m);
+}
+
+/** The first match not started yet on every court, by its time. A match without a court or a time cannot be "next". */
+export function nextUp(list: readonly ListedMatch[]): ListedMatch[] {
+  const seen = new Set<string>();
+  return sortForScorer(list).filter((m) => {
+    if (inPlay(m) || !m.courtId || timeOf(m) === Number.POSITIVE_INFINITY || seen.has(m.courtId)) return false;
+    seen.add(m.courtId);
+    return true;
+  });
+}
+
+export function filterMatches(list: readonly ListedMatch[], f: { tournamentId: string | null; courtId: string | null; show: ShowKind }): ListedMatch[] {
+  const here = list.filter((m) => (f.tournamentId === null || m.tournamentId === f.tournamentId) && (f.courtId === null || m.courtId === f.courtId));
+  if (f.show === 'next') return nextUp(here);
+  return sortForScorer(f.show === 'playing' ? here.filter(inPlay) : here);
+}
+
+/** The courts of the listed matches, for the filter ("Court 1", with the tournament when two tournaments are listed). */
+export function courtChoices(list: readonly ListedMatch[]): { id: string; label: string }[] {
+  const many = new Set(list.map((m) => m.tournamentId)).size > 1;
+  const out = new Map<string, string>();
+  for (const m of list) if (m.courtId) out.set(m.courtId, `${m.courtLabel ?? 'Court'}${many ? `, ${m.tournamentName}` : ''}`);
+  return [...out].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }));
+}
+
+/** The tournament an address names, by id or by slug. null = not found (or not given to this person). */
+export function tournamentOf(key: string, list: readonly ListedMatch[], known: readonly { id: string; slug: string; name: string }[]): { id: string; name: string } | null {
+  const k = known.find((t) => t.id === key || t.slug === key);
+  if (k) return { id: k.id, name: k.name };
+  const m = list.find((x) => x.tournamentId === key);
+  return m ? { id: m.tournamentId, name: m.tournamentName } : null;
+}
+
+// ----------------------------------------------------------------------------- "-1" for one side
+
+export type MinusOne =
+  | { act: 'undo' }
+  /** Opens the correction form with this score; the scorer says who is serving, so nothing is corrected silently. */
+  | { act: 'fix'; a: number; b: number }
+  | { act: 'none' };
+
+/** What "-1" for a side means now: the plain undo when that side won the last rally, otherwise a correction to check first. */
+export function minusOne(m: ConsoleModel, side: Side): MinusOne {
+  const t = shownTracked(m);
+  const can = abilities(m);
+  if (!t) return { act: 'none' };
+  // the last thing recorded must be that side's rally: undoing a correction would take back the whole correction, not one point
+  if (t.hist.at(-1)?.kind === 'r' && t.state.lastRallyWinner === side) return can.undo ? { act: 'undo' } : { act: 'none' };
+  const cur = t.state.current;
+  if (!can.correct || !cur || (side === 'A' ? cur.a : cur.b) === 0) return { act: 'none' };
+  return { act: 'fix', a: cur.a - (side === 'A' ? 1 : 0), b: cur.b - (side === 'B' ? 1 : 0) };
+}
+
+/** The rules' own sentences say "side A"; the scorer reads the name. */
+export function withNames(text: string, names: Readonly<{ A: string; B: string }>): string {
+  return text.replace(/\bside ([AB])\b/gi, (_all, s: string) => names[s.toUpperCase() as Side]);
+}
+
+/** Two +1 taps this close together are one tap that bounced: no rally is that short. */
+export const DOUBLE_TAP_MS = 300;
+export const DOUBLE_TAP_TEXT = 'Two taps came at the same moment, so only one point was counted.';
+export const isDoubleTap = (lastAt: number | null, now: number): boolean => lastAt !== null && now >= lastAt && now - lastAt < DOUBLE_TAP_MS;
+
+// ----------------------------------------------------------------------------- sending again
+
+export interface RetryPlan {
+  key: string;
+  tries: number;
+  /** When this tap is sent again (ms since 1970). */
+  at: number;
+}
+
+/**
+ * When the first waiting tap is sent (again). `now` true = the connection just came back: at once. A new tap made meanwhile does not
+ * push the time back.
+ */
+export function planSend(head: Pick<PendingTap, 'key' | 'tries'>, prev: RetryPlan | null, nowMs: number, atOnce: boolean): RetryPlan {
+  if (head.tries === 0 || atOnce) return { key: head.key, tries: head.tries, at: nowMs };
+  if (prev && prev.key === head.key && prev.tries === head.tries) return prev;
+  return { key: head.key, tries: head.tries, at: nowMs + retryDelayMs(head.tries) };
+}
+
+/** Taps that would be lost by leaving this match now. */
+export const wouldBeLost = (m: ConsoleModel | null): number => (m && !m.needsReload ? m.queue.length : 0);

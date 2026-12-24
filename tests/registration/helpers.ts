@@ -3,10 +3,11 @@
 import { buildLeadConfig } from '../../src/lib/leads/config';
 import type { RateStore } from '../../src/lib/security/ratelimit';
 import { REGISTRATION_CONSENT } from '../../src/lib/registration/consent';
-import type { LookupOutcome, RegistrationStore, SubmitOutcome, SubmitRecord } from '../../src/lib/registration/store';
+import type { LookupOutcome, RegistrationStore, SubmitGroupOutcome, SubmitGroupRecord } from '../../src/lib/registration/store';
 
 export const NOW = new Date('2026-10-31T06:00:00.000Z');
 export const EVENT_ID = 'e0000000-0000-4000-8000-000000000001';
+export const EVENT_XD = 'e0000000-0000-4000-8000-000000000002';
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 export const FAKE = {
@@ -32,7 +33,7 @@ export function testConfig(over: Record<string, string> = {}) {
 
 export function body(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    eventId: EVENT_ID,
+    events: [{ eventId: EVENT_ID }],
     player1Name: 'Fake Reg Alpha',
     phone: '90000 00001',
     email: 'alpha@example.test',
@@ -71,9 +72,15 @@ export function memoryRateStore(): RateStore & { hits: Array<{ id: string; bucke
   };
 }
 
+/** The "created" answer of registration_submit_group for a record: the first event has a fee, the others none. */
+export function created(r: SubmitGroupRecord): SubmitGroupOutcome {
+  const items = r.events.map((e, i) => ({ eventId: e.eventId, feePaise: i === 0 ? 50_000 : null, category: i === 0 ? 'MS' : 'XD', ageGroup: null }));
+  return { outcome: 'created', ref: r.ref, items, totalPaise: items.length === 1 ? 50_000 : null };
+}
+
 /** A fake store that records every submit and answers with the given outcome (or the default "created"). */
-export function fakeStore(o: { lookup?: LookupOutcome; submit?: SubmitOutcome | ((r: SubmitRecord) => SubmitOutcome); throws?: boolean } = {}) {
-  const submitted: SubmitRecord[] = [];
+export function fakeStore(o: { lookup?: LookupOutcome; submit?: SubmitGroupOutcome | ((r: SubmitGroupRecord) => SubmitGroupOutcome); throws?: boolean } = {}) {
+  const submitted: SubmitGroupRecord[] = [];
   const store: RegistrationStore = {
     lookup: async () => {
       if (o.throws) throw new Error('db down');
@@ -84,7 +91,7 @@ export function fakeStore(o: { lookup?: LookupOutcome; submit?: SubmitOutcome | 
       submitted.push(r);
       const s = o.submit;
       if (typeof s === 'function') return s(r);
-      return s ?? { outcome: 'created', id: uuid(900), ref: r.ref, feePaise: 50_000, category: 'MS', ageGroup: null };
+      return s ?? created(r);
     },
   };
   return { store, submitted };

@@ -1,0 +1,60 @@
+---
+// /competitions/<tournament-slug>/live/: the courts of one tournament (D-159). Printed: the next matches of every court as of the page's
+// snapshot. The gated component (components/competition/live/LiveCourts.astro) then shows the match on every court, its score and the
+// fresh next matches without a website update. Built only while features.liveScores is on, like the tab that leads here (tabs.ts).
+// Names only through the page model and the live contract ("Protected player", D-012).
+import type { GetStaticPaths } from 'astro';
+import CalendarDays from '@lucide/astro/icons/calendar-days';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import Section from '../../../components/ui/Section.astro';
+import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
+import LiveCourts from '../../../components/competition/live/LiveCourts.astro';
+import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
+import { loadCompetitionSite } from '../../../lib/competition/public/load';
+import { tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import { COMPETITION_ROUTES, competitionLivePath } from '../../../lib/competition/public/paths';
+import type { CompetitionSource } from '../../../lib/competition/public/provider';
+import { liveScoresInBuild } from '../../../lib/live-scores/in-build';
+import { istDateOf } from '../../../lib/dates';
+import { titleWithBrand } from '../../../lib/seo';
+
+export const getStaticPaths = (async () => {
+  if (!liveScoresInBuild()) return [];
+  const site = await loadCompetitionSite();
+  return site.tournaments.map((t) => ({ params: { tournament: t.slug }, props: { t, source: site.source, generatedAt: site.generatedAt } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  t: CompetitionTournamentPage;
+  source: CompetitionSource;
+  generatedAt: string;
+}
+const { t, source, generatedAt } = Astro.props;
+const place = tournamentPlace(t);
+---
+<BaseLayout
+  title={titleWithBrand(`Live courts: ${t.name}`)}
+  description={`Court by court at ${t.name}: the match being played, its score and the next matches.`}
+  canonicalPath={competitionLivePath(t.slug)}
+  noindex={source === 'seed'}
+>
+  <CompetitionSampleNotice source={source} />
+  <PageHero
+    tone="dark"
+    eyebrow={t.name}
+    title="Live courts"
+    lead={place ? `${tournamentWhen(t)} · ${place}` : tournamentWhen(t)}
+    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.path }, { name: 'Live courts' }]}
+  >
+    <a class="ps-btn ps-btn-quiet ps-btn-lg" href={t.matchesPath} data-all-matches-link>
+      <CalendarDays size={20} aria-hidden="true" />Order of play
+    </a>
+  </PageHero>
+  <TournamentTabs tournament={t} current="live" />
+
+  <Section labelledBy="live-courts-title">
+    <h2 id="live-courts-title" class="sr-only">Courts</h2>
+    <LiveCourts tournamentId={t.id} matches={t.matches} snapshotDay={istDateOf(generatedAt) ?? ''} updated={updatedText(generatedAt)} />
+  </Section>
+</BaseLayout>
