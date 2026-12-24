@@ -131,7 +131,7 @@ export const features: LegalFeatures = {
   youtubeEmbeds: false,
   archivePages: false,
   competitionPages: true,
-  playerPages: false,
+  playerPages: true,
   organizerAccounts: false,
   registrations: false,
   liveScores: true,

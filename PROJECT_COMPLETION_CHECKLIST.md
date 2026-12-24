@@ -99,7 +99,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
    **2026-12-23, later:** migration 0034 (D-154: hiding a tournament takes its live matches off open score pages at once) applied in the SQL editor (fingerprint checked). Its self-check needed one fix first (Supabase's `realtime.send` adds an `id` to each message), then answered `ok`; no test rows left. Proven live: Hide took the live match off an open /scores/ page 0.7 s after Yes.
    **2026-12-23, later still:** migration 0035 (D-155, replace a player in a published draw) applied in the SQL editor (fingerprint checked); its self-check answered `ok` on its first run; afterwards 1 owner, no test rows or audit rows left.
    **2026-12-24:** migrations 0037 and 0038 (tournament platform, D-159 to D-162) applied in the SQL editor (fingerprints checked; the five functions they replace matched 0036 first). Both self-checks answered `ok` on their first run.
-   Two switches wait for a separate yes: registration (`features.registrations`, `REGISTRATION_ENABLED`, the switch in the admin; privacy wording by owner and lawyer first) and player pages (`features.playerPages` and the switch in the admin).
+   One switch waits for a separate yes: registration (`features.registrations`, `REGISTRATION_ENABLED`, the switch in the admin; privacy wording by owner and lawyer first). Player pages: website switch on (D-163, 2026-12-24); the owner presses the switch in the admin.
 3. Razorpay online entry fees: needs the owner's Razorpay account, KYC and keys (not started).
 4. Legal wording switches (posters, organizer details, saved drafts, Turnstile): owner and lawyer.
 5. G K N S / POWER SMASH organizer details: owner fills "Edit page details".
