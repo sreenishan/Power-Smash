@@ -65,6 +65,8 @@ const updated = updatedText(generatedAt);
 const showFlatEntries = e.groups.length === 0;
 // The draw band shows for a bracket, or for a knockout event still waiting for its draw; the bands below alternate around it.
 const hasDraw = e.bracket !== null || (e.format === 'knockout' && e.groups.length === 0);
+// D-165: a published knockout draw opens the page, above the entry list; a draw still to come, or one after groups, keeps its place below
+const drawFirst = e.bracket !== null && showFlatEntries;
 // D-149: share text holds the event, the tournament and the address only (no player name)
 const shareText = `${e.title}, ${t.name}: draw and results on Power Smash ${absoluteUrl(e.path, Astro.site ?? Astro.url)}`;
 // D-159: no Register button once the last day to register is over, the tournament has started, or it is cancelled or postponed
@@ -112,9 +114,16 @@ const showResults = results.length > 0 || inGroups.size === 0;
     </Section>
   )}
 
-  {showFlatEntries && (
-    <Section labelledBy="entries-title">
+  {drawFirst && (
+    <Section>
       {e.junior && <JuniorNote class="mb-10" text="This is a junior event. To protect young players, no player is named on this page." />}
+      <BracketView title={e.format === 'groups_knockout' ? 'Knockout stage' : 'Draw'} rounds={e.bracket ?? []} printTitle={`${t.name}: ${e.title} · ${tournamentWhen(t)}${updated ? ` · ${updated}` : ''}`} id="draw" />
+    </Section>
+  )}
+
+  {showFlatEntries && (
+    <Section tone={drawFirst ? 'surface' : 'default'} labelledBy="entries-title">
+      {e.junior && !drawFirst && <JuniorNote class="mb-10" text="This is a junior event. To protect young players, no player is named on this page." />}
       <SectionHeading id="entries-title" title="Entries" />
       <div class="mt-8">
         {e.drawPublished ? (
@@ -137,7 +146,7 @@ const showResults = results.length > 0 || inGroups.size === 0;
         Only confirmed results count.
       </p>
       <div class="mt-6"><PrintButton part="groups" label={e.groups.length === 1 ? 'Print the group' : 'Print the groups'} /></div>
-      <div class="mt-8 grid max-w-4xl gap-10" data-print-region="groups">
+      <div class="mt-8 grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-10" data-print-region="groups">
         <p data-print-title>{t.name}: {e.title} · {tournamentWhen(t)}{updated && ` · ${updated}`}</p>
         {e.groups.map((g) => (
           <div data-group={g.label}>
@@ -149,7 +158,7 @@ const showResults = results.length > 0 || inGroups.size === 0;
     </Section>
   )}
 
-  {hasDraw && (
+  {hasDraw && !drawFirst && (
     <Section tone="surface">
       <BracketView title={e.format === 'groups_knockout' ? 'Knockout stage' : 'Draw'} rounds={e.bracket ?? []} printTitle={`${t.name}: ${e.title} · ${tournamentWhen(t)}${updated ? ` · ${updated}` : ''}`} id="draw" />
     </Section>

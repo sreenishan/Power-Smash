@@ -591,6 +591,9 @@ function engineBracket(
   // Every confirmed stored knockout result must sit in the derived tree; otherwise the tree would contradict the results list.
   if (koMatches.some((m) => isConfirmedResult(m) && !applied.has(m.id))) return null;
   if (everyStored && koMatches.some((m) => m.side_a_entry && m.side_b_entry && !placed.has(m.id))) return null;
+  // D-165: the first round carries the line numbers of the draw sheet (its matches stand in draw order)
+  const firstRound = [...rounds.values()][0] ?? [];
+  if (firstRound.length * 2 === lines.length) firstRound.forEach((m, i) => { m.lines = [i * 2 + 1, i * 2 + 2]; });
   return [...rounds.entries()].map(([code, matches]) => ({ code, matches }));
 }
 

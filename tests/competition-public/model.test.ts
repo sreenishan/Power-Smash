@@ -142,6 +142,9 @@ describe('knockout draw', () => {
   it('shows the whole tree from the draw lines: quarter-finals, semi-finals, final', () => {
     expect(cols.map((c) => c.code)).toEqual(['QF', 'SF', 'F']);
     expect(cols[0]!.matches).toHaveLength(4);
+    // D-165: the line numbers of the draw sheet, in the first round only
+    expect(cols[0]!.matches.map((m) => m.lines)).toEqual([[1, 2], [3, 4], [5, 6], [7, 8]]);
+    expect(cols.slice(1).flatMap((c) => c.matches).every((m) => m.lines === undefined)).toBe(true);
   });
 
   it('byes advance without a match', () => {

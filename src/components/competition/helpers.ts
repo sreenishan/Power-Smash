@@ -324,6 +324,8 @@ export interface BracketMatchView {
   matchNumber?: number | null;
   /** Court label as stored ("1", "Centre court"); shown only when set. */
   court?: string | number | null;
+  /** D-165: the two line numbers of a first-round match in the published draw (1 and 2, 3 and 4 ...); left out in every other match. */
+  lines?: readonly [number, number];
 }
 
 export interface BracketRoundView {
@@ -346,19 +348,41 @@ export function bracketColumns(rounds: readonly BracketRoundView[] | null | unde
     .map(({ r }) => ({ code: r.code, label: roundLabel(r.code) || r.code, matches: [...r.matches] }));
 }
 
-/** "Sat, 26 Sept, 4:05 pm · Court 1" under a bracket match: only what is known (time, court, both or neither = ''). */
-export function bracketWhenWhere(m: Pick<BracketMatchView, 'startsAt' | 'court'>): string {
-  const parts: string[] = [];
-  if (isZonedInstant(m.startsAt)) {
-    try {
-      parts.push(formatMatchSlotIst(m.startsAt));
-    } catch {
-      // unreadable: leave the time out
-    }
+/** "Sat, 26 Sept, 4:05 pm" for the foot of a bracket match; '' when the time is not known. */
+export function bracketWhen(m: Pick<BracketMatchView, 'startsAt'>): string {
+  if (!isZonedInstant(m.startsAt)) return '';
+  try {
+    return formatMatchSlotIst(m.startsAt);
+  } catch {
+    return ''; // unreadable: leave the time out
   }
+}
+
+/** "Court 1" for the foot of a bracket match; '' when no court is set. */
+export function bracketWhere(m: Pick<BracketMatchView, 'court'>): string {
   const hasCourt = (typeof m.court === 'number' && Number.isFinite(m.court)) || (typeof m.court === 'string' && m.court.trim() !== '');
-  if (hasCourt) parts.push(courtText(m.court));
-  return parts.join(' · ');
+  return hasCourt ? courtText(m.court) : '';
+}
+
+/** "Sat, 26 Sept, 4:05 pm · Court 1": only what is known (time, court, both or neither = ''). */
+export function bracketWhenWhere(m: Pick<BracketMatchView, 'startsAt' | 'court'>): string {
+  return [bracketWhen(m), bracketWhere(m)].filter((x) => x !== '').join(' · ');
+}
+
+/**
+ * D-165: the words at the foot of a bracket match. A played match needs none (the scores and the winner's dot say it) and a coming one
+ * shows its time; everything else is written out. A finished match without a confirmed result says so.
+ */
+export function bracketFootText(m: BracketMatchView): string {
+  const note = outcomeNote(m.status);
+  if (note) return note;
+  const status = m.status ?? 'scheduled';
+  if (status === 'completed') {
+    const decided = isWinner('A', m.winner, m.status) || isWinner('B', m.winner, m.status);
+    return !decided && displayGames(m.games).length === 0 ? 'Result to be confirmed' : '';
+  }
+  if (status === 'scheduled') return bracketWhen(m) ? '' : TIME_TBC_LABEL;
+  return statusText(status);
 }
 
 /** A bye line: one side real, the other a bye. Shown as "advances without a match", never with a score or a winner mark. */
