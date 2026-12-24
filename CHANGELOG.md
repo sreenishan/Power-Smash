@@ -12,6 +12,7 @@ Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is part
 
 - **The draw looks like a tournament draw sheet and comes first on an event's page.** Rounds stand side by side, joined by lines. Each match is a card: partners on their own lines, the seed behind the name, a dot for the winner, the score of every game, and a shaded bar with the time and court. The first round shows the draw's line numbers. The entry list is now below the draw.
 - On a phone, an event with groups no longer makes the page wider than the screen, and a large printed draw no longer ends with a blank sheet.
+- A match still waiting for a player, such as the final, shows its time and court in the draw as soon as they are set.
 
 ### Changed (2026-12-24, deploy tool)
 

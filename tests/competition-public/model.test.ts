@@ -147,6 +147,23 @@ describe('knockout draw', () => {
     expect(cols.slice(1).flatMap((c) => c.matches).every((m) => m.lines === undefined)).toBe(true);
   });
 
+  it('D-165: a match still waiting for a player shows its saved time and court, and never those of another match', () => {
+    const raw = seedCompetitionData();
+    const base = raw.matches.find((m) => m.event_id === 'ce-ms')!;
+    const open = { ...base, status: 'scheduled' as const, winner_side: null, side_a_entry: null, side_b_entry: null };
+    const others = raw.matches.filter((m) => m.event_id !== 'ce-ms' || m.round_code !== 'F');
+    const cards = (extra: (typeof raw.matches)[number][]) => {
+      const site = buildCompetitionSite({ ...raw, matches: [...others, ...extra] }, { source: 'seed' });
+      const e = site.tournaments.flatMap((t) => t.events).find((x) => x.id === 'ce-ms')!;
+      return bracketColumns(e.bracket ?? []).find((c) => c.code === 'F')!.matches[0]!;
+    };
+    const final = { ...open, id: 'zz-final', match_number: 90, round_code: 'F' as const, scheduled_at: '2026-12-27T05:20:00Z', court_label: '1' };
+    expect(cards([final])).toMatchObject({ startsAt: '2026-12-27T05:20:00Z', court: '1' });
+    // two stored finals: nothing says which one it is
+    expect(cards([final, { ...final, id: 'zz-final-2', match_number: 91 }]).startsAt).toBeUndefined();
+    expect(cards([]).startsAt).toBeUndefined();
+  });
+
   it('byes advance without a match', () => {
     const summaries = cols[0]!.matches.map(bracketMatchSummary);
     expect(summaries[0]).toBe('[1] Demo Karthik R (Demo Smash Academy) advances without a match (bye)');
@@ -160,7 +177,7 @@ describe('knockout draw', () => {
     expect(sf[0]).toBe('[1] Demo Karthik R (Demo Smash Academy) versus Protected player, winner [1] Demo Karthik R, score 21-12, 21-15, Sat, 7 Nov, 3:00 pm, Court 1');
     // the second semi-final waits for its result to be confirmed: no winner, no score
     expect(sf[1]).toBe('Mock Siva P versus [2] Mock Bala S (Sample Shuttle Club), completed, Sat, 7 Nov, 3:00 pm, Court 2');
-    expect(bracketMatchSummary(cols[2]!.matches[0]!)).toBe('[1] Demo Karthik R (Demo Smash Academy) versus To be decided, scheduled');
+    expect(bracketMatchSummary(cols[2]!.matches[0]!)).toBe('[1] Demo Karthik R (Demo Smash Academy) versus To be decided, scheduled, Sun, 8 Nov, 4:00 pm, Centre court');
   });
 
   it('groups then knockout: one table per group and the knockout stage as stored', () => {
