@@ -78,6 +78,9 @@ describe('competition page sources', () => {
     const src = read(join(DIR, '[tournament]', '[event].astro'));
     expect(src).toContain('const showFlatEntries = e.groups.length === 0;');
     expect(src).toMatch(/\{showFlatEntries && \(/);
+    // D-165: a published draw stands above the entry list
+    expect(src).toContain('const drawFirst = e.bracket !== null && showFlatEntries;');
+    expect(src.indexOf('{drawFirst && (')).toBeLessThan(src.indexOf('{showFlatEntries && ('));
     expect(src).not.toContain('labelledBy="draw-heading"');
   });
 

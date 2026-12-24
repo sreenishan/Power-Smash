@@ -2020,3 +2020,9 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - Before, it saved only the age. The player stayed provisional and hidden, and no admin button changed that, so every name in draws and results read "Protected player" and no player page could appear.
 - Now the same button also clears the provisional mark and makes the name public (`admin_update_player`, no new migration). An adult confirmed earlier can be selected and confirmed once more, which publishes the name.
 - Unchanged: under 18 confirmed, age not known, merged and taken-down players are never named; junior events name nobody (D-012). The database trigger enforces it whatever the admin sends. Undo hides the name again.
+
+## D-165 The draw in draw-sheet layout, first on the event page (2026-12-24; amends the card of D-151 and D-156)
+- The owner showed a well-known draw layout as the reference. Ours follows its structure in the Power Smash colours: line numbers in the first round, one line per partner, the seed behind the name, a dot for the winner, a shaded foot with time and court.
+- "Completed" and "Scheduled" are no longer printed on a card: the scores and the time say it. Walkover, retired, in progress, postponed and "Result to be confirmed" still are. Screen readers keep the full sentence, and the winner is also bold, so nothing rests on colour alone.
+- The line numbers come from the published draw only (`lines` in `engineBracket`); rounds shown as stored get none. Clubs and districts follow the rules of D-156 and D-159, the district only in the first round.
+- A published knockout draw stands above the entry list. After groups, the knockout keeps its place below the groups.

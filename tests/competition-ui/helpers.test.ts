@@ -8,8 +8,12 @@ import {
   PROTECTED_LABEL,
   RANKING_LABEL,
   TBD_LABEL,
+  TIME_TBC_LABEL,
   bracketColumns,
+  bracketFootText,
   bracketMatchSummary,
+  bracketWhen,
+  bracketWhere,
   bracketRoundRank,
   courtText,
   displayGames,
@@ -441,5 +445,26 @@ describe('component sources (markup only, safe)', () => {
   it('helpers.ts has no clock or randomness', () => {
     const src = readFileSync(join(dir, 'helpers.ts'), 'utf8');
     expect(src).not.toMatch(/Date\.now\(|Math\.random\(|new Date\(\)/);
+  });
+});
+
+describe('the foot of a bracket match (D-165)', () => {
+  const m = { id: 'm', a: { kind: 'tbd' as const }, b: { kind: 'tbd' as const } };
+  const at = '2026-12-24T02:20:00Z';
+  it('time and court apart, each only when known', () => {
+    expect(bracketWhen({ startsAt: at })).toContain('7:50');
+    expect(bracketWhen({ startsAt: '2026-12-24' })).toBe('');
+    expect(bracketWhere({ court: '1' })).toBe('Court 1');
+    expect(bracketWhere({ court: ' ' })).toBe('');
+  });
+  it('is silent for a played or timed match and writes everything else out', () => {
+    expect(bracketFootText({ ...m, status: 'completed', winner: 'A', games: [{ a: 21, b: 3 }] })).toBe('');
+    expect(bracketFootText({ ...m, status: 'completed', winner: null, games: [] })).toBe('Result to be confirmed');
+    expect(bracketFootText({ ...m, status: 'scheduled', startsAt: at })).toBe('');
+    expect(bracketFootText({ ...m, status: 'scheduled' })).toBe(TIME_TBC_LABEL);
+    expect(bracketFootText({ ...m })).toBe(TIME_TBC_LABEL);
+    expect(bracketFootText({ ...m, status: 'walkover', winner: 'A' })).toBe('Walkover');
+    expect(bracketFootText({ ...m, status: 'live', startsAt: at })).toBe('In progress');
+    expect(bracketFootText({ ...m, status: 'postponed', startsAt: at })).toBe('Postponed');
   });
 });
