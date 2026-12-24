@@ -88,12 +88,30 @@ describe('supabase admin store', () => {
   });
 
   it('bulk confirm filters out minor_confirmed, merged and already-adult players before the RPC', async () => {
-    const { calls, f } = fake({ players: [player(P1, 'A One', 'adult_confirmed'), player(P2, 'B Two', 'unknown'), player(P4, 'C Four', 'minor_confirmed')] });
+    const { calls, f } = fake({ players: [player(P1, 'A One', 'adult_confirmed', { visibility: 'public' }), player(P2, 'B Two', 'unknown'), player(P4, 'C Four', 'minor_confirmed')] });
     const r = await store(f).confirmAdultBulk(ACTOR, { playerIds: [P1, P2, P4], evidence: 'owner knows', reason: 'bulk' });
     expect(r.ok && r.data.result.confirmed).toEqual([P2]);
     expect(r.ok && r.data.result.rejected.map((x) => x.code).sort()).toEqual(['ALREADY_ADULT', 'MINOR_CONFIRMED_NEEDS_AGE_PROOF']);
-    expect(rpcCalls(calls)).toHaveLength(1);
+    expect(rpcCalls(calls)).toHaveLength(2);
     expect(rpcCalls(calls)[0]!.body).toMatchObject({ p_player_ids: [P2], p_status: 'adult_confirmed' });
+    // D-164: then, and only for that player, the name goes public
+    expect(rpcCalls(calls)[1]!.url).toContain('/rpc/admin_update_player');
+    expect(rpcCalls(calls)[1]!.body).toEqual({ p_actor: ACTOR.userId, p_player: P2, p_changes: { is_provisional: false, visibility: 'public', noindex: false }, p_reason: 'bulk' });
+  });
+
+  it('confirming an adult whose name never reached the website only publishes the name (D-164)', async () => {
+    const { calls, f } = fake({ players: [player(P1, 'A One', 'adult_confirmed', { is_provisional: true })] });
+    const r = await store(f).confirmAdultBulk(ACTOR, { playerIds: [P1], evidence: 'owner knows', reason: 'bulk' });
+    expect(r.ok && r.data.result.confirmed).toEqual([P1]);
+    expect(r.ok && r.data.undo).toBeUndefined();
+    expect(rpcCalls(calls).map((c) => c.url.split('/').pop())).toEqual(['admin_update_player']);
+  });
+
+  it('a player who was taken down is never confirmed or named, by id or by name (D-014)', async () => {
+    const { calls, f } = fake({ players: [player(P1, 'A One', 'adult_confirmed'), player(P2, 'B Two', 'unknown')], suppression: [{ kind: 'player_id', value: P1 }, { kind: 'name_normalized', value: 'b two' }] });
+    const r = await store(f).confirmAdultBulk(ACTOR, { playerIds: [P1, P2], evidence: 'owner knows', reason: 'bulk' });
+    expect(r.ok && r.data.result).toEqual({ confirmed: [], rejected: [{ id: P1, code: 'SUPPRESSED' }, { id: P2, code: 'SUPPRESSED' }] });
+    expect(rpcCalls(calls)).toHaveLength(0);
   });
 
   it('bulk confirm with nothing eligible makes no RPC call', async () => {

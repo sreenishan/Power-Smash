@@ -8,6 +8,10 @@ Update this file in every vertical slice (spec section 0 rule 11). Write for the
 
 Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is partly done and Milestone M1 (the money pages and the enquiry funnel) is built and reviewed, both as of 2026-10-21. As of 2026-10-22 the code for Milestone M2 (archive engine: sync, parser, identity, database, public pages, minimal admin) and a large part of Milestone M3 (admin screens, sponsor placements, QR posters, two new forms) is also built and reviewed by three reviewers (41 findings), but only against pretend services and a local database. Three independent reviewers found 58 problems in M1 and the fixes are in (the list is under "Fixed"); a retest confirmed 48 fixed, 1 accepted, 4 waiting for an owner decision and 5 still open, and raised 15 new minor findings (`docs/SPEC_AUDIT.md` section 9). Nothing here is public: there is no deployment, no commit yet and no live page, and no real account, secret or message was used. The "Not done yet" list at the end says what is still waiting for you or for a deploy.
 
+### Fixed (2026-12-24, player names)
+
+- **"Confirm as adult" now puts the player's name on the website.** Before, it saved only the age, so every player in draws and results was shown as "Protected player" and no player page could appear. For players you confirmed earlier, select them and press "Confirm as adult" once more, then "Update the website". Juniors, players whose age is not known and players you have taken down stay protected.
+
 ### Changed (2026-12-24, player pages)
 
 - **Player pages are switched on in the website**, after the lawyer's approval. The Privacy Policy has a new paragraph about them and a new date. Pages appear once you press "Switch player pages on" in Settings and a published draw has confirmed adults.

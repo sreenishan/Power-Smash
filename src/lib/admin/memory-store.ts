@@ -1038,8 +1038,14 @@ export class MemoryAdminStore implements AdminClient {
         result.rejected.push({ id, code: ok.code });
         continue;
       }
+      if (isSuppressed(this.state.suppressions.filter((x) => x.releasedAt === null), { playerId: p.id, name: p.displayName })) {
+        result.rejected.push({ id, code: 'SUPPRESSED' });
+        continue;
+      }
       if (p.ageStatus === 'unknown' || p.ageStatus === 'minor_suspected') undo.push({ id, status: p.ageStatus });
       p.ageStatus = 'adult_confirmed';
+      p.provisional = false; // D-164: a confirmed adult is named on the website
+      p.visibility = 'public';
       result.confirmed.push(id);
     }
     if (result.confirmed.length > 0) {
@@ -1209,7 +1215,10 @@ export class MemoryAdminStore implements AdminClient {
       for (const e of d.entries) {
         const p = this.state.identity.players.find((x) => x.id === e.id);
         // undo only ever restores a protected status (the schema excludes adult_confirmed): it can never lift protection
-        if (p && p.mergedInto === null) p.ageStatus = e.status;
+        if (p && p.mergedInto === null) {
+          p.ageStatus = e.status;
+          p.visibility = 'hidden'; // the database trigger does the same: a protected player is never public
+        }
       }
       this.audit(actor, 'players.restore_age', 'player', null, `undo (${d.entries.length} players)`);
       this.markDirty();

@@ -83,6 +83,9 @@ describe('status rules (D-012)', () => {
     expect(canConfirmAdult(player({ id: A, displayName: 'x y', ageStatus: 'unknown', consentStatus: 'withdrawn' }))).toMatchObject({ ok: false });
     expect(canConfirmAdult(player({ id: A, displayName: 'x y', ageStatus: 'unknown', mergedInto: B }))).toMatchObject({ ok: false });
     expect(canConfirmAdult(player({ id: A, displayName: 'x y' }))).toMatchObject({ ok: false });
+    // D-164: an adult whose name is not public yet may be confirmed again, which publishes it
+    expect(canConfirmAdult(player({ id: A, displayName: 'x y', provisional: true }))).toEqual({ ok: true });
+    expect(canConfirmAdult(player({ id: A, displayName: 'x y', visibility: 'hidden' }))).toEqual({ ok: true });
   });
 });
 

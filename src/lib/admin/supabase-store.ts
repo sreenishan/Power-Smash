@@ -18,7 +18,7 @@ import { slugOptionsFor, submissionPreview, type SubmissionPayload, type Submiss
 import { NEW_TOURNAMENT_DUPLICATE, newPlayerRecord, newTournamentRecord, newTournamentSlugOptions } from './owner-setup';
 import { changedPermissionFields, NO_PERMISSION, validatePermission, type FilmingPermission, type PermissionStatus } from './filming-permission';
 import type { PlayerRow, SuppressionKind, VideoRow, AdminRpcArgs, EmergencyHideResult } from '../archive/types';
-import { findPossibleDuplicates, canConfirmAdult, MAX_BULK_CONFIRM, planMerge, type IdAlias, type IdPlayer } from '../identity';
+import { findPossibleDuplicates, canConfirmAdult, isSuppressed, MAX_BULK_CONFIRM, planMerge, type IdAlias, type IdPlayer } from '../identity';
 import { chooseSlug } from '../identity/operations';
 import { nameKey, normalizeName } from '../parser/normalize';
 import { products as contentProducts } from '../../content/products';
@@ -847,7 +847,9 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
         if (ids.length > MAX_BULK_CONFIRM) return failResult('INVALID');
         const rows = await loadPlayers(ids);
         const byId = new Map(rows.map((r) => [r.id, r]));
+        const sup = (await select<{ kind: SuppressionKind; value: string }>('suppression', 'select=kind,value&released_at=is.null&limit=5000')).map((s) => ({ kind: s.kind, key: s.value }));
         const eligible: string[] = [];
+        const toConfirm: string[] = []; // the age is not confirmed yet; the others are adults whose name never reached the website
         const undo: { id: string; status: 'unknown' | 'minor_suspected' }[] = [];
         const rejected: { id: string; code: string }[] = [];
         for (const id of ids) {
@@ -856,15 +858,28 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
             rejected.push({ id, code: 'NOT_FOUND' });
             continue;
           }
-          const d = canConfirmAdult(toIdPlayer(r));
+          const p = toIdPlayer(r);
+          const d = canConfirmAdult(p);
           if (!d.ok) rejected.push({ id, code: d.code });
+          else if (isSuppressed(sup, { playerId: p.id, name: p.displayName })) rejected.push({ id, code: 'SUPPRESSED' });
           else {
             eligible.push(id);
+            if (r.age_status !== 'adult_confirmed') toConfirm.push(id);
             if (r.age_status === 'unknown' || r.age_status === 'minor_suspected') undo.push({ id, status: r.age_status });
           }
         }
-        if (eligible.length > 0) {
-          await rpc('admin_set_age_status', { p_actor: actor.userId, p_player_ids: eligible, p_status: 'adult_confirmed', p_evidence: input.evidence, p_reason: input.reason } satisfies AdminRpcArgs['admin_set_age_status']);
+        if (toConfirm.length > 0) {
+          await rpc('admin_set_age_status', { p_actor: actor.userId, p_player_ids: toConfirm, p_status: 'adult_confirmed', p_evidence: input.evidence, p_reason: input.reason } satisfies AdminRpcArgs['admin_set_age_status']);
+        }
+        // D-164: the age alone names nobody. A confirmed adult also stops being provisional and becomes public. The database trigger keeps
+        // anyone who is not a confirmed adult, was merged or was taken down hidden whatever is sent here. When a call fails the name stays
+        // hidden, and confirming the same player again finishes the job.
+        for (let i = 0; i < eligible.length; i += 8) {
+          await Promise.all(
+            eligible.slice(i, i + 8).map((id) =>
+              rpc('admin_update_player', { p_actor: actor.userId, p_player: id, p_changes: { is_provisional: false, visibility: 'public', noindex: false }, p_reason: input.reason } satisfies AdminRpcArgs['admin_update_player']),
+            ),
+          );
         }
         return okResult({ result: { confirmed: eligible, rejected }, undo: undo.length ? ({ kind: 'restore_age', entries: undo } as UndoDescriptor) : undefined });
       }),

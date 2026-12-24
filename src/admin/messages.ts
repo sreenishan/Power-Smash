@@ -34,11 +34,14 @@ export const AGE_LABEL = {
 } as const;
 
 export const AGE_EXPLAIN = {
-  adult_confirmed: 'Has a public profile page.',
+  adult_confirmed: 'Named on the website in published draws and results.',
   unknown: 'Protected: no profile page, no photo or bio.',
   minor_suspected: 'Protected: hidden from the public site.',
   minor_confirmed: 'Protected: hidden from the public site.',
 } as const;
+
+/** A confirmed adult whose name is still not public (confirmed before D-164, or shown again after a takedown). */
+export const ADULT_NOT_SHOWN = 'The name is not on the website yet. Select the player and press "Confirm as adult" to show it.';
 
 export const MODE_LABEL = {
   noindex_minimal: 'Minimal page (hidden from Google)',

@@ -137,10 +137,13 @@ describe('privileged actions', () => {
     expect(body.data.result.confirmed).toEqual([SEED.p3]);
     expect(body.data.result.rejected).toEqual(expect.arrayContaining([{ id: SEED.p4, code: 'MINOR_CONFIRMED_NEEDS_AGE_PROOF' }, { id: SEED.p1, code: 'ALREADY_ADULT' }]));
     expect(body.data.undo.entries).toEqual([{ id: SEED.p3, status: 'unknown' }]);
+    // D-164: confirmed = named on the website; undo hides the name again
+    expect(s.store.state.identity.players.find((p) => p.id === SEED.p3)).toMatchObject({ provisional: false, visibility: 'public' });
+    expect(s.store.state.identity.players.find((p) => p.id === SEED.p4)!.visibility).toBe('hidden');
     const bad = await s.call('undo', { descriptor: { kind: 'restore_age', entries: [{ id: SEED.p3, status: 'adult_confirmed' }] } });
     expect(bad.status).toBe(400);
     await s.call('undo', { descriptor: body.data.undo });
-    expect(s.store.state.identity.players.find((p) => p.id === SEED.p3)!.ageStatus).toBe('unknown');
+    expect(s.store.state.identity.players.find((p) => p.id === SEED.p3)).toMatchObject({ ageStatus: 'unknown', visibility: 'hidden' });
     expect((await s.call('players.confirmAdult', { playerIds: Array.from({ length: 201 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`), evidence: 'abc', reason: 'abc' })).status).toBe(400);
   });
   it('split inherits protection and keeps the new person hidden', async () => {
