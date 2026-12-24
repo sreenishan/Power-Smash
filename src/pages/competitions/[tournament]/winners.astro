@@ -1,0 +1,90 @@
+---
+// /competitions/<tournament-slug>/winners/: the medals of every decided category, in words: Gold, Silver, Bronze (D-159). Built only when at
+// least one category has settled places (hasWinnersTab, like its tab). A junior category has no podium in the page model: one line says that
+// young players are not named. Names only through the model (protect.ts, D-012).
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import Section from '../../../components/ui/Section.astro';
+import Medal from '@lucide/astro/icons/medal';
+import Trophy from '@lucide/astro/icons/trophy';
+import JuniorNote from '../../../components/competition/JuniorNote.astro';
+import { sideName } from '../../../components/competition/helpers';
+import { competitionWinnersPath } from '../../../lib/competition/public/paths';
+import { medalRows } from '../../../lib/competition/public/podium';
+import { hasWinnersTab } from '../../../lib/competition/public/tabs';
+import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
+import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
+import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
+import { loadCompetitionSite } from '../../../lib/competition/public/load';
+import { tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import type { CompetitionSource } from '../../../lib/competition/public/provider';
+import { COMPETITION_ROUTES } from '../../../lib/urls';
+import { titleWithBrand } from '../../../lib/seo';
+
+export const getStaticPaths = (async () => {
+  const site = await loadCompetitionSite();
+  return site.tournaments.filter(hasWinnersTab).map((t) => ({ params: { tournament: t.slug }, props: { t, source: site.source, generatedAt: site.generatedAt } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  t: CompetitionTournamentPage;
+  source: CompetitionSource;
+  generatedAt: string;
+}
+const { t, source, generatedAt } = Astro.props;
+const updated = updatedText(generatedAt);
+const place = tournamentPlace(t);
+const decided = t.events.filter((e) => e.podium !== null);
+const open = t.events.filter((e) => e.podium === null && !e.junior);
+const juniors = t.events.filter((e) => e.junior);
+const players = (name: string): string[] => name.split(' / ');
+---
+<BaseLayout
+  title={titleWithBrand(`Winners: ${t.name}`)}
+  description={`Gold, silver and bronze in every decided category of ${t.name}.`}
+  canonicalPath={competitionWinnersPath(t.slug)}
+  noindex={source === 'seed'}
+>
+  <CompetitionSampleNotice source={source} />
+  <PageHero
+    tone="dark"
+    eyebrow={t.name}
+    title="Winners"
+    lead={place ? `${tournamentWhen(t)} · ${place}` : tournamentWhen(t)}
+    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.path }, { name: 'Winners' }]}
+  />
+  <TournamentTabs tournament={t} current="winners" />
+  <TournamentStatusNotice status={t.status} />
+
+  <Section labelledBy="winners-title">
+    <h2 id="winners-title" class="sr-only">Winners by category</h2>
+    {updated && <p class="mb-6 text-small text-fg-muted ps-num" data-updated-note>{updated}.</p>}
+    <ul class="grid gap-4 sm:gap-6 lg:grid-cols-2" data-winners>
+      {decided.map((e) => (
+        <li>
+          <article class="ps-card h-full p-5" data-winners-event={e.code}>
+            <h3 class="text-h4"><a href={e.path} class="text-heading">{e.title}</a></h3>
+            <dl class="mt-4 grid gap-3">
+              {medalRows(e.podium!).map((r) => (
+                <div class="flex items-start gap-3 border-t border-line pt-3" data-medal={r.medal.toLowerCase()}>
+                  <span class="ps-icon-tile shrink-0">{r.medal === 'Gold' ? <Trophy size={20} aria-hidden="true" /> : <Medal size={20} aria-hidden="true" />}</span>
+                  <div class="min-w-0 [overflow-wrap:anywhere]">
+                    <dt class="text-small font-bold uppercase tracking-wider text-fg-muted">{r.medal} · {r.place}</dt>
+                    <dd class:list={['mt-0.5 text-heading', r.medal === 'Gold' ? 'text-h4 font-extrabold' : 'font-semibold']}>
+                      {players(sideName(r.players)).map((p, i, all) => <span class="sm:whitespace-nowrap">{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}
+                    </dd>
+                  </div>
+                </div>
+              ))}
+            </dl>
+          </article>
+        </li>
+      ))}
+    </ul>
+    {open.length > 0 && (
+      <p class="mt-8 max-w-3xl text-fg-muted" data-winners-open>Not decided yet: {open.map((e, i) => <>{i > 0 && ', '}<a href={e.path}>{e.title}</a></>)}.</p>
+    )}
+    {juniors.length > 0 && <JuniorNote class="mt-8" text={`Young players are not named: ${juniors.map((e) => e.title).join(', ')}.`} />}
+  </Section>
+</BaseLayout>

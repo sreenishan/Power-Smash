@@ -1,6 +1,8 @@
 // Registrations (D-111): the owner's switch and payment texts, which events take registrations and their fee, and per event the list
 // of registrations: check a payment made outside the website, add a registration to the entries (an existing player record or a new
 // one of UNKNOWN age, D-012), or reject it. The owner sees the contact details here; they are never on the website.
+// A registration for several events (one code, 0038) is ONE card: the contact and one payment check on top, then each event with its
+// partner, "Add to entries" and "Reject".
 // The screen takes its store as a prop (the integrator passes the admin client once AdminStore includes RegistrationAdminStore).
 import { useState } from 'react';
 import type { RegistrationAdminStore, RegistrationDto, RegistrationEventSummary } from '../../../lib/admin/registration/types';
@@ -21,9 +23,12 @@ import {
   nextSteps,
   parseAmountReceived,
   parseFee,
+  paymentCheck,
+  placeText,
   rupeesText,
   settingsSummary,
   underpaidQuestion,
+  verifyInput,
   type NameChoice,
 } from './logic';
 
@@ -187,14 +192,14 @@ function EventRegistrations({ store, eventId, onBack }: { store: RegistrationAdm
           <>
             <H2>{eventTitle(data.event)}</H2>
             <p className="text-fg-muted">Fee: {feeLabel(data.event.entryFeePaise)}. Names stay private until you confirm a player is an adult in Players.</p>
-            {open.length === 0 ? <Empty>No registrations waiting.</Empty> : open.map((r) => <RegistrationCard key={r.id} store={store} r={r} />)}
+            {open.length === 0 ? <Empty>No registrations waiting.</Empty> : open.map((r) => <RegistrationCard key={r.id} store={store} members={(r.groupRef ? data.groups[r.groupRef] : undefined) ?? [r]} />)}
             {done.length > 0 ? (
               <details className="rounded-lg border border-line p-3">
                 <summary className="min-h-tap cursor-pointer py-2 font-semibold">Added, rejected and cleared ({done.length})</summary>
                 <ul className="mt-2 flex flex-col gap-1">
                   {done.map((r) => (
                     <li key={r.id}>
-                      {r.ref} · {r.names.map((n) => n.typed).join(' & ')} · {STATUS_LABEL[r.status]}
+                      {r.groupRef ?? r.ref} · {r.names.map((n) => n.typed).join(' & ')} · {STATUS_LABEL[r.status]}
                       {r.rejectedReason ? ` (${r.rejectedReason})` : ''}
                       {r.anonymisedAt ? ` · ${CONTACT_REMOVED_TEXT}` : ''}
                     </li>
@@ -209,31 +214,157 @@ function EventRegistrations({ store, eventId, onBack }: { store: RegistrationAdm
   );
 }
 
-function RegistrationCard({ store, r }: { store: RegistrationAdminStore; r: RegistrationDto }) {
+/** One registration as the person sent it: `members` holds one item per event (one item for a registration of a single event). */
+export function RegistrationCard({ store, members }: { store: RegistrationAdminStore; members: RegistrationDto[] }) {
+  const r = members[0]!;
+  const code = r.groupRef ?? r.ref;
+  const several = members.length > 1;
+  const place = placeText(r.club, r.district);
+  return (
+    <article aria-label={`Registration ${code}`} className={cardCls}>
+      <div className="flex flex-wrap items-center gap-2">
+        <strong className="ps-num">{code}</strong>
+        {several ? <Badge>{members.length} events</Badge> : <Badge tone={r.status === 'payment_verified' ? 'good' : 'neutral'}>{STATUS_LABEL[r.status]}</Badge>}
+      </div>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dt className="font-semibold">Player</dt>
+        <dd className="min-w-0 break-words">
+          {r.names[0]?.typed}
+          {place ? ` (${place})` : ''}
+        </dd>
+        {several ? null : <PartnerRow r={r} />}
+        <dt className="font-semibold">Phone</dt>
+        {r.phone === null || r.anonymisedAt ? (
+          <dd>{CONTACT_REMOVED_TEXT}</dd>
+        ) : (
+          <dd className="ps-num">
+            {r.phone}
+            {r.whatsappOk ? ' (WhatsApp)' : ''}
+          </dd>
+        )}
+        {r.email ? (
+          <>
+            <dt className="font-semibold">Email</dt>
+            <dd className="break-all">{r.email}</dd>
+          </>
+        ) : null}
+        {several ? null : <FeeRows r={r} />}
+        {r.paymentReference ? (
+          <>
+            <dt className="font-semibold">Payment reference</dt>
+            <dd className="ps-num break-all">{r.paymentReference}</dd>
+          </>
+        ) : null}
+      </dl>
+      <PaymentBox store={store} members={members} />
+      {several
+        ? members.map((m) => (
+            <section key={m.id} aria-label={eventTitle(m.event)} className="mt-4 border-t border-line pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-semibold">{eventTitle(m.event)}</h3>
+                <Badge tone={m.status === 'payment_verified' || m.status === 'converted' ? 'good' : 'neutral'}>{STATUS_LABEL[m.status]}</Badge>
+              </div>
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                <PartnerRow r={m} />
+                <FeeRows r={m} />
+              </dl>
+              <EntryBox store={store} r={m} />
+            </section>
+          ))
+        : <EntryBox store={store} r={r} />}
+    </article>
+  );
+}
+
+function PartnerRow({ r }: { r: RegistrationDto }) {
+  const name = r.names[1]?.typed;
+  if (!name) return null;
+  const place = placeText(r.partnerClub, r.partnerDistrict);
+  return (
+    <>
+      <dt className="font-semibold">Partner</dt>
+      <dd className="min-w-0 break-words">
+        {name}
+        {place ? ` (${place})` : ''}
+      </dd>
+    </>
+  );
+}
+
+function FeeRows({ r }: { r: RegistrationDto }) {
+  return (
+    <>
+      <dt className="font-semibold">Fee</dt>
+      <dd>{feeLabel(r.feePaiseAtSubmit)}</dd>
+      {r.verifiedAmountPaise !== null ? (
+        <>
+          <dt className="font-semibold">Received</dt>
+          <dd>{r.verifiedAmountPaise === 0 ? 'Fee waived' : feeLabel(r.verifiedAmountPaise)}</dd>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** The one payment check: for every event of the registration that has a fee and still waits. */
+function PaymentBox({ store, members }: { store: RegistrationAdminStore; members: RegistrationDto[] }) {
   const { actor, notify, bump } = useAdmin();
   const act = useAction();
-  const steps = nextSteps(r);
-  const [amount, setAmount] = useState(r.verifiedAmountPaise !== null ? rupeesText(r.verifiedAmountPaise) : '');
-  // D-012: every name starts as a NEW record (age unknown); a matching record is only ever picked by the owner on purpose
-  const [choices, setChoices] = useState<NameChoice[]>(initialChoices(r));
-  const [entryStatus, setEntryStatus] = useState<'pending' | 'confirmed' | 'waitlisted'>('confirmed');
-  const [asking, setAsking] = useState<'reject' | 'underpaid' | 'name' | null>(null);
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState<string | null>(null);
-  const id = (n: string) => `reg-${r.id}-${n}`;
-  const typedAmount = parseAmountReceived(amount);
-  const underpaid = typedAmount.ok ? underpaidQuestion(typedAmount.paise, r.feePaiseAtSubmit) : null;
+  const check = paymentCheck(members);
+  const [amount, setAmount] = useState(rupeesText(check?.receivedPaise ?? null));
+  const [asking, setAsking] = useState(false);
+  if (!check) return null;
+  const id = (n: string) => `reg-${members[0]!.id}-${n}`;
+  const typed = parseAmountReceived(amount);
+  const underpaid = typed.ok ? underpaidQuestion(typed.paise, check.feePaise) : null;
 
   const verify = async (sure = false) => {
     const a = parseAmountReceived(amount);
     if (!a.ok) return act.fail('Check the amount.', { amount: a.error });
-    if (!sure && underpaidQuestion(a.paise, r.feePaiseAtSubmit)) return setAsking('underpaid');
-    setAsking(null);
-    const res = await act.run(() => store.registrationVerifyPayment(actor, { registrationId: r.id, amountPaise: a.paise, expectedRevision: r.revision, reason: `Payment of ${feeLabel(a.paise)} checked by owner` }));
+    if (!sure && underpaidQuestion(a.paise, check.feePaise)) return setAsking(true);
+    setAsking(false);
+    const res = await act.run(() => store.registrationVerifyPayment(actor, verifyInput(check.covers, a.paise)));
     if (!res) return;
     notify('Payment marked as checked.');
     bump();
   };
+
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      {members.length > 1 ? (
+        <p>
+          One payment for {check.covers.length === 1 ? '1 event' : `${check.covers.length} events`}: <strong className="ps-num">{feeLabel(check.feePaise)}</strong> in all
+        </p>
+      ) : null}
+      <Field label="Amount received, in rupees" htmlFor={id('amount')} hint="Check your bank or UPI app first. 0 means you waive the fee.">
+        <Input id={id('amount')} value={amount} inputMode="decimal" maxLength={16} onChange={setAmount} error={act.fields.amount} />
+        <ErrorText id={`${id('amount')}-error`} text={act.fields.amount} />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => setAmount(rupeesText(check.feePaise))}>Same as the fee</Button>
+        <Button variant="primary" busy={act.busy} onClick={() => void verify()}>
+          Payment checked
+        </Button>
+      </div>
+      {asking ? <Confirm title="Less than the fee?" body={underpaid ?? ''} confirmLabel="Record it anyway" busy={act.busy} onConfirm={() => void verify(true)} onCancel={() => setAsking(false)} /> : null}
+      <ErrorText text={act.error} />
+    </div>
+  );
+}
+
+/** "Add to entries" and "Reject" for one event. */
+function EntryBox({ store, r }: { store: RegistrationAdminStore; r: RegistrationDto }) {
+  const { actor, notify, bump } = useAdmin();
+  const act = useAction();
+  const steps = nextSteps(r);
+  // D-012: every name starts as a NEW record (age unknown); a matching record is only ever picked by the owner on purpose
+  const [choices, setChoices] = useState<NameChoice[]>(initialChoices(r));
+  const [entryStatus, setEntryStatus] = useState<'pending' | 'confirmed' | 'waitlisted'>('confirmed');
+  const [asking, setAsking] = useState<'reject' | 'name' | null>(null);
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const id = (n: string) => `reg-${r.id}-${n}`;
+
   const convert = async (sure = false) => {
     if (!sure && choicesNamePublicly(r, choices)) return setAsking('name');
     setAsking(null);
@@ -256,70 +387,7 @@ function RegistrationCard({ store, r }: { store: RegistrationAdminStore; r: Regi
   };
 
   return (
-    <article aria-label={`Registration ${r.ref}`} className={cardCls}>
-      <div className="flex flex-wrap items-center gap-2">
-        <strong className="ps-num">{r.ref}</strong>
-        <Badge tone={r.status === 'payment_verified' ? 'good' : 'neutral'}>{STATUS_LABEL[r.status]}</Badge>
-      </div>
-      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        <dt className="font-semibold">Player{r.names.length > 1 ? 's' : ''}</dt>
-        <dd>{r.names.map((n) => n.typed).join(' & ')}</dd>
-        <dt className="font-semibold">Phone</dt>
-        {r.phone === null || r.anonymisedAt ? (
-          <dd>{CONTACT_REMOVED_TEXT}</dd>
-        ) : (
-          <dd className="ps-num">
-            {r.phone}
-            {r.whatsappOk ? ' (WhatsApp)' : ''}
-          </dd>
-        )}
-        {r.email ? (
-          <>
-            <dt className="font-semibold">Email</dt>
-            <dd className="break-all">{r.email}</dd>
-          </>
-        ) : null}
-        <dt className="font-semibold">Fee</dt>
-        <dd>{feeLabel(r.feePaiseAtSubmit)}</dd>
-        {r.paymentReference ? (
-          <>
-            <dt className="font-semibold">Payment reference</dt>
-            <dd className="ps-num break-all">{r.paymentReference}</dd>
-          </>
-        ) : null}
-        {r.verifiedAmountPaise !== null ? (
-          <>
-            <dt className="font-semibold">Received</dt>
-            <dd>{r.verifiedAmountPaise === 0 ? 'Fee waived' : feeLabel(r.verifiedAmountPaise)}</dd>
-          </>
-        ) : null}
-      </dl>
-
-      {steps.verify && r.feePaiseAtSubmit !== null ? (
-        <div className="mt-3 flex flex-col gap-2">
-          <Field label="Amount received, in rupees" htmlFor={id('amount')} hint="Check your bank or UPI app first. 0 means you waive the fee.">
-            <Input id={id('amount')} value={amount} inputMode="decimal" maxLength={16} onChange={setAmount} error={act.fields.amount} />
-            <ErrorText id={`${id('amount')}-error`} text={act.fields.amount} />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setAmount(rupeesText(r.feePaiseAtSubmit))}>Same as the fee</Button>
-            <Button variant="primary" busy={act.busy} onClick={() => void verify()}>
-              Payment checked
-            </Button>
-          </div>
-          {asking === 'underpaid' ? (
-            <Confirm
-              title="Less than the fee?"
-              body={underpaid ?? ''}
-              confirmLabel="Record it anyway"
-              busy={act.busy}
-              onConfirm={() => void verify(true)}
-              onCancel={() => setAsking(null)}
-            />
-          ) : null}
-        </div>
-      ) : null}
-
+    <div>
       {steps.convert ? (
         <fieldset className="mt-4 flex flex-col gap-3">
           <legend className="font-semibold">Add to the entries</legend>
@@ -381,6 +449,6 @@ function RegistrationCard({ store, r }: { store: RegistrationAdminStore; r: Regi
           <ReasonField id={id('reject-reason')} value={reason} onChange={setReason} error={reasonError} label="Reason (private, kept in the record of changes; no phone numbers or emails)" />
         </Confirm>
       ) : null}
-    </article>
+    </div>
   );
 }

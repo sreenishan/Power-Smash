@@ -1,0 +1,125 @@
+---
+// /competitions/<tournament-slug>/entries/: every entry of a tournament on one page (D-159), category by category, with a search over the
+// printed names. Built only when the tournament has something to list (hasEntriesTab, like its tab). The entry list of a category appears
+// with its published draw; before that only the number of confirmed entries. A junior category lists nobody: a number and one line.
+// Names, clubs and districts only through the page model (protect.ts, D-012); the search sees printed names only.
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import Section from '../../../components/ui/Section.astro';
+import EntryList from '../../../components/competition/EntryList.astro';
+import EntryFilterScript from '../../../components/competition/interactive/EntryFilterScript.astro';
+import JuniorNote from '../../../components/competition/JuniorNote.astro';
+import { tournamentPlayers } from '../../../components/competition/helpers';
+import { entryCountText } from '../../../lib/competition/public/overview';
+import { competitionEntriesPath } from '../../../lib/competition/public/paths';
+import { hasEntriesTab } from '../../../lib/competition/public/tabs';
+import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
+import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
+import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
+import { loadCompetitionSite } from '../../../lib/competition/public/load';
+import { tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import type { CompetitionSource } from '../../../lib/competition/public/provider';
+import { COMPETITION_ROUTES } from '../../../lib/urls';
+import { titleWithBrand } from '../../../lib/seo';
+
+export const getStaticPaths = (async () => {
+  const site = await loadCompetitionSite();
+  return site.tournaments.filter(hasEntriesTab).map((t) => ({ params: { tournament: t.slug }, props: { t, source: site.source, generatedAt: site.generatedAt } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  t: CompetitionTournamentPage;
+  source: CompetitionSource;
+  generatedAt: string;
+}
+const { t, source, generatedAt } = Astro.props;
+const updated = updatedText(generatedAt);
+const place = tournamentPlace(t);
+const listed = (e: (typeof t.events)[number]): boolean => e.drawPublished && !e.junior && e.entries.length > 0;
+const searchable = t.events.some(listed);
+const total = t.events.filter(listed).reduce((n, e) => n + e.entries.length, 0);
+// D-152: named players only, from the same entry lists
+const roster = tournamentPlayers(t.events);
+---
+<BaseLayout
+  title={titleWithBrand(`Entries: ${t.name}`)}
+  description={`Who plays in ${t.name}: the entries of every category, with seeds.`}
+  canonicalPath={competitionEntriesPath(t.slug)}
+  noindex={source === 'seed'}
+>
+  <CompetitionSampleNotice source={source} />
+  <PageHero
+    tone="dark"
+    eyebrow={t.name}
+    title="Entries"
+    lead={place ? `${tournamentWhen(t)} · ${place}` : tournamentWhen(t)}
+    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.path }, { name: 'Entries' }]}
+  />
+  <TournamentTabs tournament={t} current="entries" />
+  <TournamentStatusNotice status={t.status} />
+
+  <Section labelledBy="entries-title">
+    <h2 id="entries-title" class="sr-only">Entries by category</h2>
+    {updated && <p class="mb-6 text-small text-fg-muted ps-num" data-updated-note>{updated}.</p>}
+    <div data-entry-browser>
+      {searchable && (
+        <form class="ps-card mb-10 grid max-w-3xl gap-4 p-4 sm:grid-cols-2" aria-label="Find an entry" data-entry-filters hidden>
+          <div class="flex flex-col gap-1.5">
+            <label for="ef-name" class="text-small font-bold text-heading">Find a player</label>
+            <input id="ef-name" name="name" type="search" autocomplete="off" maxlength="60" placeholder="Type part of a name" class="min-h-[3rem] w-full rounded-md border-2 border-line-strong bg-page px-3 text-body" />
+          </div>
+          {t.events.length > 1 && (
+            <div class="flex flex-col gap-1.5">
+              <label for="ef-event" class="text-small font-bold text-heading">Category</label>
+              <select id="ef-event" name="event" class="min-h-[3rem] w-full rounded-md border-2 border-line-strong bg-page px-3 text-body">
+                <option value="">All categories</option>
+                {t.events.map((e) => <option value={e.code}>{e.title}</option>)}
+              </select>
+            </div>
+          )}
+          <p class="text-small font-semibold text-fg-muted ps-num sm:col-span-2" role="status" aria-live="polite" data-entry-count>{total} {total === 1 ? 'entry' : 'entries'} listed</p>
+        </form>
+      )}
+      <p class="mb-8 text-fg-muted" hidden data-no-entries>No entry fits this search. Clear the name or choose "All categories" to see more.</p>
+      <div class="grid gap-12">
+        {t.events.map((e) => {
+          const count = entryCountText(e);
+          return (
+            <section aria-labelledby={`entries-${e.code}`} data-entry-event={e.code}>
+              <h3 id={`entries-${e.code}`} class="text-h3"><a href={e.path} class="text-heading">{e.title}</a></h3>
+              {count && <p class="mt-1 text-small font-semibold text-fg-muted ps-num" data-entry-total>{count}</p>}
+              <div class="mt-4">
+                {e.junior ? (
+                  <JuniorNote text="This is a junior category. To protect young players, no player is named." />
+                ) : listed(e) ? (
+                  <EntryList caption={`${e.title} entries`} items={e.entries} />
+                ) : (
+                  <p class="text-fg-muted">The names appear here when the draw is published.</p>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  </Section>
+
+  {roster.players.length > 0 && (
+    <Section labelledBy="players-title" tone="surface">
+      <h2 id="players-title" class="text-h3">Players, A to Z <span class="ps-num font-normal text-fg-muted">({roster.players.length})</span></h2>
+      <ul class="mt-8 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3" data-tournament-players>
+        {roster.players.map((p) => (
+          <li class="[overflow-wrap:anywhere]">
+            <span class="font-semibold text-heading">{p.name}</span>
+            <span class="block text-small text-fg-muted">
+              {p.events.map((e, i) => <>{i > 0 && ', '}<a href={e.path}>{e.title}</a></>)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {roster.someProtected && <p class="mt-6 text-small text-fg-muted">Players under 18, or whose age is not confirmed, are not named here.</p>}
+    </Section>
+  )}
+  {searchable && <EntryFilterScript />}
+</BaseLayout>

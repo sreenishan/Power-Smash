@@ -48,12 +48,14 @@ export function seedRegistrationData(): MemoryRegistrationData {
         player1Name: 'Sample Reg Alpha', player2Name: null, phone: '910000000001', email: 'alpha.example.test', whatsappOk: true,
         paymentReference: 'UTR000011112222', feePaiseAtSubmit: 50_000, status: 'submitted', verifiedAmountPaise: null, verifiedAt: null, entryId: null,
         convertedAt: null, rejectedReason: null, rejectedAt: null, revision: 1, createdAt: '2026-10-30T05:00:00.000Z',
+        club: null, district: null, partnerClub: null, partnerDistrict: null, groupRef: null,
       },
       {
         id: 'a0000000-0000-4000-8000-000000000002', ref: 'PSR-2026-D4E5F6', eventId: 'e0000000-0000-4000-8000-000000000002',
         player1Name: 'Demo Player Bravo', player2Name: 'Mock Player Charlie', phone: '910000000002', email: null, whatsappOk: false,
         paymentReference: null, feePaiseAtSubmit: null, status: 'submitted', verifiedAmountPaise: null, verifiedAt: null, entryId: null,
         convertedAt: null, rejectedReason: null, rejectedAt: null, revision: 1, createdAt: '2026-10-30T06:00:00.000Z',
+        club: null, district: null, partnerClub: null, partnerDistrict: null, groupRef: null,
       },
     ],
     players: [
@@ -95,6 +97,8 @@ export function createMemoryRegistrationBackend(data: MemoryRegistrationData = s
     listEvents: async () => copy(data.events.filter((e) => e.status !== 'draft')),
     getEvent: async (id) => copy(data.events.find((e) => e.id === id) ?? null),
     listRegistrations: async (ids) => copy(data.registrations.filter((r) => ids.includes(r.eventId))),
+    getRegistrations: async (ids) => copy(data.registrations.filter((r) => ids.includes(r.id))),
+    listGroups: async (refs) => copy(data.registrations.filter((r) => r.groupRef !== null && refs.includes(r.groupRef))),
     findPlayers: async (keys) =>
       data.players.filter((p) => p.mergedInto === null && keys.includes(p.nameNormalized)).map((p) => ({ id: p.id, displayName: p.displayName, ageStatus: p.ageStatus, nameNormalized: p.nameNormalized })),
 

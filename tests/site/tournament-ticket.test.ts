@@ -56,6 +56,16 @@ describe('tournamentTicket', () => {
     expect(tournamentTicket(rec({ contact }), null, '2026-12-23').registerUrl).toBeNull();
     expect(tournamentTicket(rec({ contact, showContact: true }), null, '2026-12-23').registerUrl).toBe(LINK);
   });
+  it('D-159: entries, draws and the last day to register; Live scores only on the days themselves', () => {
+    const extras = { entryText: '24 entries', drawsHref: '/competitions/sample-open-2026/draws/', liveHref: '/competitions/sample-open-2026/live/', registrationDeadline: '2026-12-24' };
+    const k = (today: string, over: Partial<TournamentRecord> = {}) => tournamentTicket(rec(over), det({ registrationLink: LINK }), today, extras);
+    expect(k('2026-12-24')).toMatchObject({ entryText: '24 entries', drawsHref: extras.drawsHref, liveHref: null, registerUrl: LINK, registerBy: 'Register by 24 December 2026' });
+    // the day after the last day: no Register, no "Register by"
+    expect(k('2026-12-25')).toMatchObject({ registerUrl: null, registerBy: null });
+    expect(k('2026-12-27').liveHref).toBe(extras.liveHref);
+    for (const status of ['cancelled', 'postponed', 'completed'] as const) expect(k('2026-12-27', { status })).toMatchObject({ liveHref: null, registerUrl: null });
+    expect(tournamentTicket(rec(), null, '2026-12-23')).toMatchObject({ entryText: null, drawsHref: null, liveHref: null, registerBy: null });
+  });
   it('the owner categories win, and a long list is cut with a count', () => {
     const k = tournamentTicket(rec({ categories: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] }), det({ categories: 'x' }), '2026-12-23');
     expect([k.categories.length, k.moreCategories]).toEqual([6, 2]);

@@ -15,6 +15,8 @@ import {
   type DrawOutcome,
 } from '../../src/lib/competition/draws';
 import { separateFirstRound } from '../../src/lib/competition/draws/separation';
+import { bwfMaxSeeds } from '../../src/lib/competition/draws/bracket';
+import { knockoutQualifierLines } from '../../src/lib/competition/draws/groups-knockout';
 import { minCostAssignment } from '../../src/lib/competition/draws/assignment';
 
 function make(n: number, seeds = 0, club?: (i: number) => string | null): Entry[] {
@@ -37,7 +39,7 @@ function codes<T>(outcome: DrawOutcome<T>): string[] {
 }
 
 describe('bracket geometry', () => {
-  it('sizes, round codes and perfect seeding order', () => {
+  it('sizes, round codes and the seeding order', () => {
     expect([2, 3, 4, 5, 8, 9, 17, 128].map(bracketSizeFor)).toEqual([2, 4, 4, 8, 8, 16, 32, 128]);
     expect(() => bracketSizeFor(129)).toThrow(RangeError);
     expect(() => bracketSizeFor(1)).toThrow(RangeError);
@@ -46,12 +48,12 @@ describe('bracket geometry', () => {
     expect(knockoutRoundCodes(32)).toEqual(['R32', 'R16', 'QF', 'SF', 'F']);
     expect(seedingOrder(2)).toEqual([1, 2]);
     expect(seedingOrder(4)).toEqual([1, 4, 3, 2]);
-    expect(seedingOrder(8)).toEqual([1, 8, 5, 4, 3, 6, 7, 2]);
+    expect(seedingOrder(8)).toEqual([1, 8, 3, 6, 5, 4, 7, 2]);
     expect(partnerLine(1)).toBe(2);
     expect(partnerLine(4)).toBe(3);
   });
 
-  it('perfect seeding: every first-round pair of ranks sums to N + 1, ranks 1 and 2 on the outer lines', () => {
+  it('every first-round pair of ranks sums to N + 1, ranks 1 and 2 on the outer lines', () => {
     for (const n of [4, 8, 16, 32, 64, 128]) {
       const order = seedingOrder(n);
       expect([...order].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i + 1));
@@ -62,6 +64,42 @@ describe('bracket geometry', () => {
       const quarter = (rank: number): number => Math.floor(order.indexOf(rank) / (n / 4));
       expect(new Set([1, 2, 3, 4].map(quarter)).size).toBe(4);
     }
+  });
+
+  // BWF Statutes 5.3.8 "Technical Diagrams and Tables - Seeding and Byes" (in force 19/02/2020), typed from the document (D-158).
+  const linesOf = (n: number, lo: number, hi: number): number[] => {
+    const order = seedingOrder(n);
+    return Array.from({ length: hi - lo + 1 }, (_, i) => order.indexOf(lo + i) + 1).sort((a, b) => a - b);
+  };
+  it.each([
+    [16, 3, 4, [5, 12]],
+    [32, 3, 4, [9, 24]],
+    [32, 5, 8, [5, 13, 20, 28]],
+    [64, 3, 4, [17, 48]],
+    [64, 5, 8, [9, 25, 40, 56]],
+    [64, 9, 16, [5, 13, 21, 29, 36, 44, 52, 60]],
+    [128, 3, 4, [33, 96]],
+    [128, 5, 8, [17, 49, 80, 112]],
+    [128, 9, 16, [9, 25, 41, 57, 72, 88, 104, 120]],
+  ] as const)('BWF table, draw of %i: seeds %i-%i', (n, lo, hi, want) => {
+    expect(linesOf(n, lo, hi)).toEqual(want);
+  });
+
+  it.each([
+    [5, [2, 4, 7]], [6, [2, 7]], [7, [2]],
+    [9, [2, 4, 6, 8, 11, 13, 15]], [10, [2, 4, 6, 11, 13, 15]], [11, [2, 4, 6, 11, 15]], [12, [2, 6, 11, 15]], [13, [2, 6, 15]], [14, [2, 15]], [15, [2]],
+    [17, [2, 4, 6, 8, 10, 12, 14, 16, 19, 21, 23, 25, 27, 29, 31]], [20, [2, 4, 6, 10, 12, 14, 19, 21, 23, 27, 29, 31]], [22, [2, 4, 6, 10, 14, 19, 23, 27, 29, 31]],
+    [24, [2, 6, 10, 14, 19, 23, 27, 31]], [26, [2, 6, 10, 23, 27, 31]], [28, [2, 10, 23, 31]], [29, [2, 10, 31]], [31, [2]],
+    [48, [2, 6, 10, 14, 18, 22, 26, 30, 35, 39, 43, 47, 51, 55, 59, 63]], [53, [2, 6, 10, 18, 22, 26, 39, 47, 55, 59, 63]], [56, [2, 10, 18, 26, 39, 47, 55, 63]], [61, [2, 18, 63]],
+  ] as const)('BWF table, %i entries: the byes', (n, want) => {
+    for (const seeds of [0, bwfMaxSeeds(n)]) {
+      const d = draw(singleElimination(make(n, seeds), { seed: 3 }));
+      expect(d.lines.filter((l) => l.entryId === null).map((l) => l.line)).toEqual(want);
+    }
+  });
+
+  it('the BWF seed limits', () => {
+    expect([8, 15, 16, 31, 32, 63, 64, 128].map(bwfMaxSeeds)).toEqual([2, 2, 4, 4, 8, 8, 16, 16]);
   });
 });
 
@@ -77,10 +115,10 @@ describe('singleElimination', () => {
     expect(d.byes).toEqual([]);
     expect(d.firstRound).toHaveLength(8);
     expect(d.firstRound.every((m) => m.round === 'R16')).toBe(true);
-    // Seeds 3 and 4 sit in the two middle quarters (lines 5-8 and 9-12).
+    // Seeds 3 and 4 sit in the two middle quarters (BWF lines 5 and 12).
     const line3 = d.lines.find((l) => l.entryId === 'e3')?.line ?? 0;
     const line4 = d.lines.find((l) => l.entryId === 'e4')?.line ?? 0;
-    expect([line3, line4].sort((a, b) => a - b)).toEqual([8, 9]);
+    expect([line3, line4].sort((a, b) => a - b)).toEqual([5, 12]);
   });
 
   it('is reproducible for a seed, independent of input order, and changes with the seed', () => {
@@ -101,19 +139,37 @@ describe('singleElimination', () => {
       seen3.add(d.lines.find((l) => l.entryId === 'e3')?.line ?? 0);
       for (const id of ['e5', 'e6', 'e7', 'e8']) seen5to8.add(d.lines.find((l) => l.entryId === id)?.line ?? 0);
     }
-    expect([...seen3].sort((a, b) => a - b)).toEqual([8, 9]);
+    expect([...seen3].sort((a, b) => a - b)).toEqual([5, 12]);
     const expected = seedingOrder(16).flatMap((rank, i) => (rank >= 5 && rank <= 8 ? [i + 1] : []));
     expect([...seen5to8].sort((a, b) => a - b)).toEqual(expected.sort((a, b) => a - b));
   });
 
   it('gives byes to the top seeds first and never pairs two byes', () => {
-    const d = draw(singleElimination(make(13, 4), { seed: 1 }));
-    expect(d.bracketSize).toBe(16);
-    expect(d.byes.map((b) => b.entryId)).toEqual(expect.arrayContaining(['e1', 'e2', 'e3']));
-    expect(d.byes).toHaveLength(3);
-    expect(d.firstRound.filter((m) => m.bye)).toHaveLength(3);
-    expect(d.firstRound.some((m) => m.a === null && m.b === null)).toBe(false);
-    expect(d.byes.map((b) => b.entryId)).not.toContain('e4');
+    const third = new Set<string>();
+    for (let s = 0; s < 20; s++) {
+      const d = draw(singleElimination(make(13, 4), { seed: s }));
+      const got = d.byes.map((b) => b.entryId);
+      expect(got).toHaveLength(3);
+      expect(got).toEqual(expect.arrayContaining(['e1', 'e2']));
+      third.add(got.find((id) => id !== 'e1' && id !== 'e2') ?? '');
+      expect(d.firstRound.filter((m) => m.bye)).toHaveLength(3);
+      expect(d.firstRound.some((m) => m.a === null && m.b === null)).toBe(false);
+    }
+    // the third bye belongs to line 5 (BWF table): seed 3 or seed 4, whoever the lot put there
+    expect([...third].sort()).toEqual(['e3', 'e4']);
+  });
+
+  it('never gives an unseeded entry a bye before a seed, whatever the number of seeds', () => {
+    for (const n of [9, 11, 13, 19, 27]) {
+      for (let seeds = 0; seeds <= 8; seeds++) {
+        for (let s = 0; s < 10; s++) {
+          const d = draw(singleElimination(make(n, seeds), { seed: s }));
+          const seeded = d.byes.filter((b) => Number(b.entryId.slice(1)) <= seeds).length;
+          expect(seeded).toBe(Math.min(seeds, d.byes.length));
+          expect(d.firstRound.some((m) => m.a === null && m.b === null)).toBe(false);
+        }
+      }
+    }
   });
 
   it('spreads extra byes beyond the seeds and still never pairs two byes', () => {
@@ -201,7 +257,7 @@ describe('singleElimination', () => {
   });
 
   it('uses a competition seeding table when given one', () => {
-    // Fictional table: the default 16 order with ranks 3-4 moved to lines 5 and 12 (pairs still hold one top-half rank each).
+    // Fictional table: the default 16 order with ranks 3-4 moved to lines 3 and 14 (pairs still hold one top-half rank each).
     const custom = (n: number): number[] => {
       const order = seedingOrder(n);
       const swap = (a: number, b: number): void => {
@@ -210,8 +266,8 @@ describe('singleElimination', () => {
         order[i] = b;
         order[j] = a;
       };
-      swap(3, 6);
-      swap(4, 5);
+      swap(3, 5);
+      swap(4, 6);
       return order;
     };
     const seen = new Set<number>();
@@ -221,7 +277,7 @@ describe('singleElimination', () => {
       expect(d.lines[15]?.entryId).toBe('e2');
       for (const id of ['e3', 'e4']) seen.add(d.lines.find((l) => l.entryId === id)?.line ?? 0);
     }
-    expect([...seen].sort((a, b) => a - b)).toEqual([5, 12]);
+    expect([...seen].sort((a, b) => a - b)).toEqual([3, 14]);
     expect(codes(singleElimination(make(4), { seed: 1, seedingOrder: () => [1, 2, 3, 4] }))).toEqual(['invalid-option']);
   });
 
@@ -241,7 +297,9 @@ describe('singleElimination', () => {
     expect(d.bracketSize).toBe(128);
     expect(d.rounds[0]).toBe('R128');
     expect(d.byes).toHaveLength(28);
-    expect(d.byes.map((b) => b.entryId)).toEqual(expect.arrayContaining(Array.from({ length: 28 }, (_, i) => `e${i + 1}`)));
+    // seeds 1-16 all have one, the other 12 go by lot inside the group of seeds 17-32
+    expect(d.byes.map((b) => b.entryId)).toEqual(expect.arrayContaining(Array.from({ length: 16 }, (_, i) => `e${i + 1}`)));
+    expect(d.byes.every((b) => Number(b.entryId.slice(1)) <= 32)).toBe(true);
   });
 });
 
@@ -449,4 +507,40 @@ describe('separateFirstRound', () => {
       { lineA: 3, lineB: 4, key: 'y' },
     ]);
   });
+});
+
+describe('district separation (D-162)', () => {
+  const place = (d: { firstRound: { a: string | null; b: string | null }[] }, key: (id: string) => string | null): number =>
+    d.firstRound.filter((m) => m.a !== null && m.b !== null && key(m.a) !== null && key(m.a) === key(m.b)).length;
+  it('keeps districts apart in round 1 without ever pairing two of one club', () => {
+    const list = make(16, 4, (i) => `Demo Club ${i % 5}`).map((e, i) => ({ ...e, district: `District ${i % 4}` }));
+    const club = (id: string) => list.find((e) => e.id === id)?.club ?? null;
+    const district = (id: string) => list.find((e) => e.id === id)?.district ?? null;
+    let before = 0;
+    for (let s = 0; s < 60; s++) {
+      before += place(draw(singleElimination(list, { seed: s, separateClubs: true })), district);
+      const d = draw(singleElimination(list, { seed: s, separateClubs: true, separateDistricts: true }));
+      expect(place(d, club)).toBe(d.separation.unresolved.length);
+      expect(place(d, district)).toBe(d.districtSeparation.unresolved.length);
+      expect(d.districtSeparation.unresolved).toEqual([]);
+      expect(d.lines[0]?.entryId).toBe('e1');
+      expect(new Set(d.lines.map((l) => l.entryId)).size).toBe(16);
+    }
+    expect(before).toBeGreaterThan(0);
+  });
+  it('is off unless asked, and reports what cannot be separated', () => {
+    const list = make(8).map((e) => ({ ...e, district: 'Demo District' }));
+    expect(draw(singleElimination(list, { seed: 1 })).districtSeparation).toEqual({ applied: false, swaps: 0, unresolved: [] });
+    expect(draw(singleElimination(list, { seed: 1, separateDistricts: true })).districtSeparation.unresolved).toHaveLength(4);
+  });
+});
+
+it('the knockout after the groups crosses over for 2, 4, 8 and 16 groups (D-162)', () => {
+  const text = (g: number, a: number) => {
+    const r = knockoutQualifierLines(g, a);
+    return r.ok ? r.lines.map((q) => (q ? `${q.group}${q.position}` : '-')).join(' ') : r.message;
+  };
+  expect(text(2, 2)).toBe('A1 B2 B1 A2');
+  expect(text(4, 2)).toBe('A1 B2 C1 D2 D1 C2 B1 A2');
+  expect(text(3, 2).split(' ').filter((x) => x === '-')).toHaveLength(2);
 });

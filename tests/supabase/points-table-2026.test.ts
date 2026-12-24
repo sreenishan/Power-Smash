@@ -102,7 +102,7 @@ function tsRanking(asOf: string, db: string = DB): { playerId: string; rank: num
   const q = <T>(query: string): T => json<T>(query, db);
   const tournaments = q<{ id: string; name: string; level: string | null; start_date: string | null; end_date: string | null; is_minor_signal: boolean | null; status: string }[]>(
     "select id, name, level, start_date, end_date, is_minor_signal, status from public.tournaments where status <> 'rejected'",
-  ).map((r): CompTournamentRef => ({ id: r.id, name: r.name, level: r.level, startDate: r.start_date, endDate: r.end_date, minorSignal: r.is_minor_signal !== false || r.level === 'school_college', status: r.status }));
+  ).map((r): CompTournamentRef => ({ id: r.id, name: r.name, level: r.level, startDate: r.start_date, endDate: r.end_date, minorSignal: r.is_minor_signal !== false || r.level === 'school_college', status: r.status, slug: '' }));
   const events = q<{ id: string; tournament_id: string; category: string; age_group: string | null; is_junior: boolean; format: string; status: string }[]>(
     'select id, tournament_id, category, age_group, is_junior, format, status from public.tournament_events order by created_at',
   ).map((r) => ({ id: r.id, tournamentId: r.tournament_id, category: r.category, ageGroup: r.age_group, isJunior: r.is_junior, format: r.format, status: r.status }) as unknown as CompEventRow);
@@ -112,7 +112,7 @@ function tsRanking(asOf: string, db: string = DB): { playerId: string; rank: num
             (select coalesce(jsonb_agg(jsonb_build_object('position', s.position, 'entry_id', s.entry_id, 'group_label', s.group_label) order by s.position), '[]') from public.draw_slots s where s.draw_id = d.id) as slots
        from public.draws d where d.status <> 'draft'`,
   )) {
-    draws.set(d.event_id, { id: d.id, eventId: d.event_id, seed: d.seed, status: d.status, publishedAt: d.published_at, slots: d.slots.map((s) => ({ position: s.position, entryId: s.entry_id, group: s.group_label })) } as CompDrawRow);
+    draws.set(d.event_id, { id: d.id, eventId: d.event_id, seed: d.seed, status: d.status, publishedAt: d.published_at, advancePerGroup: null, slots: d.slots.map((s) => ({ position: s.position, entryId: s.entry_id, group: s.group_label })) } as CompDrawRow);
   }
   const matches = q<{ id: string; event_id: string; round_code: string; match_number: number; group_label: string | null; side_a_entry: string | null; side_b_entry: string | null; status: string; winner_side: string | null; confirmed: boolean; revision: number }[]>(
     'select id, event_id, round_code, match_number, group_label, side_a_entry, side_b_entry, status, winner_side, confirmed, revision from public.competition_matches order by event_id, match_number',
@@ -121,7 +121,7 @@ function tsRanking(asOf: string, db: string = DB): { playerId: string; rank: num
     'select id, event_id, player1_id, player2_id, seed, status from public.event_entries order by created_at',
   ).map((r) => ({ id: r.id, eventId: r.event_id, players: r.player2_id ? [r.player1_id, r.player2_id] : [r.player1_id], seed: r.seed, status: r.status }) as CompEntryRow);
   const players = new Map(
-    q<{ id: string; display_name: string; age_status: string }[]>('select id, display_name, age_status from public.players').map((r) => [r.id, { id: r.id, displayName: r.display_name, ageStatus: r.age_status, academy: null } as CompPlayerRef]),
+    q<{ id: string; display_name: string; age_status: string }[]>('select id, display_name, age_status from public.players').map((r) => [r.id, { id: r.id, displayName: r.display_name, ageStatus: r.age_status, academy: null, district: null } as CompPlayerRef]),
   );
   const rankable = new Set(q<{ id: string }[]>('select id from app.competition_named_players').map((r) => r.id));
   const stored = JSON.parse(sql('select ranking_points_table::text from public.competition_settings where id = 1', db)) as Omit<ApprovedPointsTable, 'approvedAt'>;

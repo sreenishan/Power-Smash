@@ -13,6 +13,7 @@
 import Check from '@lucide/astro/icons/check';
 import Trophy from '@lucide/astro/icons/trophy';
 import StatusBadge from './StatusBadge.astro';
+import VideoLink from './VideoLink.astro';
 import {
   LIVE_FRESHNESS_MS_DEFAULT,
   courtText,
@@ -28,6 +29,7 @@ import {
   roundLabel,
   sideName,
   statusBadge,
+  type MatchVideo,
   type PlayerRef,
 } from './helpers';
 import type { GameScore, MatchStatus, Side } from '../../lib/competition/types';
@@ -50,9 +52,11 @@ interface Props {
   /** The clock, injected (never read here). */
   now: Date;
   freshnessMs?: number;
+  /** D-159: the match's video, only ever set by the page model. */
+  video?: MatchVideo | null;
   headingLevel?: 2 | 3 | 4;
 }
-const { a, b, status, games, winner, event, round, court, matchNumber, live, lastUpdate, now, freshnessMs = LIVE_FRESHNESS_MS_DEFAULT, headingLevel = 3 } = Astro.props;
+const { a, b, status, games, winner, event, round, court, matchNumber, live, lastUpdate, now, freshnessMs = LIVE_FRESHNESS_MS_DEFAULT, video, headingLevel = 3 } = Astro.props;
 const Tag = headingLevel === 2 ? 'h2' : headingLevel === 4 ? 'h4' : 'h3';
 const badge = statusBadge({ live, status, lastUpdate, now, freshnessMs });
 const rows = displayGames(games);
@@ -130,6 +134,7 @@ const sides = [
   {badge.stale && (
     <p class="mt-2 text-caption text-fg-muted">This score may be out of date{updatedText ? ` (last update ${updatedText})` : ''}.</p>
   )}
+  {video && <VideoLink href={video.href} match={`${nameA} versus ${nameB}`} />}
 </article>
 
 <style>

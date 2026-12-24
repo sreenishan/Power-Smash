@@ -2,7 +2,10 @@
 // (handler.ts), both stores and the Players screen, so all of them agree with the SQL in admin_update_player_profile (0012):
 //  - only an adult_confirmed player has a profile; anyone else is refused with a plain-English reason (never emptied silently);
 //  - text is trimmed and an empty field is "not stated" (null); district up to 60, academy up to 120, bio up to 600 characters;
-//  - no control characters (a line break is allowed in the bio only).
+//  - no control characters (a line break is allowed in the bio only);
+//  - no phone number, email or link in the district or the academy: both are printed on public pages (D-156), and the release build
+//    refuses a page with contact details, which would stop every website update.
+import { heldReason } from '../contracts/listing-details';
 import type { AgeStatus } from '../identity/types';
 
 export const PROFILE_LIMITS = { district: 60, academy: 120, bio: 600 } as const;
@@ -37,6 +40,7 @@ export function validatePlayerProfile(input: { district?: string | null; academy
     if (v === null) continue;
     if (v.length > PROFILE_LIMITS[field]) errors[field] = `Up to ${PROFILE_LIMITS[field]} characters.`;
     else if ((field === 'bio' ? CONTROL_MULTI_LINE : CONTROL_SINGLE_LINE).test(v)) errors[field] = 'Remove the hidden control characters.';
+    else if (field !== 'bio' && heldReason('organization', v) !== null) errors[field] = 'Only the name, please: no phone number, email or web address. This is shown on the website.';
   }
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };
 }

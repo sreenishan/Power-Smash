@@ -4,7 +4,8 @@
 //  - tournamentFigures: events, entries, matches played and still to play, courts in use.
 //  - matchDays: a tournament's matches grouped by India day, then time, court and match number (the Matches page).
 import { formatDate, isIsoDate, isZonedInstant, istDateOf } from '../../dates';
-import { courtText } from '../../../components/competition/helpers';
+import { registrationDeadlinePassed } from '../../contracts/tournament-rules';
+import { courtText, type BadgeTone } from '../../../components/competition/helpers';
 
 export type TournamentPhase = 'on_now' | 'upcoming' | 'completed';
 
@@ -44,6 +45,73 @@ export function tournamentPhase(t: PhaseInput, todayIso: string | null): Tournam
   return done > 0 ? 'on_now' : 'upcoming';
 }
 
+const LEVEL_WORDS: Readonly<Record<string, string>> = {
+  district: 'District', state: 'State', zonal: 'Zonal', national: 'National', open: 'Open', corporate: 'Corporate', veterans: 'Veterans', school_college: 'School or college', other: 'Other',
+};
+
+/** The owner's level code (D-102) in words; null for none or an unknown code. */
+export function levelText(code: string | null | undefined): string | null {
+  return typeof code === 'string' && Object.prototype.hasOwnProperty.call(LEVEL_WORDS, code) ? LEVEL_WORDS[code]! : null;
+}
+
+/**
+ * D-159: may a page still offer "Register"? Only before the first day, not after the last day to register (inclusive), and never for a
+ * cancelled, postponed or completed tournament.
+ */
+export function registrationOpen(t: { status: string | null; startDate: string | null; registrationDeadline?: string | null }, todayIso: string | null): boolean {
+  if (t.status === 'cancelled' || t.status === 'postponed' || t.status === 'completed' || !todayIso) return false;
+  if (isIsoDate(t.startDate) && todayIso >= t.startDate) return false;
+  return !registrationDeadlinePassed(t.registrationDeadline, todayIso);
+}
+
+/**
+ * The one word on a tournament's badge: Cancelled and Postponed come from the organiser and always win; else where it stands. "On now",
+ * never "Live": the page is a snapshot.
+ */
+export function phaseBadge(t: { status: string | null; phase: TournamentPhase }): { text: string; tone: BadgeTone } {
+  if (t.status === 'cancelled') return { text: 'Cancelled', tone: 'ink' };
+  if (t.status === 'postponed') return { text: 'Postponed', tone: 'ink' };
+  return { text: PHASE_TITLE[t.phase], tone: t.phase === 'upcoming' ? 'neutral' : 'court' };
+}
+
+/** "6 entries in the draw", "11 entries so far", or null when the number is not known. */
+export function entryCountText(e: { drawPublished: boolean; entryCount: number | null }): string | null {
+  if (e.entryCount === null || (!e.drawPublished && e.entryCount === 0)) return null;
+  return `${e.entryCount} ${e.entryCount === 1 ? 'entry' : 'entries'} ${e.drawPublished ? 'in the draw' : 'so far'}`;
+}
+
+/**
+ * The entries of a whole tournament for its ticket: "24 entries" when every event's number is known, "18 entries in the published draws"
+ * when only the draws say it, or null. Never a total that quietly leaves an event out.
+ */
+export function tournamentEntryText(events: ReadonlyArray<{ drawPublished?: boolean; entryCount?: number | null }>): string | null {
+  const words = (n: number): string => `${n} ${n === 1 ? 'entry' : 'entries'}`;
+  const known = events.filter((e) => typeof e.entryCount === 'number');
+  const sum = (list: typeof known): number => list.reduce((n, e) => n + (e.entryCount as number), 0);
+  if (known.length === 0 || sum(known) === 0) return null;
+  if (known.length === events.length) return words(sum(known));
+  const drawn = sum(known.filter((e) => e.drawPublished));
+  return drawn > 0 ? `${words(drawn)} in the published draws` : null;
+}
+
+interface ProgressEvent {
+  drawPublished: boolean;
+  podium: unknown;
+  groups: ReadonlyArray<{ complete: boolean }>;
+  bracket: unknown;
+  matches: ReadonlyArray<{ status: string; confirmed: boolean }>;
+}
+
+/** Where an event stands, in words for its card on the Draws tab. Never "live": the page is a snapshot. */
+export function eventProgress(e: ProgressEvent): string {
+  if (!e.drawPublished) return 'Draw not published yet';
+  const played = e.matches.filter((m) => m.confirmed).length;
+  const wanted = e.matches.filter((m) => m.confirmed || m.status !== 'cancelled').length;
+  if (e.podium || (wanted > 0 && played === wanted && (e.bracket !== null || (e.groups.length > 0 && e.groups.every((g) => g.complete))))) return 'Finished';
+  if (played === 0) return 'Draw published';
+  return `${played} of ${wanted} matches played`;
+}
+
 export interface TournamentFigures {
   events: number;
   entries: number;
@@ -58,12 +126,12 @@ interface FigureMatch {
   court: string | null;
 }
 
-export function tournamentFigures(events: ReadonlyArray<{ entries: readonly unknown[]; matches: readonly FigureMatch[] }>): TournamentFigures {
+export function tournamentFigures(events: ReadonlyArray<{ entries: readonly unknown[]; entryCount?: number | null; matches: readonly FigureMatch[] }>): TournamentFigures {
   const all = events.flatMap((e) => e.matches);
   const courts = new Set(all.map((m) => (m.court && m.court.trim() !== '' ? courtText(m.court) : '')).filter((c) => c !== ''));
   return {
     events: events.length,
-    entries: events.reduce((n, e) => n + e.entries.length, 0),
+    entries: events.reduce((n, e) => n + (e.entryCount ?? e.entries.length), 0),
     played: all.filter((m) => m.confirmed).length,
     toPlay: all.filter((m) => !m.confirmed && !FINISHED.includes(m.status)).length,
     courts: courts.size,

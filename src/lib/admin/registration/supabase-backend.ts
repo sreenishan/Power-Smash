@@ -14,9 +14,12 @@ const CHUNK = 80;
 const enc = encodeURIComponent;
 const list = (ids: readonly string[]): string => `(${ids.map((x) => enc(x)).join(',')})`;
 
+/** The columns of 0038. Until it is applied the read is repeated without them, so the Registrations screen keeps working. */
+export const REGISTRATION_COLUMNS_0038 = ',club,district,partner_club,partner_district,group_ref';
+
 export const REGISTRATION_COLUMNS = {
   event_registrations:
-    'id,ref,event_id,player1_name,player2_name,contact_phone,contact_email,whatsapp_ok,payment_reference,fee_paise_at_submit,status,payment_verified_amount_paise,payment_verified_at,entry_id,converted_at,rejected_reason,rejected_at,revision,created_at,anonymised_at',
+    'id,ref,event_id,player1_name,player2_name,contact_phone,contact_email,whatsapp_ok,payment_reference,fee_paise_at_submit,status,payment_verified_amount_paise,payment_verified_at,entry_id,converted_at,rejected_reason,rejected_at,revision,created_at,anonymised_at,club,district,partner_club,partner_district,group_ref',
   tournament_events: 'id,tournament_id,category,age_group,is_junior,status,capacity,registration_open,entry_fee_paise,tournaments(name,level,is_minor_signal)',
   competition_settings: 'registration_enabled,registration_payment_instructions,registration_upi_id,registration_payee_name',
   players: 'id,display_name,age_status,name_normalized',
@@ -26,7 +29,7 @@ type RegDb = {
   id: string; ref: string; event_id: string; player1_name: string; player2_name: string | null; contact_phone: string | null; contact_email: string | null;
   whatsapp_ok: boolean; payment_reference: string | null; fee_paise_at_submit: number | null; status: RegistrationStatus; payment_verified_amount_paise: number | null;
   payment_verified_at: string | null; entry_id: string | null; converted_at: string | null; rejected_reason: string | null; rejected_at: string | null; revision: number; created_at: string;
-  anonymised_at?: string | null;
+  anonymised_at?: string | null; club?: string | null; district?: string | null; partner_club?: string | null; partner_district?: string | null; group_ref?: string | null;
 };
 type EventDb = {
   id: string; tournament_id: string; category: string; age_group: string | null; is_junior: boolean; status: string; capacity: number | null;
@@ -39,6 +42,7 @@ const rowOf = (r: RegDb): RegistrationRow => ({
   verifiedAmountPaise: r.payment_verified_amount_paise, verifiedAt: r.payment_verified_at, entryId: r.entry_id, convertedAt: r.converted_at,
   rejectedReason: r.rejected_reason, rejectedAt: r.rejected_at, revision: r.revision, createdAt: r.created_at,
   anonymisedAt: r.anonymised_at ?? null,
+  club: r.club ?? null, district: r.district ?? null, partnerClub: r.partner_club ?? null, partnerDistrict: r.partner_district ?? null, groupRef: r.group_ref ?? null,
 });
 
 // Junior the way 0020 decides it (app.registration_event_is_junior): the event, a minor signal (unknown counts) or school/college level.
@@ -73,6 +77,19 @@ export function createSupabaseRegistrationBackend(deps: SupabaseRegistrationDeps
     return out;
   }
 
+  async function registrationsOf(eventIds: readonly string[]): Promise<RegDb[]> {
+    const cols = REGISTRATION_COLUMNS.event_registrations;
+    const read = (c: string) => byIds<RegDb>('event_registrations', c, 'event_id', eventIds, 'created_at.asc,id.asc');
+    try {
+      return await read(cols);
+    } catch (e) {
+      // before 0038 the new columns do not exist; any other failure fails again here and is reported as usual
+      const rows = await read(cols.slice(0, -REGISTRATION_COLUMNS_0038.length));
+      console.warn(`registrations: clubs, districts and group codes not read (${e instanceof Error ? e.message : 'read failed'}).`);
+      return rows;
+    }
+  }
+
   return {
     getSettings: async (): Promise<RegistrationSettings> => {
       const [r] = await select<{ registration_enabled: boolean; registration_payment_instructions: string | null; registration_upi_id: string | null; registration_payee_name: string | null }>(
@@ -87,7 +104,9 @@ export function createSupabaseRegistrationBackend(deps: SupabaseRegistrationDeps
       const [e] = await select<EventDb>('tournament_events', `select=${REGISTRATION_COLUMNS.tournament_events}&id=eq.${enc(id)}&limit=1`);
       return e ? eventOf(e) : null;
     },
-    listRegistrations: async (eventIds) => (await byIds<RegDb>('event_registrations', REGISTRATION_COLUMNS.event_registrations, 'event_id', eventIds, 'created_at.asc,id.asc')).map(rowOf),
+    listRegistrations: async (eventIds) => (await registrationsOf(eventIds)).map(rowOf),
+    getRegistrations: async (ids) => (await byIds<RegDb>('event_registrations', REGISTRATION_COLUMNS.event_registrations, 'id', ids, 'id.asc')).map(rowOf),
+    listGroups: async (refs) => (refs.length === 0 ? [] : (await byIds<RegDb>('event_registrations', REGISTRATION_COLUMNS.event_registrations, 'group_ref', refs, 'created_at.asc,id.asc')).map(rowOf)),
     // name keys may hold spaces and punctuation: each value is double-quoted for PostgREST's in.() list (a quote or backslash escaped)
     findPlayers: async (keys) => {
       const unique = [...new Set(keys)].filter((k) => k.length > 0 && k.length <= 120);

@@ -2,6 +2,8 @@
 // rules (src/lib/identity) the SQL RPCs implement, writes an audit row for every privileged action, and offers undo where possible.
 // Seed data is FICTIONAL (invented names, `fake-` video ids). Nothing here touches the network.
 import { emptyListingDetails, LISTING_DETAIL_FIELDS, validateListingEdit, type ListingDetailField, type ListingDetails } from '../contracts/listing-details';
+import { emptyTournamentRules, TOURNAMENT_RULES_FIELDS, validateTournamentRules, type TournamentRules, type TournamentRulesField } from '../contracts/tournament-rules';
+import { slugify } from '../archive/slugs';
 import { posterFileOf } from '../contracts/poster';
 import { decideSubmission, type SubmissionDecision, type SubmissionDecisionResult } from './submission-decision';
 import { changedProfileFields, validatePlayerProfile, type PlayerProfileFields } from './player-profile';
@@ -131,6 +133,8 @@ export interface MemoryState {
   tournamentPosters?: Record<string, string>;
   /** D-141: the memory stand-in for public.tournament_listing_details. */
   tournamentListingDetails?: Record<string, ListingDetails>;
+  /** 0037: the memory stand-in for public.tournament_rules. */
+  tournamentRules?: Record<string, TournamentRules>;
   /** Filming permission by tournament id (D-019, D-105). Absent = unknown. */
   filmingPermissions?: Record<string, FilmingPermission>;
   /** Competitions (D-108 to D-114): events, entries, draws, matches, courts, rankings. Absent = none. */
@@ -360,7 +364,7 @@ export class MemoryAdminStore implements AdminClient {
         players: () =>
           this.state.identity.players
             .filter((p) => p.mergedInto === null)
-            .map((p) => ({ id: p.id, displayName: p.displayName, ageStatus: p.ageStatus, academy: p.ageStatus === 'adult_confirmed' ? (this.state.playerProfiles?.[p.id]?.academy ?? null) : null })),
+            .map((p) => ({ id: p.id, displayName: p.displayName, ageStatus: p.ageStatus, academy: p.ageStatus === 'adult_confirmed' ? (this.state.playerProfiles?.[p.id]?.academy ?? null) : null, district: p.ageStatus === 'adult_confirmed' ? (this.state.playerProfiles?.[p.id]?.district ?? null) : null })),
         tournaments: () =>
           this.state.tournaments
             .filter((t) => t.status !== 'rejected')
@@ -368,7 +372,7 @@ export class MemoryAdminStore implements AdminClient {
               const d = this.state.tournamentDetails?.[t.id];
               // a school or college tournament is a minor signal (D-012), like tournaments.is_minor_signal
               const minorSignal = t.isMinorSignal === true || d?.level === 'school_college';
-              return { id: t.id, name: d?.name ?? t.name, level: d?.level ?? null, startDate: d?.startDate ?? null, endDate: d?.endDate ?? null, minorSignal, status: t.status };
+              return { id: t.id, name: d?.name ?? t.name, level: d?.level ?? null, startDate: d?.startDate ?? null, endDate: d?.endDate ?? null, minorSignal, status: t.status, slug: this.state.tournamentSlugs?.[t.id] ?? slugify(d?.name ?? t.name) };
             }),
         rankable: (ids) => {
           const active = this.state.suppressions.filter((x) => x.releasedAt === null);
@@ -381,6 +385,8 @@ export class MemoryAdminStore implements AdminClient {
             .filter((p) => isCompetitionNamed({ ageStatus: p.ageStatus, visibility: p.visibility, isProvisional: p.provisional, mergedInto: p.mergedInto, suppressed: suppressed(p) }, false))
             .map((p) => p.id);
         },
+        videoSuppressed: (id) => this.state.suppressions.some((x) => x.releasedAt === null && x.kind === 'youtube_id' && x.key === id),
+        hasScoreEvents: (matchId) => this.state.liveScoring?.events.some((x) => x.matchId === matchId) ?? false,
         audit: (actor, action, entity, entityId, reason) => this.audit(actor, action, entity, entityId, reason),
         // an organizer's search and new player (0024): the active suppressions, by id or matching name
         suppressed: (p) =>
@@ -419,12 +425,12 @@ export class MemoryAdminStore implements AdminClient {
         .map((t) => {
           const d = this.state.tournamentDetails?.[t.id];
           const minorSignal = t.isMinorSignal === true || d?.level === 'school_college';
-          return { id: t.id, name: d?.name ?? t.name, level: d?.level ?? null, startDate: d?.startDate ?? null, endDate: d?.endDate ?? null, minorSignal, status: t.status };
+          return { id: t.id, name: d?.name ?? t.name, level: d?.level ?? null, startDate: d?.startDate ?? null, endDate: d?.endDate ?? null, minorSignal, status: t.status, slug: this.state.tournamentSlugs?.[t.id] ?? slugify(d?.name ?? t.name) };
         });
     const compPlayers = () =>
       this.state.identity.players
         .filter((p) => p.mergedInto === null)
-        .map((p) => ({ id: p.id, displayName: p.displayName, ageStatus: p.ageStatus, academy: p.ageStatus === 'adult_confirmed' ? (this.state.playerProfiles?.[p.id]?.academy ?? null) : null }));
+        .map((p) => ({ id: p.id, displayName: p.displayName, ageStatus: p.ageStatus, academy: p.ageStatus === 'adult_confirmed' ? (this.state.playerProfiles?.[p.id]?.academy ?? null) : null, district: p.ageStatus === 'adult_confirmed' ? (this.state.playerProfiles?.[p.id]?.district ?? null) : null }));
 
     // accounts: the backend checks the owner against its staff list; an owner actor of this store is always put on it first
     const accountsState = () => (this.state.accounts ??= emptyAccountsState(MEMORY_PREVIEW_OWNER_ID));
@@ -505,6 +511,10 @@ export class MemoryAdminStore implements AdminClient {
   declare readonly competitionSearchPlayers: CompetitionAdminStore['competitionSearchPlayers'];
   declare readonly competitionCreatePlayer: CompetitionAdminStore['competitionCreatePlayer'];
   declare readonly competitionDeleteEvent: CompetitionAdminStore['competitionDeleteEvent'];
+  declare readonly competitionSetMatchVideo: CompetitionAdminStore['competitionSetMatchVideo'];
+  declare readonly competitionSetEntryPayment: CompetitionAdminStore['competitionSetEntryPayment'];
+  declare readonly competitionSetPlayerPagesPublic: CompetitionAdminStore['competitionSetPlayerPagesPublic'];
+  declare readonly competitionGetConflicts: CompetitionAdminStore['competitionGetConflicts'];
 
   // ------------------------------------------------------------ helpers
   private audit(actor: Actor, action: string, entity: string, entityId: string | null, reason: string | null): void {
@@ -732,6 +742,26 @@ export class MemoryAdminStore implements AdminClient {
     const changed = LISTING_DETAIL_FIELDS.filter((f) => old[f] !== v.details[f]);
     this.state.tournamentListingDetails = { ...this.state.tournamentListingDetails, [input.tournamentId]: v.details };
     this.audit(actor, 'tournament.set_listing_details', 'tournament', input.tournamentId, input.reason);
+    this.markDirty();
+    return okResult({ changed });
+  }
+
+  async getTournamentRules(opts: { tournamentId: string }): Promise<StoreResult<TournamentRules>> {
+    if (!this.state.tournaments.some((t) => t.id === opts.tournamentId)) return failResult('NOT_FOUND');
+    return okResult({ ...(this.state.tournamentRules?.[opts.tournamentId] ?? emptyTournamentRules()) });
+  }
+
+  // the same rules as public.admin_set_tournament_rules (0037)
+  async setTournamentRules(actor: Actor, input: { tournamentId: string; rulesText: string | null; registrationDeadline: string | null; reason: string }): Promise<StoreResult<{ changed: TournamentRulesField[] }>> {
+    if (!input.reason.trim()) return failResult('INVALID');
+    const v = validateTournamentRules(input);
+    if (!v.ok) return failResult('INVALID', v.fieldErrors);
+    if (!this.state.tournaments.some((t) => t.id === input.tournamentId)) return failResult('NOT_FOUND');
+    const old = this.state.tournamentRules?.[input.tournamentId] ?? emptyTournamentRules();
+    const changed = TOURNAMENT_RULES_FIELDS.filter((f) => old[f] !== v.rules[f]);
+    if (changed.length === 0) return okResult({ changed });
+    this.state.tournamentRules = { ...this.state.tournamentRules, [input.tournamentId]: v.rules };
+    this.audit(actor, 'tournament.set_rules', 'tournament', input.tournamentId, input.reason);
     this.markDirty();
     return okResult({ changed });
   }

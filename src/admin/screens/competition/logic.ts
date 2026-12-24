@@ -8,10 +8,11 @@
 //            player", through the same fail-closed helpers the public components use (src/components/competition/helpers.ts).
 import { checkResult } from '../../../lib/admin/competition/result';
 import { BYE } from '../../../lib/competition/brackets';
-import { bracketForLines, CLASH_MINUTES, DECIDED_OR_ABANDONED, manualClash, storedKnockoutLines } from '../../../lib/admin/competition/draw';
+import { bracketForLines, CLASH_MINUTES, DECIDED_OR_ABANDONED, groupStandings, manualClash, openPlaces, storedKnockoutLines, swapDrawPlaces, type OpenPlace } from '../../../lib/admin/competition/draw';
 import { playersPerEntry, pointsTableProblems } from '../../../lib/admin/competition/validate';
 import type {
   ApprovedPointsTable,
+  AutoKnockout,
   CompSlotRow,
   CompetitionEntryDto,
   CompetitionEventDetail,
@@ -21,18 +22,22 @@ import type {
   EventStatus,
   EntryStatus,
   DrawStatus,
+  EntryPaymentStatus,
   Finish,
   MatchSyncOutcome,
+  MatchVideo,
   PointsTableRecord,
   RecordResultRecord,
   ResultStatus,
 } from '../../../lib/admin/competition/types';
 import type { StoreResult } from '../../../lib/admin/types';
+import { watchUrl } from '../../../content/live';
 import { CATEGORY_LABELS } from '../../../lib/archive/labels';
 import { TOURNAMENT_LEVELS } from '../../../lib/archive/types';
 import { isCompetitionAgeGroup, isJuniorAgeGroup } from '../../../lib/competition/db';
+import { bwfMaxSeeds } from '../../../lib/competition/draws/bracket';
 import { computeStandings } from '../../../lib/competition/public/standings';
-import { DEFAULT_RULESET, maxGames, type Ruleset } from '../../../lib/competition/scoring';
+import type { Ruleset } from '../../../lib/competition/scoring';
 import { FINISHES } from '../../../lib/competition/stats/ranking';
 import type { Side } from '../../../lib/competition/types';
 import { isHhMm, isIsoDate } from '../../../lib/dates';
@@ -71,6 +76,7 @@ export type CompView =
   | { view: 'newEvent'; tournamentId: string }
   | { view: 'editEvent'; eventId: string }
   | { view: 'tournament'; tournamentId: string }
+  | { view: 'overview'; tournamentId: string }
   | { view: 'sheet'; eventId: string }
   | { view: 'order'; tournamentId: string }
   | { view: 'rankings' };
@@ -90,6 +96,7 @@ export function parseCompHash(hash: string): CompView {
   if (kind === 'sheet' && okId) return { view: 'sheet', eventId: id };
   if (kind === 'order' && okId) return { view: 'order', tournamentId: id };
   if (kind === 'tournament' && okId) return { view: 'tournament', tournamentId: id };
+  if (kind === 'overview' && okId) return { view: 'overview', tournamentId: id };
   return { view: 'home' };
 }
 
@@ -105,6 +112,8 @@ export function compHash(v: CompView): string {
       return `#/competitions/edit/${v.eventId}`;
     case 'tournament':
       return `#/competitions/tournament/${v.tournamentId}`;
+    case 'overview':
+      return `#/competitions/overview/${v.tournamentId}`;
     case 'sheet':
       return `#/competitions/sheet/${v.eventId}`;
     case 'order':
@@ -124,7 +133,7 @@ export const FORMAT_LABEL: Record<EventFormat, string> = {
 export const FORMAT_HELP: Record<EventFormat, string> = {
   knockout: 'Lose once and you are out. Byes are added when the number of players is not 4, 8, 16 and so on.',
   round_robin: 'Every player or pair plays every other one. Good for small events.',
-  groups_knockout: 'Players are split into groups that play a league; the best of each group go into a knockout. Once every group result is confirmed, press "Make the knockout" on the Draw tab: the best of each group are placed in a knockout, and winners then move on by themselves.',
+  groups_knockout: 'Players are split into groups that play a league; the best of each group go into a knockout. When the last group result is confirmed the knockout is made by itself, and winners then move on by themselves.',
 };
 export const EVENT_STATUS_LABEL: Record<EventStatus, string> = { draft: 'Being set up', open: 'Open', closed: 'Closed' };
 export const EVENT_STATUS_HELP: Record<EventStatus, string> = {
@@ -181,35 +190,8 @@ export const playersNeeded = (c: Category): 1 | 2 => playersPerEntry(c);
 
 // ----------------------------------------------------------------------------- rulesets
 
-export interface RulesetPreset {
-  key: string;
-  label: string;
-  ruleset: Ruleset;
-}
 
-/** Ready-made scoring rules. "Standard" is the Laws of Badminton default; the others are common local variations, chosen by the owner. */
-export const RULESET_PRESETS: readonly RulesetPreset[] = [
-  { key: 'standard', label: 'Standard: best of 3 games to 21', ruleset: { ...DEFAULT_RULESET } },
-  { key: 'one21', label: 'One game to 21', ruleset: { gamesToWin: 1, pointsToWin: 21, winBy: 2, pointCap: 30, intervalAt: 11, changeEndsInDecidingGameAt: 11 } },
-  { key: 'best3to15', label: 'Best of 3 games to 15', ruleset: { gamesToWin: 2, pointsToWin: 15, winBy: 2, pointCap: 21, intervalAt: 8, changeEndsInDecidingGameAt: 8 } },
-];
-
-const sameRuleset = (a: Ruleset, b: Ruleset): boolean =>
-  a.gamesToWin === b.gamesToWin && a.pointsToWin === b.pointsToWin && a.winBy === b.winBy && a.pointCap === b.pointCap && a.intervalAt === b.intervalAt && a.changeEndsInDecidingGameAt === b.changeEndsInDecidingGameAt;
-
-/** The preset key of a ruleset, or 'custom'. */
-export function presetKeyFor(r: Ruleset): string {
-  return RULESET_PRESETS.find((p) => sameRuleset(p.ruleset, r))?.key ?? 'custom';
-}
-
-/** The scoring rules in one or two plain sentences. */
-export function rulesetWords(r: Ruleset): string {
-  const games = r.gamesToWin === 1 ? 'One game' : `Best of ${maxGames(r)} games (the first to win ${r.gamesToWin} wins the match)`;
-  const lead = r.winBy > 1 ? `; at ${r.pointsToWin - 1}-all a side needs a ${r.winBy}-point lead` : '';
-  const cap = r.pointCap === null ? ', with no top score' : r.pointCap > r.pointsToWin && r.winBy > 1 ? `, and the first to ${r.pointCap} wins outright` : '';
-  const interval = r.intervalAt !== null ? ` A short break when the leader reaches ${r.intervalAt}.` : '';
-  return `${games}, each to ${r.pointsToWin} points${lead}${cap}.${interval}`;
-}
+export { presetKeyFor, RULESET_PRESETS, rulesetWords, type RulesetPreset } from '../../../lib/competition/scoring/presets';
 
 // ----------------------------------------------------------------------------- reasons and refusals
 
@@ -365,19 +347,20 @@ function bracketPreview(
 export { bracketMatchSummary };
 
 /** League and group draws: the groups in slot order ("Group A" ... or one "Everyone plays everyone" list). */
-export function groupPreview(slots: readonly CompSlotRow[], entries: readonly CompetitionEntryDto[], mode: PreviewMode): { label: string; names: string[] }[] {
+export function groupPreview(slots: readonly CompSlotRow[], entries: readonly CompetitionEntryDto[], mode: PreviewMode): { label: string; names: string[]; /** The place in the draw of each name. */ positions: number[] }[] {
   const byEntry = new Map(entries.map((e) => [e.id, e]));
-  const out: { label: string; names: string[] }[] = [];
+  const out: { label: string; names: string[]; positions: number[] }[] = [];
   for (const s of [...slots].sort((a, b) => a.position - b.position)) {
     if (s.entryId === null) continue;
     const label = s.group ? `Group ${s.group}` : 'Everyone plays everyone';
     let g = out[out.length - 1];
     if (!g || g.label !== label) {
-      g = { label, names: [] };
+      g = { label, names: [], positions: [] };
       out.push(g);
     }
     const e = byEntry.get(s.entryId);
     g.names.push(e ? (mode === 'owner' ? ownerEntryName(e) : publicEntryName(e)) : PROTECTED_LABEL);
+    g.positions.push(s.position);
   }
   return out;
 }
@@ -387,6 +370,166 @@ export function matchSides(m: Pick<CompetitionMatchDto, 'sideA' | 'sideB'>, entr
   const by = new Map(entries.map((e) => [e.id, e]));
   const name = (id: string | null) => (id ? (by.get(id) ? ownerEntryName(by.get(id)!) : 'Unknown entry') : 'To be decided');
   return { a: name(m.sideA), b: name(m.sideB) };
+}
+
+// ----------------------------------------------------------------------------- changing a draft draw by tapping, and what to watch
+
+/** One place of a draft draw picked, or two (the screen then asks before it swaps them). */
+export interface PlacePick {
+  /** drawKey() of the draw it was picked in. */
+  drawKey: string;
+  a: number;
+  b: number | null;
+}
+
+/** The pick after a tap: the first tap picks, the second adds the other place, and tapping a picked place takes it back. */
+export function tapPlace(pick: PlacePick | null, drawKey: string, position: number): PlacePick | null {
+  if (!pick || pick.drawKey !== drawKey) return { drawKey, a: position, b: null };
+  if (pick.a === position) return pick.b === null ? null : { drawKey, a: pick.b, b: null };
+  return { drawKey, a: pick.a, b: pick.b === position ? null : position };
+}
+
+/** What a pick belongs to: making a draft again keeps the id of the draw, so who stands where is part of it. */
+export const drawKey = (d: { id: string; slots: readonly CompSlotRow[] }): string =>
+  [d.id, ...[...d.slots].sort((x, y) => x.position - y.position).map((s) => `${s.position}=${s.entryId ?? ''}`)].join('|');
+
+/** When a published draw reaches the website, for the publish question. `pagesOn`: the public competition pages are switched on. */
+export const publishReach = (pagesOn: boolean): string =>
+  pagesOn ? 'It shows on powersmash.in after the next website update.' : 'It is not on the website until the public competition pages are switched on.';
+
+/** Why these two places cannot be swapped (the same check the server makes), or null. */
+export function swapProblem(format: EventFormat, slots: readonly CompSlotRow[], a: number, b: number): string | null {
+  const plan = swapDrawPlaces(format, slots, a, b);
+  return plan.ok ? null : plan.reason;
+}
+
+/** The two places (A, B) of each first-round match by its id in the preview: places 2k-1 and 2k are match k. */
+export function firstRoundPlaces(slots: readonly CompSlotRow[], columns: readonly BracketColumn[]): Map<string, { a: CompSlotRow; b: CompSlotRow }> {
+  const sorted = [...slots].sort((x, y) => x.position - y.position);
+  const out = new Map<string, { a: CompSlotRow; b: CompSlotRow }>();
+  // the id ends in the match's own number in its round ("QF-3"): a pair of two empty places is not shown, so counting would go wrong
+  for (const m of columns[0]?.matches ?? []) {
+    const k = Number(m.id.slice(m.id.lastIndexOf('-') + 1));
+    const a = sorted[2 * k - 2];
+    const b = sorted[2 * k - 1];
+    if (a && b) out.set(m.id, { a, b });
+  }
+  return out;
+}
+
+type ClubAndDistrict = { academy?: string | null; district?: string | null };
+
+/** What an entry stands for when players are kept apart: the player's own, or the one both players of a pair share (as the draw does). */
+function commonOf(players: readonly ClubAndDistrict[], field: keyof ClubAndDistrict): string | null {
+  const all = players.map((p) => p[field]?.trim() || null);
+  const first = all[0] ?? null;
+  return first !== null && all.every((x) => x?.toLowerCase() === first.toLowerCase()) ? first : null;
+}
+
+export interface FirstRoundShare {
+  /** The first-round match, from 1. */
+  match: number;
+  club: string | null;
+  district: string | null;
+}
+
+/** The first-round matches of a knockout draw whose two sides share a club or a district, from the stored places. */
+export function firstRoundShares(d: Pick<CompetitionEventDetail, 'event' | 'draw' | 'entries'>): FirstRoundShare[] {
+  if (!d.draw || d.event.format !== 'knockout') return [];
+  const byId = new Map(d.entries.map((e) => [e.id, e]));
+  const sorted = [...d.draw.slots].sort((x, y) => x.position - y.position);
+  const out: FirstRoundShare[] = [];
+  for (let i = 0; i + 1 < sorted.length; i += 2) {
+    const a = byId.get(sorted[i]!.entryId ?? '');
+    const b = byId.get(sorted[i + 1]!.entryId ?? '');
+    if (!a || !b) continue;
+    const both = (field: keyof ClubAndDistrict): string | null => {
+      const x = commonOf(a.players, field);
+      return x !== null && x.toLowerCase() === commonOf(b.players, field)?.toLowerCase() ? x : null;
+    };
+    const club = both('academy');
+    const district = both('district');
+    if (club !== null || district !== null) out.push({ match: i / 2 + 1, club, district });
+  }
+  return out;
+}
+
+/** "Same club: Demo Academy. Same district: Salem." */
+export function shareWords(s: Pick<FirstRoundShare, 'club' | 'district'>): string {
+  return [s.club ? `Same club: ${s.club}.` : '', s.district ? `Same district: ${s.district}.` : ''].filter(Boolean).join(' ');
+}
+
+/** The BWF's number of seeds for this many entries: advice only, never a refusal. `typed` is the number in the box (null or NaN = none). */
+export function seedsNote(entries: number, typed: number | null): string {
+  if (entries < 2) return '';
+  const most = bwfMaxSeeds(entries);
+  const over = typed !== null && !Number.isNaN(typed) && typed > most;
+  return `The BWF uses at most ${most} seeds for ${entries} entries.${over ? ' You can still use more.' : ''}`;
+}
+
+/** Where the knockout of a groups event stands. 'due' = every group result is confirmed but there is no knockout yet. */
+export function knockoutStage(d: Pick<CompetitionEventDetail, 'event' | 'draw' | 'matches'>): 'none' | 'groups' | 'due' | 'made' {
+  if (d.event.format !== 'groups_knockout' || !d.draw || d.draw.status === 'draft') return 'none';
+  if (d.matches.some((m) => m.roundCode !== 'group')) return 'made';
+  return d.matches.length > 0 && d.matches.every((m) => m.confirmed) ? 'due' : 'groups';
+}
+
+// ----------------------------------------------------------------------------- entry fees marked on an entry (D-159)
+
+export const PAYMENT_LABEL: Record<EntryPaymentStatus, string> = { pending: 'Not paid', paid: 'Paid', waived: 'Fee waived' };
+
+export const paymentOf = (e: Pick<CompetitionEntryDto, 'payment'>): EntryPaymentStatus => e.payment ?? 'pending';
+
+export const unpaidCount = (entries: readonly Pick<CompetitionEntryDto, 'payment'>[]): number => entries.filter((e) => paymentOf(e) === 'pending').length;
+
+/** What the Entries tab says about the fees. `fee`: the event's fee in paise; undefined = not known here (an organizer's read has none). */
+export function feeSummary(entries: readonly Pick<CompetitionEntryDto, 'payment'>[], fee: number | null | undefined): { noFee: boolean; words: string } {
+  if (fee === 0) return { noFee: true, words: 'Entry is free, so nobody is shown as not paid.' };
+  if (fee === null) return { noFee: true, words: 'No entry fee is set, so nobody is shown as not paid.' };
+  const unpaid = unpaidCount(entries);
+  if (unpaid === 0) return { noFee: false, words: 'Every entry is paid or has its fee waived.' };
+  return { noFee: false, words: `${unpaid} of ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} not paid.` };
+}
+
+/** A fee paid with a website registration is checked under Registrations and does not mark the entry, so nobody should be asked to pay twice. */
+export const websiteFeeNote = (owner: boolean): string =>
+  owner
+    ? 'A fee you checked under Registrations is marked here when you add the player from there, not when the entry was typed by hand.'
+    : 'A fee paid through the website may not be marked yet: ask the owner before you ask a player to pay.';
+
+// ----------------------------------------------------------------------------- a match: live scorer, abandoned, video (D-159, D-160)
+
+const LIVE_SCORABLE = new Set<string>(['scheduled', 'ready', 'live', 'paused']);
+
+export const isBeingScored = (m: Pick<CompetitionMatchDto, 'status'>): boolean => m.status === 'live' || m.status === 'paused';
+
+/** The address of the live scorer for one match, or null when the match cannot be scored there. */
+export function scoreHref(m: Pick<CompetitionMatchDto, 'id' | 'status' | 'confirmed' | 'sideA' | 'sideB'>): string | null {
+  return !m.confirmed && m.sideA !== null && m.sideB !== null && LIVE_SCORABLE.has(m.status) ? `#/scoring/match/${m.id}` : null;
+}
+
+export const ABANDONED_NOTE = 'An abandoned match cannot be confirmed, because nobody won. Once it is played again, press "Change the result" and type the new score; if one side cannot play, record a walkover.';
+
+/** The YouTube page of a match video, at its start time. */
+export function videoHref(v: MatchVideo): string | null {
+  const url = watchUrl(v.videoId);
+  return url && v.startSeconds ? `${url}&t=${v.startSeconds}s` : url;
+}
+
+/** 3723 -> "1:02:03"; 90 -> "1:30". */
+export function clockText(seconds: number): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return h > 0 ? `${h}:${two(m)}:${two(seconds % 60)}` : `${m}:${two(seconds % 60)}`;
+}
+
+/** Why the website will not show the video of this match, or null when it may (fail closed: an unknown entry counts as protected). */
+export function videoHiddenReason(d: Pick<CompetitionEventDetail, 'event' | 'entries'>, m: Pick<CompetitionMatchDto, 'sideA' | 'sideB'>): string | null {
+  if (d.event.isJunior) return 'This is a junior event, so the video link stays hidden on the website.';
+  if (m.sideA === null || m.sideB === null) return 'The video link stays hidden on the website until both sides are known.';
+  const open = (id: string) => d.entries.find((e) => e.id === id)?.isProtected === false;
+  return open(m.sideA) && open(m.sideB) ? null : 'A player here shows as "Protected player", so the video link stays hidden on the website.';
 }
 
 // ----------------------------------------------------------------------------- the draw sheet (D-156)
@@ -589,11 +732,13 @@ export interface PlayFilter {
   round: string;
   court: string;
   state: '' | PlayState;
+  /** Only the rows marked with a clash. */
+  clashes: boolean;
 }
-export const NO_PLAY_FILTER: PlayFilter = { eventId: '', round: '', court: '', state: '' };
+export const NO_PLAY_FILTER: PlayFilter = { eventId: '', round: '', court: '', state: '', clashes: false };
 
 export function filterPlay(rows: readonly PlayRow[], f: PlayFilter): PlayRow[] {
-  return rows.filter((r) => (f.eventId === '' || r.eventId === f.eventId) && (f.round === '' || r.round === f.round) && (f.court === '' || r.court === f.court) && (f.state === '' || r.state === f.state));
+  return rows.filter((r) => (f.eventId === '' || r.eventId === f.eventId) && (f.round === '' || r.round === f.round) && (f.court === '' || r.court === f.court) && (f.state === '' || r.state === f.state) && (!f.clashes || r.clash !== null));
 }
 
 /** What the filters can offer, from the matches there are. */
@@ -700,11 +845,30 @@ export function syncOutcomeNotice(o: MatchSyncOutcome): string {
   return syncOutcomeLines(o).filter((l) => !l.endsWith(':')).join(' ') + (o.problems.length > 0 ? ' See the list on the screen.' : '');
 }
 
+/**
+ * The places the group results leave open (a tie, or a qualifier who withdrew), for the "Make the knockout" form: the organizer says who
+ * takes each one. The server works the same list out again (planKnockout). Empty while a group match is open or was abandoned.
+ */
+export function openKnockoutPlaces(detail: CompetitionEventDetail, advance: number): OpenPlace[] {
+  const group = detail.matches.filter((m) => m.roundCode === 'group');
+  if (!detail.draw || !Number.isInteger(advance) || advance < 1 || group.some((m) => !m.confirmed || m.status === 'abandoned')) return [];
+  const games = group.flatMap((m) => m.games.map((g, i) => ({ matchId: m.id, gameNumber: i + 1, ...g })));
+  const confirmed = new Set(detail.entries.filter((e) => e.status === 'confirmed').map((e) => e.id));
+  return openPlaces(groupStandings(detail.draw.slots, group, games), confirmed, advance);
+}
+
+/** What the last group result did to the knockout, in words ('' = nothing to say). */
+export function knockoutWords(k: AutoKnockout | undefined): string {
+  if (!k) return '';
+  return 'created' in k ? `The knockout is made: ${plural(k.created, 'match', 'matches')}.` : `The knockout is not made yet. ${k.blocked}`;
+}
+
 /** The notice after a result is confirmed; any problem points the owner at the Update matches button. */
-export function confirmResultNotice(o: MatchSyncOutcome): string {
+export function confirmResultNotice(o: MatchSyncOutcome & { knockout?: AutoKnockout }): string {
   const moved = o.advanced.length > 0 ? ' The winner has moved on in the draw.' : '';
   const check = o.problems.length > 0 ? ` Check: ${o.problems.join(' ')} Then press "${UPDATE_MATCHES_LABEL}" at the top of this event.` : '';
-  return `Result confirmed.${moved}${check}`;
+  const ko = knockoutWords(o.knockout);
+  return `Result confirmed.${moved}${ko ? ` ${ko}` : ''}${check}`;
 }
 
 /** "Side A wins" style sentence for a valid result (or the abandoned note). */

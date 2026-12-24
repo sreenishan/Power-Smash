@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TournamentRecord } from '../../src/content/tournaments';
 import { splitTournaments } from '../../src/content/tournaments';
-import { detailsLookup, hrefLookup, listedTournaments } from '../../src/lib/competition/public/listing';
+import { detailsLookup, extrasLookup, hrefLookup, listedTournaments } from '../../src/lib/competition/public/listing';
+import { tournamentEntryText } from '../../src/lib/competition/public/overview';
 import type { CompetitionSite, CompetitionTournamentPage } from '../../src/lib/competition/public/model';
 
 const owner = (over: Partial<TournamentRecord> = {}): TournamentRecord => ({
@@ -64,6 +65,23 @@ describe('listedTournaments', () => {
     const list = listedTournaments([owner({ slug: 'demo-cup-2026', startDate: '2026-12-27' })], site([comp()]));
     expect(list).toHaveLength(1);
     expect(list[0]!.href).toBe('/tournaments/demo-cup-2026/');
+  });
+
+  it('D-159: a completed tournament says so, and district and level survive the first event', () => {
+    const t = listedTournaments([], site([comp({ status: 'completed', district: 'Mock District', level: 'open' })]))[0]!.tournament;
+    expect(t).toMatchObject({ status: 'completed', district: 'Mock District', level: 'Open' });
+  });
+
+  it('D-159: entries and draws reach the card, also when the owner listed the tournament too', () => {
+    const events = [{ title: 'A', drawPublished: true, entryCount: 8 }, { title: 'B', drawPublished: false, entryCount: 5 }] as unknown as CompetitionTournamentPage['events'];
+    const extras = (list: ReturnType<typeof listedTournaments>) => list.map((x) => extrasLookup(list)(x.tournament));
+    const want = { entryText: '13 entries', drawsHref: '/competitions/demo-cup-2026/draws/', registrationDeadline: '2026-12-20' };
+    expect(extras(listedTournaments([], site([comp({ events, registrationDeadline: '2026-12-20' })])))[0]).toMatchObject(want);
+    expect(extras(listedTournaments([owner({ slug: 'demo-cup-2026', startDate: '2026-12-27' })], site([comp({ events, registrationDeadline: '2026-12-20' })])))[0]).toMatchObject(want);
+    expect(extras(listedTournaments([owner()], site([])))).toEqual([null]);
+    // an event with an unknown number is never left out of a total in silence
+    expect(tournamentEntryText([{ drawPublished: true, entryCount: 8 }, { drawPublished: false, entryCount: null }])).toBe('8 entries in the published draws');
+    expect(tournamentEntryText([{ drawPublished: false, entryCount: null }])).toBeNull();
   });
 
   it('never lists the fictional seed, a tournament without a first day, and keeps cancelled and postponed visible as such', () => {

@@ -43,7 +43,7 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
 | **A loser cannot be put into a later round by hand** | **Done today** (D-148) | Server check on match save (security audit finding) |
 | **Knockout stage after groups made from the standings** | **Done today** (D-150) | Draw tab > "Make the knockout": refused while a group is unfinished or tied on a deciding place; winners then move on by themselves |
 | **Replace a player who dropped out after the draw is published** | **Done 2026-12-23** (D-155, 0035) | Entries > "Add a reserve", then Draw > "Replace a player who dropped out"; refused once that place has started a match (walkover instead) |
-| **Draw sheet with print, order of play with filters, save and confirm, clubs in the draw** | **Built 2026-12-23** (D-156) | Clubs on the public draw need 0036 applied |
+| **Draw sheet with print, order of play with filters, save and confirm, clubs in the draw** | **Built 2026-12-23** (D-156) | 0036 applied to the live database 2026-12-23 (self-check ok, visitors can read it, nothing left behind) |
 | Unpublish a draw | Later | A published draw is final by design today |
 
 ## 5. Scheduling
@@ -98,6 +98,8 @@ Updated 2026-12-21. First round (D-143..D-149, PR #60) is merged and live; secon
    **2026-12-23, found in the live end-to-end test:** migration 0026 (score corrections) had never been applied on live, so "Score this match" failed ("The match could not be loaded", BACKEND_ERROR: the rally log had no `points_a` / `points_b`). Migration 0027 (Realtime broadcast) was only partly applied: its view was there, but its three broadcast functions and two triggers were missing, so open score pages got no instant updates. Both applied 2026-12-23 in the Supabase SQL editor (fingerprints checked), both self-checks answered `ok`, afterwards 1 owner and no test rows left. A check of all 422 functions, tables, views, indexes and triggers of 0001-0033 then found nothing else missing (existence only, not each body's version).
    **2026-12-23, later:** migration 0034 (D-154: hiding a tournament takes its live matches off open score pages at once) applied in the SQL editor (fingerprint checked). Its self-check needed one fix first (Supabase's `realtime.send` adds an `id` to each message), then answered `ok`; no test rows left. Proven live: Hide took the live match off an open /scores/ page 0.7 s after Yes.
    **2026-12-23, later still:** migration 0035 (D-155, replace a player in a published draw) applied in the SQL editor (fingerprint checked); its self-check answered `ok` on its first run; afterwards 1 owner, no test rows or audit rows left.
+   **2026-12-24:** migrations 0037 and 0038 (tournament platform, D-159 to D-162) applied in the SQL editor (fingerprints checked; the five functions they replace matched 0036 first). Both self-checks answered `ok` on their first run.
+   Two switches wait for a separate yes: registration (`features.registrations`, `REGISTRATION_ENABLED`, the switch in the admin; privacy wording by owner and lawyer first) and player pages (`features.playerPages` and the switch in the admin).
 3. Razorpay online entry fees: needs the owner's Razorpay account, KYC and keys (not started).
 4. Legal wording switches (posters, organizer details, saved drafts, Turnstile): owner and lawyer.
 5. G K N S / POWER SMASH organizer details: owner fills "Edit page details".
@@ -127,3 +129,12 @@ Run on 2026-12-21 on this branch:
 - Making the knockout from finished groups, through semi-finals to the final, is tested end to end in `tests/admin/groups-knockout.test.ts` (not clicked through in the preview).
 - Found and fixed during testing: the draw summary still said to add knockout matches by hand.
 - Not tested here: migration 0033 and the updated `supabase/checks/0006_assertions.sql` against a real database (no local PostgreSQL on this PC). They must pass in the Supabase SQL editor when the owner applies them.
+
+### Tournament platform (branch `feature/platform-completion`, D-158..D-162), run on 2026-12-24
+
+- `npm run check`: 0 errors, 0 warnings. `npx vitest run`: 5,844 passed, 45 skipped, 0 failed (built-site tests included). `npm run build` (non-strict): built; page weight, privacy, placeholder and release checks passed.
+- Local PostgreSQL 17: migrations 0001 to 0038 applied from empty, every self-check passed (0030 needs Supabase Storage and was skipped). The State Open demo scripts were added, refused a second time and removed.
+- Playwright at 360 and 390 px, with the accessibility checks: all passed, except the live-score cases that need a special build (skipped). Run with the browser already on this PC, one version older than the test tool asks for.
+- Clicked through in the preview: registration up to "Check and send", a live match scored to its end and confirmed with the winner in the semi-final, a draw made, two places swapped by tapping, published.
+- Found and fixed while testing: the registration page was over the script budget; a status badge with too little contrast; a fact list that screen readers could not follow; browser tests that still expected older screens.
+- Not tested here: a real registration, real phones. (0037 and 0038 were applied to the live database later the same day.)

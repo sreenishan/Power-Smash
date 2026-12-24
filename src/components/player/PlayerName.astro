@@ -1,0 +1,25 @@
+---
+// One side of a match in a sentence: each player's name, linked only when that player has a page (playerHref). A side with a protected
+// player prints "Protected player" and never a link (D-012).
+import { playerName, sideHasProtected, type PlayerRef } from '../competition/helpers';
+import { playerHref } from '../../lib/competition/public/player-link';
+
+interface Props {
+  players: readonly PlayerRef[];
+}
+const { players } = Astro.props;
+const masked = sideHasProtected(players);
+const items = players.map((p) => ({ name: playerName(p), href: masked ? null : playerHref(p.slug) }));
+---
+{items.map((p, i) => <>{i > 0 && ' / '}{p.href ? <a href={p.href} class="ps-player-link">{p.name}</a> : <span>{p.name}</span>}</>)}
+
+<style>
+  .ps-player-link {
+    display: inline-flex;
+    min-height: var(--ps-tap);
+    align-items: center;
+    color: var(--ps-link);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+</style>

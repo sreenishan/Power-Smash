@@ -47,6 +47,9 @@ const ORGANIZER: Readonly<Record<string, AccessNeed>> = {
   // 0024: find a player to enter, or add a new provisional one (never edit an existing player)
   'competition.searchPlayers': 'run',
   'competition.createPlayer': 'run',
+  // 0037: is the entry fee settled, and the clashes in the saved schedule
+  'competition.setEntryPayment': 'run',
+  'competition.getConflicts': 'run',
   ...LIVE_SCOPED,
 };
 
@@ -72,6 +75,8 @@ export const OWNER_ONLY_COMPETITION_ACTIONS = [
   'competition.liveSettings',
   'competition.saveLiveSettings',
   'competition.deleteEvent',
+  'competition.setMatchVideo',
+  'competition.setPlayerPagesPublic',
 ] as const;
 
 /**
@@ -163,12 +168,18 @@ export interface CompetitionCapabilities {
   playerSearch: 'owner' | 'tournament' | null;
   /** May add a NEW provisional, hidden, unknown-age player when nobody matches (0024). The owner adds players on the Players screen. */
   createPlayer: boolean;
+  /** Sees and marks "entry fee paid" (0037). */
+  entryPayment: boolean;
+  /** Sees every clash in the saved schedule (0037). */
+  conflicts: boolean;
+  /** May link the YouTube video of a match (0037): the owner only. */
+  matchVideo: boolean;
 }
 
 /** The buttons and sub-pages of the Competitions area for a role. Derived from the same map the server enforces. */
 export function competitionUiFor(role: PlatformRole): CompetitionCapabilities {
   if (role === 'owner') {
-    return { rankings: true, venues: true, addEvent: true, editEvent: true, entries: true, draw: true, schedule: true, courts: true, updateMatches: true, editMatch: true, recordResult: true, confirmResult: true, seesProtectedNames: true, playerSearch: 'owner', createPlayer: false };
+    return { rankings: true, venues: true, addEvent: true, editEvent: true, entries: true, draw: true, schedule: true, courts: true, updateMatches: true, editMatch: true, recordResult: true, confirmResult: true, seesProtectedNames: true, playerSearch: 'owner', createPlayer: false, entryPayment: true, conflicts: true, matchVideo: true };
   }
   const can = (action: string): boolean => isScopedRole(role) && scopedNeed(role, action) !== null;
   return {
@@ -187,5 +198,8 @@ export function competitionUiFor(role: PlatformRole): CompetitionCapabilities {
     seesProtectedNames: role === 'organizer',
     playerSearch: can('competition.searchPlayers') ? 'tournament' : null,
     createPlayer: can('competition.createPlayer'),
+    entryPayment: can('competition.setEntryPayment'),
+    conflicts: can('competition.getConflicts'),
+    matchVideo: false,
   };
 }

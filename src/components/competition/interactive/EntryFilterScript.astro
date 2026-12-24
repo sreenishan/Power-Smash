@@ -1,0 +1,44 @@
+---
+// The category choice and "Find a player" of the Entries page (D-159): shows the hidden form, hides and shows categories and rows, and
+// says how many entries fit. Only printed names are searched ("Protected player" is never a person's name). Nothing is fetched or stored;
+// without JavaScript every entry stays listed.
+---
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-entry-browser]')) {
+    const form = root.querySelector<HTMLFormElement>('[data-entry-filters]');
+    if (!form) continue;
+    form.hidden = false;
+    const sections = Array.from(root.querySelectorAll<HTMLElement>('[data-entry-event]'));
+    const count = root.querySelector<HTMLElement>('[data-entry-count]');
+    const none = root.querySelector<HTMLElement>('[data-no-entries]');
+    const value = (name: string): string => {
+      const el = form.elements.namedItem(name);
+      return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value.trim() : '';
+    };
+    const apply = (): void => {
+      const event = value('event');
+      const name = value('name').toLowerCase().replace(/\s+/g, ' ');
+      let shown = 0;
+      let total = 0;
+      for (const section of sections) {
+        const chosen = !event || section.dataset['entryEvent'] === event;
+        let here = 0;
+        for (const row of section.querySelectorAll<HTMLElement>('[data-entry]')) {
+          total += 1;
+          const ok = !name || (row.dataset['names'] ?? '').includes(name);
+          row.hidden = !ok;
+          if (ok) here += 1;
+        }
+        // a category with no printed names (no draw yet, a junior event) stays while nobody is searched for
+        section.hidden = !chosen || (name !== '' && here === 0);
+        if (!section.hidden) shown += here;
+      }
+      if (count) count.textContent = event || name ? `Showing ${shown} of ${total} entries` : `${total} ${total === 1 ? 'entry' : 'entries'} listed`;
+      if (none) none.hidden = sections.some((s) => !s.hidden);
+    };
+    form.addEventListener('input', apply);
+    form.addEventListener('change', apply);
+    form.addEventListener('submit', (e) => e.preventDefault());
+    apply();
+  }
+</script>

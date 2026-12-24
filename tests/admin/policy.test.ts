@@ -50,11 +50,11 @@ describe('RLS / grants matrix (pure policy table)', () => {
     const { API_VIEWS } = await import('../../src/lib/archive/types');
     const { PRODUCT_VIEW } = await import('../../src/lib/products/db');
     const { LIVE_VIEWS } = await import('../../src/lib/live/source');
-    const { COMPETITION_VIEW_COLUMNS } = await import('../../src/lib/competition/db');
+    const { COMPETITION_OPTIONAL_VIEW_COLUMNS, COMPETITION_VIEW_COLUMNS } = await import('../../src/lib/competition/db');
     const { LIVE_VIEW } = await import('../../src/lib/live-scores/public');
     const { INTERNATIONAL_VIEW } = await import('../../src/lib/international/public/provider');
     // 0020 registration (event ids and fees; the payee payment texts), 0021 live scores, 0022 international links, 0023 site notices and the sign-up switch
-    const WAVE5_VIEWS = ['public_registration_events', 'public_registration_payment', LIVE_VIEW, INTERNATIONAL_VIEW, 'public_site_notices', 'public_notify_settings', 'public_tournament_listing_details' /* 0031, D-141 */, 'public_competition_entry_clubs' /* 0036, D-156 */];
+    const WAVE5_VIEWS = ['public_registration_events', 'public_registration_payment', LIVE_VIEW, INTERNATIONAL_VIEW, 'public_site_notices', 'public_notify_settings', 'public_tournament_listing_details' /* 0031, D-141 */, 'public_competition_entry_clubs' /* 0036, D-156 */, ...Object.keys(COMPETITION_OPTIONAL_VIEW_COLUMNS) /* 0037 */];
     expect(tables.filter((t) => t.startsWith('api.')).sort()).toEqual([...API_VIEWS, PRODUCT_VIEW, LIVE_VIEWS.settings.name, LIVE_VIEWS.past.name, ...Object.keys(COMPETITION_VIEW_COLUMNS), ...WAVE5_VIEWS].map((v) => `api.${v}`).sort());
   });
   it('audit_log is append-only for everyone: no update, no delete, no direct insert, even for the owner', () => {

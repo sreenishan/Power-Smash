@@ -8,6 +8,25 @@ Update this file in every vertical slice (spec section 0 rule 11). Write for the
 
 Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is partly done and Milestone M1 (the money pages and the enquiry funnel) is built and reviewed, both as of 2026-10-21. As of 2026-10-22 the code for Milestone M2 (archive engine: sync, parser, identity, database, public pages, minimal admin) and a large part of Milestone M3 (admin screens, sponsor placements, QR posters, two new forms) is also built and reviewed by three reviewers (41 findings), but only against pretend services and a local database. Three independent reviewers found 58 problems in M1 and the fixes are in (the list is under "Fixed"); a retest confirmed 48 fixed, 1 accepted, 4 waiting for an owner decision and 5 still open, and raised 15 new minor findings (`docs/SPEC_AUDIT.md` section 9). Nothing here is public: there is no deployment, no commit yet and no live page, and no real account, secret or message was used. The "Not done yet" list at the end says what is still waiting for you or for a deploy.
 
+### Added (2026-12-24, tournament platform, branch feature/platform-completion, not live yet)
+
+Database changes 0037 and 0038 were applied to the live database on 2026-12-24.
+
+- **A full page set for every tournament**: Overview, Entries, Draws, Order of play, Live courts and Winners, with the rules and the last day to register.
+- **Official seeding and byes** for draws of 4 to 128, clubs and (if you tick it) districts kept apart, three ready scoring formats: 21, 15 and one game to 30.
+- **The knockout makes itself** when the last group result is confirmed. If a group ends level, the Draw tab asks who goes through.
+- **Swap two places by tapping them** in a draft draw, then "Lock and publish".
+- **Check for clashes** over all events: a player in two matches, too little rest, a court used twice.
+- **Umpire screen** made for a phone: big point buttons, minus one, pause, retired, walkover, and "Finish and save match", which moves the winner on.
+- **Paid and waived marks** on entries, and **a YouTube link** on each match.
+- **Registration for several events with one code** (switched off until you say yes).
+- **Player pages** with results, wins and losses for confirmed adults (switched off until you say yes).
+- **A made-up Tamil Nadu State Open** in the preview, so every screen has something to show. It never appears on powersmash.in.
+
+### Changed (2026-12-24)
+
+- The order in a group that ends level now follows the BWF rules: games difference first, then the match between the two. A finished group can show another order than before.
+
 ### Changed (2026-12-23, deploy tool)
 - The Vercel deploy tool 65.2 to 69.1 (Dependabot #59). Four major versions, read release by release: none changes the three commands this project runs (the production deploy, the private preview, and the secrets loader on the owner PC). From version 66 the tool is a native program in its own package, so the first run of the secrets loader after this update downloads about 148 MB on the owner PC (`npm run vercel:install`). Its second version pin, in the secrets loader, is updated too. Security advisories in the tool's own parts fall from 38 to 36 (critical 2 to 1).
 
@@ -16,13 +35,13 @@ Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is part
 
 ### Added (2026-12-23)
 
-- **Replace a player who dropped out** (Draw tab, after the draw is published): pick the place and the replacement (a reserve on the waiting list, or a new pair you add first). The replacement takes the place and its matches, as long as that place has not started a match; after that a walkover is still the way. Database change 0035, waiting for your yes to apply.
+- **Replace a player who dropped out** (Draw tab, after the draw is published): pick the place and the replacement (a reserve on the waiting list, or a new pair you add first). The replacement takes the place and its matches, as long as that place has not started a match; after that a walkover is still the way. Database change 0035, applied to the live database on 2026-12-23.
 
 - **Draw sheet** (Draw tab, "Open the draw sheet"): the whole bracket side by side, or the groups as tables, with seeds, clubs, match numbers, times, courts and confirmed scores, and a Print button. It starts with the names the website shows; "All names" is for officials.
 - **Order of play** (Competitions, on each tournament): every match of every event in playing order, with filters for event, round, court and status, a warning when a court or a player is booked twice, and a Print button.
 - **Save and confirm** a result in one press: the winner moves on at once. "Save, confirm later" is still there.
 - Planning the order of play starts at 30 minutes a match, and a groups draw suggests groups of 3 or 4.
-- **Public pages**: "Print the draw" on each draw, clubs under the names (never for a protected player), and Round and "In progress" filters on the Matches page. The clubs need database change 0036, waiting for your yes to apply; until then draws show no clubs.
+- **Public pages**: "Print the draw" on each draw, clubs under the names (never for a protected player), and Round and "In progress" filters on the Matches page. The clubs come from database change 0036, applied to the live database on 2026-12-23; they appear with the next website update.
 
 ### Fixed (2026-12-23, live test)
 

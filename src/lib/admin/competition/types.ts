@@ -29,6 +29,20 @@ export interface CompTournamentRef {
   /** tournaments.is_minor_signal (D-012): every event of such a tournament counts as junior. */
   minorSignal: boolean;
   status: string;
+  /** The public address part (D-159: the admin deep link of the scorer uses it). */
+  slug: string;
+}
+
+/** D-159: is the entry fee of this entry settled? Kept private (public.competition_entry_payments, 0037), never in an api view. */
+export const ENTRY_PAYMENT_STATUSES = ['pending', 'paid', 'waived'] as const;
+export type EntryPaymentStatus = (typeof ENTRY_PAYMENT_STATUSES)[number];
+
+/** D-160: the Power Smash video of one match (public.competition_match_videos, 0037). */
+export interface MatchVideo {
+  /** The 11-character YouTube id, never a title or a picture. */
+  videoId: string;
+  /** Where the match starts in a long court stream; null = from the beginning. */
+  startSeconds: number | null;
 }
 
 export interface CompEventRow {
@@ -67,6 +81,8 @@ export interface CompDrawRow {
   seed: number;
   status: DrawStatus;
   publishedAt: string | null;
+  /** D-161: how many go through from each group (groups + knockout only); null = not stored (older draws). */
+  advancePerGroup: number | null;
   slots: CompSlotRow[];
 }
 
@@ -116,6 +132,8 @@ export interface CompPlayerRef {
   ageStatus: AgeStatus;
   /** Adults only (D-100); used for "keep one club apart" in a draw. */
   academy: string | null;
+  /** Adults only (D-100); used for "keep one district apart" in a draw. */
+  district: string | null;
 }
 
 export interface CompSnapshotRow {
@@ -151,6 +169,8 @@ export interface CompSettings {
   registrationEnabled: boolean;
   /** null = no table approved yet: no ranking can be calculated. */
   pointsTable: ApprovedPointsTable | null;
+  /** 0037: player pages made from entered results. Off by default, and false when it cannot be read. */
+  playerPagesPublic: boolean;
 }
 
 // ----------------------------------------------------------------------------- RPC record shapes (the admin sends the whole record)
@@ -176,6 +196,20 @@ export interface SetEntryRecord {
 export interface SaveDrawRecord {
   seed: number;
   slots: { position: number; entryId: string | null; group: string | null }[];
+  /** D-161: stored with a groups + knockout draft; left out or null otherwise. A swap must pass the stored value on. */
+  advancePerGroup?: number | null;
+}
+/** D-161: one knockout match made from the groups. All are stored in one transaction (admin_make_knockout, 0037). */
+export interface PlaceChoice {
+  group: string;
+  place: number;
+  entryId: string;
+}
+export interface MakeKnockoutMatch {
+  roundCode: RoundCode;
+  matchNumber: number;
+  sideA: string | null;
+  sideB: string | null;
 }
 export interface SaveMatchRecord {
   eventId: string;
@@ -283,6 +317,17 @@ export interface CompetitionBackend {
   saveVenue(actor: Actor, id: string | null, record: SaveVenueRecord, reason: string): Promise<{ id: string; created: boolean }>;
   saveCourt(actor: Actor, id: string | null, record: SaveCourtRecord, reason: string): Promise<{ id: string; created: boolean }>;
   setPointsTable(actor: Actor, record: PointsTableRecord, reason: string): Promise<{ approvedAt: string }>;
+  /** 0037. Forgiving reads: an unapplied 0037 gives an empty map, never a broken screen. Keyed by match id / entry id. */
+  listMatchVideos(matchIds: string[]): Promise<Record<string, MatchVideo>>;
+  listEntryPayments(entryIds: string[]): Promise<Record<string, 'paid' | 'waived'>>;
+  /** Owner only: nothing can prove that a video is on the Power Smash channel. null removes the link. */
+  setMatchVideo(actor: Actor, matchId: string, video: MatchVideo | null, reason: string): Promise<{ id: string; video: MatchVideo | null }>;
+  /** 'run' access. 'pending' removes the mark. */
+  setEntryPayment(actor: Actor, entryId: string, status: EntryPaymentStatus, reason: string): Promise<{ id: string; status: EntryPaymentStatus }>;
+  /** 'run' access. All or nothing; refused unless every group match is confirmed and no knockout match exists. */
+  makeKnockout(actor: Actor, eventId: string, matches: MakeKnockoutMatch[], reason: string): Promise<{ created: number }>;
+  /** Owner only (0037): the switch for player pages made from entered results. */
+  setPlayerPagesPublic(actor: Actor, on: boolean, reason: string): Promise<{ on: boolean }>;
 }
 
 // ----------------------------------------------------------------------------- what the screens get
@@ -315,6 +360,8 @@ export interface CompetitionPlayerDto {
   isProtected: boolean;
   /** The club or academy on the player's profile (adults only, D-100); null when unknown. */
   academy?: string | null;
+  /** The district on the player's profile (adults only, D-100); null when unknown. */
+  district?: string | null;
 }
 
 export interface CompetitionEntryDto {
@@ -324,6 +371,8 @@ export interface CompetitionEntryDto {
   status: EntryStatus;
   /** A protected player in the entry, or a junior event: shown publicly as "Protected player" (D-109). */
   isProtected: boolean;
+  /** D-159. Left out for a scorer (no 'run' access): a payment is not a scorer's business. */
+  payment?: EntryPaymentStatus;
 }
 
 export interface CompetitionEventSummary {
@@ -347,6 +396,7 @@ export interface CompetitionEventSummary {
 export interface CompetitionTournamentDto {
   id: string;
   name: string;
+  slug: string;
   level: string | null;
   startDate: string | null;
   endDate: string | null;
@@ -370,6 +420,8 @@ export interface CompetitionMatchDto {
   confirmed: boolean;
   revision: number;
   games: { a: number; b: number; finished: boolean }[];
+  /** D-160; null = no video linked. */
+  video: MatchVideo | null;
 }
 
 export interface CompetitionDrawDto {
@@ -377,6 +429,7 @@ export interface CompetitionDrawDto {
   seed: number;
   status: DrawStatus;
   publishedAt: string | null;
+  advancePerGroup: number | null;
   slots: CompSlotRow[];
 }
 
@@ -438,6 +491,8 @@ export interface CompetitionSettingsDto {
   pointsTable: ApprovedPointsTable | null;
   /** Plain English: what the approved table does (or that none is approved). */
   pointsTableSummary: string;
+  /** Player pages made from entered results are on the website (0037). */
+  playerPagesPublic: boolean;
 }
 
 // ----------------------------------------------------------------------------- action inputs
@@ -460,6 +515,8 @@ export interface GenerateDrawInput {
   seed?: number | null;
   /** Keep two players of one academy or club apart in round 1 when possible (knockout only). */
   separateClubs: boolean;
+  /** Keep two players of one district apart in round 1 when possible, after the clubs (knockout only). Default false. */
+  separateDistricts?: boolean;
   /** How many seeds to use (seeds above this count are drawn like everyone else). 0 = no seeds. */
   seeds: number;
   /** Groups + knockout only. */
@@ -481,6 +538,8 @@ export interface ScheduleInput {
   restMinutes: number;
   /** Leave out for every court of the tournament. */
   courtIds?: string[];
+  /** Default false: a match that already has a time and a court stays where it is. true = plan those again too. */
+  moveScheduled?: boolean;
   /** false = preview only. true = save, with `expected` (the revisions the preview showed). */
   save: boolean;
   expected?: Record<string, number>;
@@ -490,6 +549,25 @@ export interface RecordResultInput extends RecordResultRecord {
   matchId: string;
   expectedRevision: number;
   reason: string;
+}
+export interface SetMatchVideoInput {
+  matchId: string;
+  /** A YouTube link or id; a start time in the link (t= or start=) is kept. null or empty removes the video. */
+  url: string | null;
+  reason: string;
+}
+export interface SetEntryPaymentInput {
+  entryId: string;
+  /** 'pending' removes the mark. */
+  status: EntryPaymentStatus;
+  reason: string;
+}
+export interface GetConflictsInput {
+  tournamentId: string;
+  /** How long one match is taken to last (5 to 300). */
+  durationMinutes: number;
+  /** The rest a player needs between two matches (0 to 600). */
+  restMinutes: number;
 }
 export interface ConfirmResultInput {
   matchId: string;
@@ -567,10 +645,31 @@ export interface RecordResultResult {
   confirmed: false;
   revision: number;
 }
+export const CONFLICT_KINDS = ['player_overlap', 'short_rest', 'court_overlap', 'order', 'other'] as const;
+export type ConflictKind = (typeof CONFLICT_KINDS)[number];
+export interface ScheduleConflictDto {
+  kind: ConflictKind;
+  /** One match, or the two that clash. */
+  matchIds: string[];
+  /** Plain English with the real names: for the admin only, never for a public page. */
+  message: string;
+}
+/** The clashes in the SAVED schedule of a whole tournament (conflicts.ts). */
+export interface ConflictReport {
+  /** How many matches with a time were checked. */
+  matches: number;
+  conflicts: ScheduleConflictDto[];
+}
+/**
+ * What happened to the knockout when a group result was confirmed: null = nothing to do (not the last group match, or not a groups
+ * event); created = it was made by itself; blocked = why not, in one plain sentence. The confirmation stands either way.
+ */
+export type AutoKnockout = null | { created: number } | { blocked: string };
 export interface ConfirmResultResult extends MatchSyncOutcome {
   id: string;
   confirmed: true;
   revision: number;
+  knockout: AutoKnockout;
 }
 export interface ComputeRankingResult {
   snapshotId: string;
@@ -601,9 +700,9 @@ export interface CompetitionAdminStore {
   competitionSetEntry(actor: Actor, input: SetEntryInput): Promise<StoreResult<{ id: string; status: string; seed: number | null; draftDrawCleared: boolean }>>;
   competitionGenerateDraw(actor: Actor, input: GenerateDrawInput): Promise<StoreResult<GenerateDrawResult>>;
   competitionPublishDraw(actor: Actor, input: { eventId: string; drawId: string; reason: string }): Promise<StoreResult<PublishDrawResult>>;
+  /** D-150: make the knockout of a groups + knockout event from the final group standings. `places` settles a tie (lots) or a withdrawn qualifier. */
+  competitionMakeKnockout(actor: Actor, input: { eventId: string; advancePerGroup: number; places?: PlaceChoice[]; reason: string }): Promise<StoreResult<{ created: number }>>;
   /** D-143: swap what two places of a DRAFT draw hold (two entries, or an entry and a bye); saved through the same audited RPC. */
-  /** D-150: make the knockout of a groups + knockout event from the final group standings. */
-  competitionMakeKnockout(actor: Actor, input: { eventId: string; advancePerGroup: number; reason: string }): Promise<StoreResult<{ created: number }>>;
   competitionSwapDrawPlaces(actor: Actor, input: { eventId: string; drawId: string; a: number; b: number; reason: string }): Promise<StoreResult<{ drawId: string; slots: CompSlotRow[] }>>;
   /** D-155: put a replacement into a PUBLISHED draw in place of a withdrawn entry whose matches are all unplayed. */
   competitionReplaceDrawEntry(actor: Actor, input: { eventId: string; oldEntryId: string; newEntryId: string; reason: string }): Promise<StoreResult<ReplaceDrawEntryResult>>;
@@ -623,6 +722,14 @@ export interface CompetitionAdminStore {
   competitionCreatePlayer(actor: Actor, input: CreatePlayerInput): Promise<StoreResult<OrganizerPlayerDto>>;
   /** Owner only (0028): delete an event that has nothing yet; with entries, a draw or matches it is cancelled instead. */
   competitionDeleteEvent(actor: Actor, input: { eventId: string; reason: string }): Promise<StoreResult<{ id: string; tournamentId: string }>>;
+  /** Owner only (D-160): link the Power Smash YouTube video of one match, or remove it (url null). */
+  competitionSetMatchVideo(actor: Actor, input: SetMatchVideoInput): Promise<StoreResult<{ id: string; video: MatchVideo | null }>>;
+  /** D-159: mark the entry fee of an entry as paid or waived, or take the mark away ('pending'). */
+  competitionSetEntryPayment(actor: Actor, input: SetEntryPaymentInput): Promise<StoreResult<{ id: string; status: EntryPaymentStatus }>>;
+  /** Owner only: the switch for player pages made from entered results. */
+  competitionSetPlayerPagesPublic(actor: Actor, input: { on: boolean; reason: string }): Promise<StoreResult<{ on: boolean }>>;
+  /** Every clash in the saved schedule of a tournament, across all its events. A read: nothing is changed. */
+  competitionGetConflicts(actor: Actor, input: GetConflictsInput): Promise<StoreResult<ConflictReport>>;
 }
 
 /** Every competition method name, for the stores that delegate to the service. */
@@ -655,4 +762,8 @@ export const COMPETITION_STORE_METHODS = [
   'competitionSearchPlayers',
   'competitionCreatePlayer',
   'competitionDeleteEvent',
+  'competitionSetMatchVideo',
+  'competitionSetEntryPayment',
+  'competitionSetPlayerPagesPublic',
+  'competitionGetConflicts',
 ] as const satisfies readonly (keyof CompetitionAdminStore)[];

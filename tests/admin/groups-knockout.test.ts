@@ -23,7 +23,7 @@ describe('knockoutLinesFromStandings (pure)', () => {
     const A = computeStandings(['a1', 'a2', 'a3'], [win('a1', 'a2'), win('a1', 'a3'), win('a2', 'a3')]);
     const B = computeStandings(['b1', 'b2', 'b3'], [win('b1', 'b2'), win('b1', 'b3'), win('b2', 'b3')]);
     const r = knockoutLinesFromStandings(new Map([['A', A], ['B', B]]), 2);
-    expect(r).toEqual({ ok: true, lines: ['a1', 'b2', 'a2', 'b1'] });
+    expect(r).toEqual({ ok: true, lines: ['a1', 'b2', 'b1', 'a2'] });
     const open = computeStandings(['b1', 'b2', 'b3'], [win('b1', 'b2')]);
     expect(knockoutLinesFromStandings(new Map([['A', A], ['B', open]]), 2)).toMatchObject({ ok: false, reason: expect.stringContaining('Group B is not finished') });
     const tied = computeStandings(['c1', 'c2', 'c3'], [win('c1', 'c2'), win('c2', 'c3'), win('c3', 'c1')]);
@@ -72,10 +72,16 @@ describe('make the knockout (D-150, through the handler)', () => {
       return s.call('competition.confirmResult', { matchId, expectedRevision: rec.data.revision, reason: 'demo confirm' });
     };
     let detail = (await s.call('competition.event', { eventId })).data;
-    for (const m of detail.matches.filter((x: { roundCode: string }) => x.roundCode === 'group')) expect((await play(m.id)).ok).toBe(true);
-
-    const made = await s.call('competition.makeKnockout', { eventId, advancePerGroup: 2, reason: 'demo knockout' });
-    expect(made).toMatchObject({ ok: true, data: { created: 3 } });
+    expect(detail.draw.advancePerGroup).toBe(2);
+    const groupMatches = detail.matches.filter((x: { roundCode: string }) => x.roundCode === 'group');
+    const made: unknown[] = [];
+    for (const m of groupMatches) {
+      const r = await play(m.id);
+      expect(r.ok).toBe(true);
+      made.push(r.data.knockout);
+    }
+    // D-161: only the last confirmed group result makes the knockout, by itself
+    expect(made).toEqual([...groupMatches.slice(1).map(() => null), { created: 3 }]);
     expect((await s.call('competition.makeKnockout', { eventId, advancePerGroup: 2, reason: 'demo knockout' })).ok).toBe(false);
 
     detail = (await s.call('competition.event', { eventId })).data;

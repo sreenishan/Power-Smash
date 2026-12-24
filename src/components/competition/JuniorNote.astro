@@ -1,0 +1,14 @@
+---
+// The one line every page with a junior category carries: young players are never named (D-012, D-109).
+import ShieldCheck from '@lucide/astro/icons/shield-check';
+
+interface Props {
+  text: string;
+  class?: string;
+}
+const { text, class: className } = Astro.props;
+---
+<p class:list={['ps-note max-w-3xl', className]} role="note" data-junior-note>
+  <ShieldCheck size={20} aria-hidden="true" class="ps-note-icon" />
+  <span>{text}</span>
+</p>

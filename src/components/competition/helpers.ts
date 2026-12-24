@@ -26,6 +26,10 @@ export interface PlayerRef {
   protected?: boolean | null;
   /** The club or academy, shown only when the whole side may be named (sideClub). */
   club?: string | null;
+  /** D-159: the district, only for a player the site may name (sideDistrict). */
+  district?: string | null;
+  /** D-159: the key of the player's own page; a link is made only through playerHref() (lib/competition/public/player-link.ts). */
+  slug?: string | null;
 }
 
 /** True unless the caller said, explicitly, that this player is not protected (fail closed). */
@@ -52,11 +56,29 @@ export function sideHasProtected(players: readonly PlayerRef[] | null | undefine
   return !players || players.length === 0 || players.some(isProtectedPlayer);
 }
 
-/** The club of a side (each club once, joined with " / "), or '' when unknown or when any player on the side is protected (D-012). */
+/**
+ * The club of a side (each club once, joined with " / "), or '' when unknown or when any player on the side is protected (D-012). A pair
+ * shows clubs only when both are known: one club under two names would read as the club of both.
+ */
 export function sideClub(players: readonly PlayerRef[] | null | undefined): string {
+  return sideWords(players, (p) => p.club);
+}
+
+/** D-159: the district of a side, by the same rule as sideClub (each once, only when known for every named player). */
+export function sideDistrict(players: readonly PlayerRef[] | null | undefined): string {
+  return sideWords(players, (p) => p.district);
+}
+
+function sideWords(players: readonly PlayerRef[] | null | undefined, pick: (p: PlayerRef) => string | null | undefined): string {
   if (sideHasProtected(players)) return '';
-  const clubs = (players ?? []).map((p) => (p.club ?? '').trim().replace(/\s+/g, ' ')).filter((c) => c !== '');
-  return clubs.filter((c, i) => clubs.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i).join(' / ');
+  const words = (players ?? []).map((p) => (pick(p) ?? '').trim().replace(/\s+/g, ' ')).filter((c) => c !== '');
+  if (words.length !== players?.length) return '';
+  return words.filter((c, i) => words.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i).join(' / ');
+}
+
+/** D-159: a match's video: a plain link to YouTube, only set by the page model for a match whose players are all named. */
+export interface MatchVideo {
+  href: string;
 }
 
 export const BYE_LABEL = 'Bye';
@@ -288,6 +310,9 @@ export function isWinner(side: Side, winner: Side | null | undefined, status: Ma
 
 export interface BracketMatchView {
   id: string;
+  /** The match's id in the database (the id of the live scores); null for a line of the tree with no stored match yet. */
+  dbId?: string | null;
+  video?: MatchVideo | null;
   a: SlotView;
   b: SlotView;
   status?: MatchStatus | null;
@@ -321,7 +346,6 @@ export function bracketColumns(rounds: readonly BracketRoundView[] | null | unde
     .map(({ r }) => ({ code: r.code, label: roundLabel(r.code) || r.code, matches: [...r.matches] }));
 }
 
-/** A bye line: one side real, the other a bye. Shown as "advances without a match", never with a score or a winner mark. */
 /** "Sat, 26 Sept, 4:05 pm · Court 1" under a bracket match: only what is known (time, court, both or neither = ''). */
 export function bracketWhenWhere(m: Pick<BracketMatchView, 'startsAt' | 'court'>): string {
   const parts: string[] = [];
@@ -337,6 +361,7 @@ export function bracketWhenWhere(m: Pick<BracketMatchView, 'startsAt' | 'court'>
   return parts.join(' · ');
 }
 
+/** A bye line: one side real, the other a bye. Shown as "advances without a match", never with a score or a winner mark. */
 export function isByeMatch(m: BracketMatchView): boolean {
   return m.a.kind === 'bye' || m.b.kind === 'bye';
 }
@@ -520,6 +545,10 @@ export interface EntryRow {
   seedText: string;
   name: string;
   club: string;
+  /** D-159: only for a side the site names in full. */
+  district: string;
+  /** The players as printed; `slug` only for a named player. */
+  players: { name: string; slug: string | null }[];
   statusText: string;
   withdrawn: boolean;
 }
@@ -546,6 +575,8 @@ export function entryRows(items: readonly EntryItem[] | null | undefined): Entry
       seedText: seedText(seed),
       name: sideName(it.players),
       club: sideHasProtected(it.players) ? '' : (it.club ?? '').trim(),
+      district: sideDistrict(it.players),
+      players: it.players.map((p) => ({ name: playerName(p), slug: sideHasProtected(it.players) ? null : (p.slug ?? null) })),
       statusText: it.status ? ENTRY_STATUS_TEXT[it.status] ?? '' : '',
       withdrawn: out,
     }));

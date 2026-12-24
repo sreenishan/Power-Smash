@@ -1,7 +1,7 @@
 ---
 // Standings of one group or round robin (tournament platform phase 1). Server-rendered, no client JavaScript.
-// Rows come ordered and positioned from src/lib/competition/public/standings.ts (wins, then the match between two level entries,
-// then game and point difference; entries that cannot be separated share a position, "=2"). Names through ./helpers.ts
+// Rows come ordered and positioned from src/lib/competition/public/standings.ts (wins; two level: the match between
+// them; more level: game difference, then the match between two still level, then point difference; entries that cannot be separated share a position, "=2"). Names through ./helpers.ts
 // ("Protected player" unless the model marks a player `protected: false`, D-012). Short column headers carry the full words for
 // screen readers. Wide tables scroll sideways inside their frame on a phone; the name column stays readable.
 // Surfaces use the shared ps-card class (white card, dark text, in light and dark mode alike; never var(--ps-surface) alone,

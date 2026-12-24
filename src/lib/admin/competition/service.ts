@@ -4,9 +4,11 @@
 // check and the local ranking. Every write is one owner RPC that audits; refusals come back as plain English in `errors`.
 import { isIsoDate, todayIst } from '../../dates';
 import { RANKING_DISCLAIMER } from '../../competition/stats/ranking';
-import { findConflicts, scheduleMatches, type Schedule, type SchedulableMatch, type ScheduledMatch } from '../../competition/scheduling';
+import { findConflicts, scheduleMatches, type Schedule, type ScheduleResult, type SchedulableMatch, type ScheduledMatch } from '../../competition/scheduling';
 import { failResult, okResult, type Actor, type AdminErrorCode, type StoreResult } from '../types';
-import { DECIDED_OR_ABANDONED, groupStandings, knockoutFeeders, knockoutLinesFromStandings, knockoutPlanned, laterRoundSideProblem, plannedMatches, manualClash, planDraw, planMatchSync, swapDrawPlaces } from './draw';
+import { scheduleConflicts } from './conflicts';
+import { eventFeeders, groupStage, laterRoundSideProblem, manualClash, planDraw, planKnockout, planMatchSync, swapDrawPlaces } from './draw';
+import { parseMatchVideo } from './match-video';
 import { isJuniorScope, rankingFromResults } from './ranking';
 import { checkResult } from './result';
 import { rankingProtectedMessage } from './messages';
@@ -14,6 +16,7 @@ import { normalizeName } from '../../parser/normalize';
 import { describePointsTable, eventProblems, newPlayerNameProblem, ORGANIZER_PLAYER_LIMITS, playersPerEntry, pointsTableProblems, SEARCH_TOO_SHORT } from './validate';
 import {
   CompetitionError,
+  type AutoKnockout,
   type CompDrawRow,
   type CompEntryRow,
   type CompEventRow,
@@ -24,8 +27,10 @@ import {
   type CompetitionEntryDto,
   type CompetitionEventSummary,
   type CompetitionMatchDto,
+  type MatchVideo,
   type MatchSyncOutcome,
   type ScheduleResultDto,
+  type PlaceChoice,
 } from './types';
 
 export interface CompetitionServiceOptions {
@@ -41,6 +46,13 @@ const PASS_THROUGH: readonly AdminErrorCode[] = ['INVALID', 'NOT_FOUND', 'STALE'
 export const SCHEDULE_INPUT_PROBLEM = 'Check the days and times: each day needs a real date and a start time before its end time, for example 09:00 to 18:00. The match length and rest time must be whole minutes.';
 /** Shown when a result was confirmed but moving the winner on failed. */
 export const CONFIRMED_BUT_NOT_ADVANCED = 'The result is confirmed, but the next match was not updated. Press Update matches to move the winner on.';
+
+/** An abandoned match has no winner, and a confirmed result can never change: confirming it would stop the draw for good. */
+export const ABANDONED_NOT_CONFIRMED = 'An abandoned match has no winner, so it cannot be confirmed. Record a walkover, or a new result when the match has been played.';
+/** The knockout is not made by itself: how many go through is not stored (a draw made before 0037). */
+export const KNOCKOUT_NEEDS_NUMBER = 'Every group result is confirmed. Open the Draw tab, say how many go through from each group and press "Make the knockout".';
+/** The planner found nothing to place. */
+export const NOTHING_TO_PLACE = 'Every match that can still move already has a time and a court, so there was nothing to place.';
 
 const refuse = (message: string, field = 'form') => failResult('INVALID', { [field]: message });
 
@@ -79,6 +91,9 @@ export function matchLabel(event: Pick<CompEventRow, 'category' | 'ageGroup'>, m
   const round = m.roundCode === 'group' ? `group ${m.groupLabel ?? ''}`.trim() : m.roundCode === 'league' ? 'league' : m.roundCode;
   return `${event.category}${event.ageGroup ? ` ${event.ageGroup}` : ''} ${round} match ${m.matchNumber}`;
 }
+
+/** How many go through from each group, for a groups + knockout draw only (the database refuses it for any other format). */
+const advanceOf = (event: CompEventRow, advancePerGroup: number | null): { advancePerGroup?: number } => (event.format === 'groups_knockout' && advancePerGroup !== null ? { advancePerGroup } : {});
 
 export { rankingProtectedMessage };
 
@@ -145,6 +160,57 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
     return out;
   }
 
+  /** The knockout after the groups, stored all or nothing; a refusal is a plain sentence. */
+  async function makeKnockout(actor: Actor, event: CompEventRow, draw: CompDrawRow, advancePerGroup: number, reason: string, places: readonly PlaceChoice[] = []): Promise<{ created: number } | { blocked: string }> {
+    const [entries, matches] = await Promise.all([b.listEntries([event.id]), b.listMatches([event.id])]);
+    const groupIds = matches.filter((m) => m.roundCode === 'group').map((m) => m.id);
+    const plan = planKnockout(event, draw.slots, entries, matches, groupIds.length === 0 ? [] : await b.listGames(groupIds), advancePerGroup, places);
+    if (!plan.ok) return { blocked: plan.reason };
+    // the audit record says which places the results did not decide
+    const why = places.length === 0 ? reason : `${reason.trim().slice(0, 300)} (places chosen by hand: ${places.map((p) => `${p.group}${p.place}`).join(', ')})`.slice(0, 500);
+    return { created: (await b.makeKnockout(actor, event.id, plan.matches, why)).created };
+  }
+
+  /**
+   * After a group result was confirmed: when it was the last one, the knockout is made by itself (D-161). The confirmation is stored
+   * already, so nothing here may throw: whatever stops it comes back as `blocked`.
+   */
+  async function knockoutAfterGroups(actor: Actor, event: CompEventRow, draw: CompDrawRow, reason: string): Promise<AutoKnockout> {
+    const stageNow = async () => {
+      const [entries, matches] = await Promise.all([b.listEntries([event.id]), b.listMatches([event.id])]);
+      return groupStage(event, draw.slots, entries, matches);
+    };
+    try {
+      const stage = await stageNow();
+      if (stage.hasKnockout || stage.unfinished > 0) return null;
+      if (draw.advancePerGroup === null) return { blocked: KNOCKOUT_NEEDS_NUMBER };
+      return await makeKnockout(actor, event, draw, draw.advancePerGroup, reason);
+    } catch (e) {
+      // two people confirmed the last two results at the same moment: the other one made it
+      if (await stageNow().then((s) => s.hasKnockout, () => false)) return null;
+      return { blocked: `The knockout was not made: ${detailOf(e)}. Press "Make the knockout" on the Draw tab.` };
+    }
+  }
+
+  /** Match id -> the ids of the matches it waits for, over the events given (only a published draw has an order). */
+  async function feedersOf(events: readonly CompEventRow[], matches: readonly CompMatchRow[], entries: readonly CompEntryRow[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    const ordered = events.filter((e) => e.format !== 'round_robin');
+    const draws = await Promise.all(ordered.map((e) => b.getDraw(e.id)));
+    ordered.forEach((e, i) => {
+      const draw = draws[i];
+      if (!draw || draw.status === 'draft') return;
+      const mine = matches.filter((m) => m.eventId === e.id);
+      const byNumber = new Map(mine.map((m) => [m.matchNumber, m.id]));
+      for (const [target, from] of eventFeeders(e, draw.slots, entries.filter((x) => x.eventId === e.id), mine)) {
+        const id = byNumber.get(target);
+        const ids = from.map((n) => byNumber.get(n)).filter((x): x is string => x !== undefined);
+        if (id !== undefined && ids.length > 0) out.set(id, ids);
+      }
+    });
+    return out;
+  }
+
   return {
     // ------------------------------------------------------------------ reads
     competitionTournaments: () =>
@@ -172,7 +238,7 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
             confirmedResults: ms.filter((m) => m.confirmed).length,
           };
         };
-        return okResult(tournaments.map((t) => ({ id: t.id, name: t.name, level: t.level, startDate: t.startDate, endDate: t.endDate, events: events.filter((e) => e.tournamentId === t.id).map(summary) })));
+        return okResult(tournaments.map((t) => ({ id: t.id, name: t.name, slug: t.slug, level: t.level, startDate: t.startDate, endDate: t.endDate, events: events.filter((e) => e.tournamentId === t.id).map(summary) })));
       }),
 
     competitionEvent: ({ eventId }, actor) =>
@@ -183,6 +249,12 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         const [entries, draw, matches, courts] = await Promise.all([b.listEntries([event.id]), b.getDraw(event.id), b.listMatches([event.id]), b.listCourts(t.id)]);
         const players = new Map((await b.getPlayers([...new Set(entries.flatMap((e) => e.players))])).map((p) => [p.id, p]));
         const games = matches.length === 0 ? [] : await b.listGames(matches.map((m) => m.id));
+        // whether a fee is paid is for the owner and the organizer only (a scorer's read has no actor); both reads are forgiving
+        const seesPayments = actor?.role === 'owner' || actor?.role === 'organizer';
+        const [videos, payments] = await Promise.all([
+          matches.length === 0 ? {} : b.listMatchVideos(matches.map((m) => m.id)),
+          !seesPayments || entries.length === 0 ? {} : b.listEntryPayments(entries.map((e) => e.id)),
+        ]) as [Record<string, MatchVideo>, Record<string, 'paid' | 'waived'>];
         const junior = event.isJunior || t.minorSignal;
         // The competition naming rule (app.competition_named_players through the backend), the same one the public views use, so
         // "On the site:" in the admin tells the owner the truth. Fail closed: no verified actor or an unknown player = protected.
@@ -191,9 +263,9 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         const entryDtos: CompetitionEntryDto[] = entries.map((e) => {
           const ps = e.players.map((id) => {
             const p = players.get(id);
-            return { id, displayName: p?.displayName ?? 'Unknown player', ageStatus: p?.ageStatus ?? 'unknown', isProtected: !p || !named.has(id), academy: p?.academy ?? null };
+            return { id, displayName: p?.displayName ?? 'Unknown player', ageStatus: p?.ageStatus ?? 'unknown', isProtected: !p || !named.has(id), academy: p?.academy ?? null, district: p?.district ?? null };
           });
-          return { id: e.id, players: ps, seed: e.seed, status: e.status, isProtected: junior || ps.some((p) => p.isProtected) };
+          return { id: e.id, players: ps, seed: e.seed, status: e.status, isProtected: junior || ps.some((p) => p.isProtected), ...(seesPayments ? { payment: payments[e.id] ?? ('pending' as const) } : {}) };
         });
         const courtLabel = new Map(courts.map((c) => [c.id, c.label]));
         const matchDtos: CompetitionMatchDto[] = [...matches]
@@ -214,12 +286,13 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
             confirmed: m.confirmed,
             revision: m.revision,
             games: games.filter((g) => g.matchId === m.id).sort((x, y) => x.gameNumber - y.gameNumber).map((g) => ({ a: g.a, b: g.b, finished: g.finished })),
+            video: videos[m.id] ?? null,
           }));
         return okResult({
           tournament: { id: t.id, name: t.name, level: t.level, startDate: t.startDate, endDate: t.endDate },
           event: { ...event, isJunior: junior },
           entries: entryDtos,
-          draw: draw ? { id: draw.id, seed: draw.seed, status: draw.status, publishedAt: draw.publishedAt, slots: [...draw.slots].sort((x, y) => x.position - y.position) } : null,
+          draw: draw ? { id: draw.id, seed: draw.seed, status: draw.status, publishedAt: draw.publishedAt, advancePerGroup: draw.advancePerGroup, slots: [...draw.slots].sort((x, y) => x.position - y.position) } : null,
           matches: matchDtos,
           courts,
         });
@@ -259,7 +332,7 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
     competitionSettings: () =>
       guard(async () => {
         const s = await b.getSettings();
-        return okResult({ rankingsPublic: s.rankingsPublic, registrationEnabled: s.registrationEnabled, pointsTable: s.pointsTable, pointsTableSummary: describePointsTable(s.pointsTable) });
+        return okResult({ rankingsPublic: s.rankingsPublic, registrationEnabled: s.registrationEnabled, pointsTable: s.pointsTable, pointsTableSummary: describePointsTable(s.pointsTable), playerPagesPublic: s.playerPagesPublic });
       }),
 
     // ------------------------------------------------------------------ events and entries
@@ -295,9 +368,9 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         const entries = (await b.listEntries([event.id])).filter((e) => e.status === 'confirmed');
         const players = new Map((await b.getPlayers([...new Set(entries.flatMap((e) => e.players))])).map((p) => [p.id, p]));
         const seed = input.seed ?? randomSeed();
-        const plan = planDraw(event, entries, players, { seed, separateClubs: input.separateClubs, seeds: input.seeds, groupCount: input.groupCount ?? null, advancePerGroup: input.advancePerGroup ?? null });
+        const plan = planDraw(event, entries, players, { seed, separateClubs: input.separateClubs, separateDistricts: input.separateDistricts === true, seeds: input.seeds, groupCount: input.groupCount ?? null, advancePerGroup: input.advancePerGroup ?? null });
         if (!plan.ok) return refuse(plan.reasons.join(' '));
-        const saved = await b.saveDraw(actor, event.id, { seed, slots: plan.slots }, input.reason);
+        const saved = await b.saveDraw(actor, event.id, { seed, slots: plan.slots, ...advanceOf(event, input.advancePerGroup ?? null) }, input.reason);
         return okResult({ drawId: saved.id, seed, status: 'draft' as const, format: event.format, slots: plan.slots, notes: plan.notes });
       }),
 
@@ -327,7 +400,7 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         if (draw.status !== 'draft') return refuse('The draw is published, so its places can no longer change.');
         const plan = swapDrawPlaces(event.format, draw.slots, input.a, input.b);
         if (!plan.ok) return refuse(plan.reason);
-        const saved = await b.saveDraw(actor, event.id, { seed: draw.seed, slots: plan.slots.map((s) => ({ position: s.position, entryId: s.entryId, group: s.group })) }, input.reason);
+        const saved = await b.saveDraw(actor, event.id, { seed: draw.seed, slots: plan.slots.map((s) => ({ position: s.position, entryId: s.entryId, group: s.group })), ...advanceOf(event, draw.advancePerGroup) }, input.reason);
         return okResult({ drawId: saved.id, slots: plan.slots });
       }),
 
@@ -353,24 +426,8 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         if (event.format !== 'groups_knockout') return refuse('Only a groups + knockout event has a knockout after the groups.');
         const draw = await b.getDraw(event.id);
         if (!draw || draw.status === 'draft') return refuse('Publish the draw first.');
-        const [entries, matches] = await Promise.all([b.listEntries([event.id]), b.listMatches([event.id])]);
-        const grouped = plannedMatches(event, draw.slots, entries, matches).planned.filter((p) => p.roundCode === 'group').length;
-        if (matches.some((m) => m.matchNumber > grouped && m.roundCode !== 'group')) return refuse('This event already has knockout matches.');
-        const groupRows = matches.filter((m) => m.roundCode === 'group');
-        if (groupRows.length < grouped) return refuse('Some group matches are missing. Press "Update matches" first.');
-        const unfinished = groupRows.filter((m) => !m.confirmed || !DECIDED_OR_ABANDONED.has(m.status));
-        if (unfinished.length > 0) return refuse(`${unfinished.length} group ${unfinished.length === 1 ? 'match has' : 'matches have'} no confirmed result yet.`);
-        const games = await b.listGames(groupRows.map((m) => m.id));
-        const made = knockoutLinesFromStandings(groupStandings(draw.slots, groupRows, games), input.advancePerGroup);
-        if (!made.ok) return refuse(made.reason);
-        const plan = knockoutPlanned(made.lines, grouped, []);
-        if (plan.problems.length > 0) return refuse(plan.problems.join(' '));
-        let created = 0;
-        for (const p of plan.planned) {
-          await b.saveMatch(actor, null, { eventId: event.id, roundCode: p.roundCode, matchNumber: p.matchNumber, groupLabel: null, sideA: p.sideA, sideB: p.sideB, scheduledAt: null, courtId: null }, null, input.reason);
-          created += 1;
-        }
-        return okResult({ created });
+        const made = await makeKnockout(actor, event, draw, input.advancePerGroup, input.reason, input.places ?? []);
+        return 'blocked' in made ? refuse(made.blocked) : okResult(made);
       }),
 
     competitionSyncMatches: (actor, input) =>
@@ -433,56 +490,94 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         const courtLabel = new Map(allCourts.map((c) => [c.id, c.label]));
         const courtIdByLabel = new Map(allCourts.map((c) => [c.label, c.id]));
 
-        const toPlace = allMatches.filter((m) => scope.has(m.eventId) && !m.confirmed && EDITABLE.has(m.status));
+        // a match that has a time and a court stays where it is, unless the owner asked to plan those again; the old time of a
+        // postponed match no longer holds
+        const stays = (m: CompMatchRow): boolean => input.moveScheduled !== true && m.scheduledAt !== null && m.courtId !== null && m.status !== 'postponed';
+        const toPlace = allMatches.filter((m) => scope.has(m.eventId) && !m.confirmed && EDITABLE.has(m.status) && !stays(m));
         const placeIds = new Set(toPlace.map((m) => m.id));
         const fixed = allMatches.filter((m) => !placeIds.has(m.id) && m.scheduledAt !== null && m.courtId !== null && m.status !== 'cancelled' && m.status !== 'postponed');
         const duration = input.durationMinutes * 60_000;
+        const rest = input.restMinutes * 60_000;
 
-        // knockout dependencies: a match waits for the matches that feed it (fixed feeders become an earliest start)
+        // knockout order: a match waits for the matches that feed it (fixed feeders become an earliest start)
+        const feeders = await feedersOf(events.filter((e) => scope.has(e.id)), allMatches.filter((m) => m.status !== 'cancelled'), entries);
+        const matchById = new Map(allMatches.map((m) => [m.id, m]));
         const depends = new Map<string, string[]>();
         const earliest = new Map<string, number>();
-        for (const e of events) {
-          if (e.format !== 'knockout' || !scope.has(e.id)) continue;
-          const draw = await b.getDraw(e.id);
-          if (!draw || draw.status === 'draft') continue;
-          const feeders = knockoutFeeders(draw.slots);
-          const byNumber = new Map(allMatches.filter((m) => m.eventId === e.id).map((m) => [m.matchNumber, m]));
-          for (const [target, from] of feeders) {
-            const m = byNumber.get(target);
-            if (!m || !placeIds.has(m.id)) continue;
-            for (const n of from) {
-              const f = byNumber.get(n);
-              if (!f) continue;
-              if (placeIds.has(f.id)) depends.set(m.id, [...(depends.get(m.id) ?? []), f.id]);
-              else if (f.scheduledAt) earliest.set(m.id, Math.max(earliest.get(m.id) ?? 0, Date.parse(f.scheduledAt) + duration + input.restMinutes * 60_000));
-            }
+        const notBefore = (id: string, at: number): void => void earliest.set(id, Math.max(earliest.get(id) ?? at, at));
+        for (const [id, from] of feeders) {
+          if (!placeIds.has(id)) continue;
+          depends.set(id, from.filter((f) => placeIds.has(f)));
+          for (const f of from) {
+            const at = matchById.get(f)?.scheduledAt;
+            if (!placeIds.has(f) && at) notBefore(id, Date.parse(at) + duration + rest);
           }
         }
 
         // fixed matches go first, pinned to their court, so the new ones fit around them; only the new ones are saved
-        const fixedInput: SchedulableMatch[] = fixed.map((m) => ({ id: m.id, sideA: sidePlayers(m.sideA), sideB: sidePlayers(m.sideB), durationMinutes: input.durationMinutes, earliestStart: m.scheduledAt ?? undefined, court: courtLabel.get(m.courtId ?? ''), label: label(m) }));
-        const newInput: SchedulableMatch[] = toPlace.map((m) => {
-          const at = earliest.get(m.id);
-          return { id: m.id, sideA: sidePlayers(m.sideA), sideB: sidePlayers(m.sideB), durationMinutes: input.durationMinutes, label: label(m), ...(depends.has(m.id) ? { dependsOn: depends.get(m.id) } : {}), ...(at ? { earliestStart: new Date(at).toISOString() } : {}) };
-        });
         const settings = { courts: courts.map((c) => c.label), windows: input.windows, restMinutes: input.restMinutes };
-        let result: ReturnType<typeof scheduleMatches>;
+        let fixedInput: SchedulableMatch[] = fixed
+          .map((m) => ({ id: m.id, sideA: sidePlayers(m.sideA), sideB: sidePlayers(m.sideB), durationMinutes: input.durationMinutes, earliestStart: new Date(m.scheduledAt ?? '').toISOString(), court: courtLabel.get(m.courtId ?? ''), label: label(m) }))
+          .filter((m) => m.court !== undefined && settings.courts.includes(m.court));
+        // the fixed matches at their REAL times, on every court of the tournament
+        const real: ScheduledMatch[] = fixed.map((m) => {
+          const start = Date.parse(m.scheduledAt ?? '');
+          return { matchId: m.id, label: label(m), court: courtLabel.get(m.courtId ?? '') ?? 'unknown court', start: new Date(start).toISOString(), end: new Date(start + duration).toISOString(), durationMinutes: input.durationMinutes, sideA: sidePlayers(m.sideA), sideB: sidePlayers(m.sideB), dependsOn: [...(feeders.get(m.id) ?? [])] };
+        });
+        const plan = (): ScheduleResult =>
+          scheduleMatches(
+            [
+              ...fixedInput,
+              ...toPlace.map((m) => {
+                const at = earliest.get(m.id);
+                return { id: m.id, sideA: sidePlayers(m.sideA), sideB: sidePlayers(m.sideB), durationMinutes: input.durationMinutes, label: label(m), dependsOn: depends.get(m.id) ?? [], ...(at !== undefined ? { earliestStart: new Date(at).toISOString() } : {}) };
+              }),
+            ],
+            settings,
+          );
+        let result: ScheduleResult;
+        let placed: ScheduledMatch[];
         try {
-          result = scheduleMatches([...fixedInput.filter((m) => m.court !== undefined && settings.courts.includes(m.court)), ...newInput], settings);
+          // The engine may move a fixed match it was given, and never sees one outside the hours or on a court that is not ticked. So
+          // each plan is held against the real times, and a new match that hits a fixed one is tried again after it (never before, so
+          // this ends; the limit is only a stop, and what is left is in the clash report).
+          const limit = 100;
+          for (let round = 0; ; round += 1) {
+            result = plan();
+            // a fixed match the engine had to move would block a place it does not have: leave it to the check below
+            const planned = new Map(result.schedule.matches.map((m) => [m.matchId, m.start]));
+            const held = fixedInput.filter((m) => Date.parse(planned.get(m.id) ?? '') === Date.parse(String(m.earliestStart)));
+            if (held.length < fixedInput.length) {
+              fixedInput = held;
+              continue;
+            }
+            placed = result.schedule.matches.filter((m) => placeIds.has(m.matchId));
+            let moved = false;
+            for (const p of placed) {
+              const people = new Set([...p.sideA, ...p.sideB]);
+              const [start, end] = [Date.parse(p.start), Date.parse(p.end)];
+              for (const f of real) {
+                const [fStart, fEnd] = [Date.parse(f.start), Date.parse(f.end)];
+                const shared = [...f.sideA, ...f.sideB].some((x) => people.has(x));
+                if (shared ? start < fEnd + rest && fStart < end + rest : p.court === f.court && start < fEnd && fStart < end) {
+                  notBefore(p.matchId, shared ? fEnd + rest : fEnd);
+                  moved = true;
+                }
+              }
+            }
+            if (!moved || round >= limit) break;
+          }
         } catch (e) {
           // the engine's own messages are technical (ids, ISO formats): the owner gets one plain sentence
           return refuse(e instanceof RangeError ? SCHEDULE_INPUT_PROBLEM : 'The schedule could not be worked out. Try again, or change the days and times.');
         }
-        const placed = result.schedule.matches.filter((m) => placeIds.has(m.matchId));
-        // the conflict report: the new places together with the fixed matches at their REAL times, on every court of the tournament
-        const real: ScheduledMatch[] = fixed.map((m) => {
-          const start = Date.parse(m.scheduledAt ?? '');
-          return { matchId: m.id, label: label(m), court: courtLabel.get(m.courtId ?? '') ?? 'unknown court', start: new Date(start).toISOString(), end: new Date(start + duration).toISOString(), durationMinutes: input.durationMinutes, sideA: sidePlayers(m.sideA), sideB: sidePlayers(m.sideB), dependsOn: [] };
-        });
+        // the conflict report: the new places together with the fixed matches, every match with the ones that feed it
+        placed = placed.map((p) => ({ ...p, dependsOn: [...(feeders.get(p.matchId) ?? [])] }));
         const report: Schedule = { matches: [...real, ...placed], settings: { ...result.schedule.settings, courts: allCourts.map((c) => c.label) } };
         const name = (text: string): string => {
           let out = text;
           for (const [id, p] of players) out = out.split(id).join(p.displayName);
+          for (const m of toPlace) out = out.split(`match ${m.id}`).join(label(m));
           return out;
         };
         const conflicts = findConflicts(report)
@@ -495,7 +590,7 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
           unplaced: result.unplaced.filter((u) => placeIds.has(u.matchId)).map((u) => ({ matchId: u.matchId, label: byId.get(u.matchId) ? label(byId.get(u.matchId) as CompMatchRow) : u.matchId, reason: name(u.reason) })),
           conflicts,
           saved: 0,
-          problems: [],
+          problems: toPlace.length === 0 ? [NOTHING_TO_PLACE] : [],
           revisions,
         };
         if (!input.save) return okResult(out);
@@ -537,19 +632,22 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
       guard(async () => {
         const m = await b.getMatch(input.matchId);
         if (!m) return failResult('NOT_FOUND');
+        if (m.status === 'abandoned' && !m.confirmed) return refuse(ABANDONED_NOT_CONFIRMED);
         const confirmed = await b.confirmResult(actor, m.id, input.expectedRevision, input.reason);
         // the result is confirmed from here on: a failure while moving the winner on must not report the confirmation as failed
         // (a retry would only say "already confirmed"); the owner is told to press Update matches instead
         let sync: MatchSyncOutcome = { created: 0, updated: 0, advanced: [], problems: [] };
+        let knockout: AutoKnockout = null;
         try {
           const event = await loadEvent(m.eventId);
           const draw = await b.getDraw(event.id);
           // the winner moves on only now that the result is confirmed (brackets engine); a league needs nothing moved
           if (draw && draw.status !== 'draft' && (event.format === 'knockout' || event.format === 'groups_knockout')) sync = await syncMatches(actor, event, draw, input.reason);
+          if (draw && draw.status !== 'draft' && event.format === 'groups_knockout' && m.roundCode === 'group') knockout = await knockoutAfterGroups(actor, event, draw, input.reason);
         } catch {
           sync = { ...sync, problems: [CONFIRMED_BUT_NOT_ADVANCED] };
         }
-        return okResult({ ...confirmed, ...sync });
+        return okResult({ ...confirmed, ...sync, knockout });
       }),
 
     // ------------------------------------------------------------------ rankings and settings
@@ -633,6 +731,41 @@ export function createCompetitionService(b: CompetitionBackend, opts: Competitio
         if (!(await b.getTournament(input.tournamentId))) return failResult('NOT_FOUND');
         const p = await b.createProvisionalPlayer(actor, input.tournamentId, { name, nameNormalized }, input.reason);
         return okResult({ id: p.id, displayName: p.displayName, named: false });
+      }),
+
+    // ------------------------------------------------------------------ match videos, entry fees, player pages, clashes (0037)
+    competitionSetMatchVideo: (actor, input) =>
+      guard(async () => {
+        const parsed = parseMatchVideo(input.url);
+        if (!parsed.ok) return refuse(parsed.message, 'url');
+        if (!(await b.getMatch(input.matchId))) return failResult('NOT_FOUND');
+        return okResult(await b.setMatchVideo(actor, input.matchId, parsed.video, input.reason));
+      }),
+
+    competitionSetEntryPayment: (actor, input) => guard(async () => okResult(await b.setEntryPayment(actor, input.entryId, input.status, input.reason))),
+
+    competitionSetPlayerPagesPublic: (actor, input) => guard(async () => okResult(await b.setPlayerPagesPublic(actor, input.on, input.reason))),
+
+    competitionGetConflicts: (_actor, input) =>
+      guard(async () => {
+        if (!(await b.getTournament(input.tournamentId))) return failResult('NOT_FOUND');
+        const events = await b.listEvents({ tournamentIds: [input.tournamentId] });
+        const ids = events.map((e) => e.id);
+        const [matches, entries, courts] = ids.length === 0 ? [[], [], []] : await Promise.all([b.listMatches(ids), b.listEntries(ids), b.listCourts(input.tournamentId)]);
+        const [players, feeders] = await Promise.all([b.getPlayers([...new Set(entries.flatMap((e) => e.players))]), feedersOf(events, matches, entries)]);
+        const eventById = new Map(events.map((e) => [e.id, e]));
+        return okResult(
+          scheduleConflicts({
+            matches,
+            entryPlayers: new Map(entries.map((e) => [e.id, e.players])),
+            names: new Map(players.map((p) => [p.id, p.displayName])),
+            courts: new Map(courts.map((c) => [c.id, c.label])),
+            feeders,
+            label: (m) => matchLabel(eventById.get(m.eventId) ?? { category: 'MS', ageGroup: null }, m),
+            durationMinutes: input.durationMinutes,
+            restMinutes: input.restMinutes,
+          }),
+        );
       }),
 
     competitionApprovePointsTable: (actor, input) =>

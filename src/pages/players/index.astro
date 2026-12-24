@@ -1,91 +1,113 @@
 ---
-// Player directory (spec 7.4): search-first, then an A to Z index. Lists ADULT_CONFIRMED players with a profile page only. A protected
-// or unknown-age player is not here, not searchable, and not named anywhere on this page (D-012). The search box reads the one
-// prebuilt /search-index.json on first focus; without JavaScript the A to Z list below does the job.
+// Player directory (spec 7.4, D-159): a search box, then an A to Z list of the players with a page: confirmed adults with entered
+// results, with match videos, or with both. A protected or unknown-age player is not here, not searchable, and not named anywhere on
+// this page (D-012). The box only searches the names printed below; without JavaScript it stays hidden and the A to Z list does the job.
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHero from '../../components/ui/PageHero.astro';
 import Section from '../../components/ui/Section.astro';
 import EmptyState from '../../components/ui/EmptyState.astro';
 import ArchiveSeedNotice from '../../components/archive/ArchiveSeedNotice.astro';
-import { formatDate } from '../../lib/dates';
-import { loadPublicArchive } from '../../lib/archive/model';
+import PlayerPagesNotice from '../../components/player/PlayerPagesNotice.astro';
+import { archiveInBuild } from '../../lib/archive/in-build';
 import { azLetter } from '../../lib/archive/search';
+import { playerPagesInBuild } from '../../lib/competition/players/in-build';
+import { loadPlayerPages, type PlayerPage } from '../../lib/competition/players/load';
 import { titleWithBrand } from '../../lib/seo';
 import { ARCHIVE_ROUTES, playerPath } from '../../lib/urls';
 
-const archive = await loadPublicArchive();
-const groups = new Map<string, typeof archive.players>();
-for (const p of archive.players) {
+const { pages, archiveSource, resultsSource } = await loadPlayerPages();
+// Each half brings its notice (and in the release build its owner marker) whenever its switch puts it in this build, even when it is empty.
+const withArchive = archiveInBuild();
+const withResults = playerPagesInBuild();
+const anyResults = pages.some((p) => p.results !== null);
+const groups = new Map<string, PlayerPage[]>();
+for (const p of pages) {
   const letter = azLetter(p.name);
   const list = groups.get(letter);
   if (list) list.push(p);
   else groups.set(letter, [p]);
 }
 const letters = [...groups.keys()].sort((a, b) => (a === '#' ? 1 : b === '#' ? -1 : a < b ? -1 : 1));
+const letterId = (l: string): string => `letter-${l === '#' ? 'other' : l}`;
+const place = (p: PlayerPage): string => [p.results?.club ?? p.archive?.academy, p.results?.district ?? p.archive?.district].filter(Boolean).join(', ');
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const facts = (p: PlayerPage): string =>
+  [p.results && count(p.results.tournamentCount, 'tournament', 'tournaments'), p.archive && count(p.archive.matchCount, 'match video', 'match videos')].filter(Boolean).join(' · ');
+const lead = anyResults ? 'Players with tournament results on this site.' : 'Players with match videos on the Power Smash channel.';
 ---
 <BaseLayout
   title={titleWithBrand('Badminton players')}
-  description="Find Tamil Nadu badminton players with match videos on the Power Smash channel. Search by name or browse A to Z."
+  description="Find Tamil Nadu badminton players on Power Smash. Search by name or browse A to Z."
   canonicalPath={ARCHIVE_ROUTES.players}
+  noindex={anyResults && resultsSource === 'seed'}
 >
-  <ArchiveSeedNotice source={archive.source} />
-  <PageHero tone="dark" title="Players" lead="Players with match videos on the Power Smash channel." crumbs={[{ name: 'Players' }]} />
+  {withArchive && <ArchiveSeedNotice source={archiveSource} />}
+  {withResults && <PlayerPagesNotice source={resultsSource} band={!(withArchive && archiveSource === 'seed')} />}
+  <PageHero tone="dark" title="Players" lead={lead} crumbs={[{ name: 'Players' }]} />
 
-  {archive.players.length === 0 ? (
+  {pages.length === 0 ? (
     <Section>
-      <EmptyState title="No player profiles are listed yet">
-        <p>Player profiles appear here once players have been confirmed as adults and have match videos.</p>
+      <EmptyState title="No player pages yet">
+        <p>A player's page appears here once we have confirmed that the player is an adult and there is something to show.</p>
       </EmptyState>
     </Section>
   ) : (
     <>
-      <Section labelledBy="search-title">
-        <h2 id="search-title" class="text-h3">Find a player</h2>
-        <div class="mt-4 max-w-2xl">
-          <label for="player-search" class="block text-small font-bold uppercase tracking-wider">Player or tournament name</label>
+      <Section labelledBy="az-title">
+        <div class="mb-10 max-w-2xl" data-player-search hidden>
+          <label for="player-search" class="block text-h4 font-bold">Find a player</label>
           <input
             id="player-search"
             type="search"
             autocomplete="off"
-            data-player-search
-            data-index-url="/search-index.json"
-            class="mt-1.5 min-h-[3.5rem] w-full rounded-md border-2 border-line-strong bg-surface px-4 text-lead shadow-card ps-transition hover:border-ps-ink focus-visible:border-ps-court"
+            placeholder="Name, club or district"
+            data-player-filter
+            class="mt-2 min-h-[3.5rem] w-full rounded-md border-2 border-line-strong bg-surface px-4 text-lead shadow-card ps-transition hover:border-ps-ink focus-visible:border-ps-court"
           />
-          <p data-player-status aria-live="polite" class="mt-2 text-small text-fg-muted"></p>
-          <ul data-player-results class="mt-2"></ul>
+          <p data-player-status role="status" aria-live="polite" class="mt-2 min-h-6 text-small text-fg-muted"></p>
         </div>
-      </Section>
 
-      <Section tone="surface" labelledBy="az-title">
         <h2 id="az-title" class="text-h3">A to Z</h2>
-        <nav aria-label="Jump to a letter" class="mt-4">
+        <nav aria-label="Jump to a letter" class="mt-4" data-player-jump>
           <ul class="flex flex-wrap gap-2">
             {letters.map((l) => (
-              <li><a href={`#letter-${l === '#' ? 'other' : l}`} class="inline-flex min-h-tap min-w-tap items-center justify-center rounded-md border-2 border-line-strong bg-surface px-3 font-[family-name:var(--ps-font-display)] text-lg font-bold ps-transition hover:border-ps-court hover:bg-ps-court-tint">{l}</a></li>
+              <li><a href={`#${letterId(l)}`} class="inline-flex min-h-tap min-w-tap items-center justify-center rounded-md border-2 border-line-strong bg-surface px-3 font-[family-name:var(--ps-font-display)] text-lg font-bold ps-transition hover:border-ps-court hover:bg-ps-court-tint">{l}</a></li>
             ))}
           </ul>
         </nav>
         {letters.map((l) => (
-          <div class="mt-8">
-            <h3 id={`letter-${l === '#' ? 'other' : l}`} class="scroll-mt-24 border-b-2 border-ps-ink pb-1 text-h3 text-ps-court">{l}</h3>
+          <div class="mt-8" data-player-letter>
+            <h3 id={letterId(l)} class="scroll-mt-24 border-b-2 border-ps-ink pb-1 text-h3 text-ps-court">{l === '#' ? 'Other' : l}</h3>
             <ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {(groups.get(l) ?? []).map((p) => (
-                <li class="relative rounded-lg border border-line bg-page p-4 ps-transition hover:-translate-y-0.5 hover:shadow-card">
+                <li class="ps-card ps-player-card" data-player={`${p.name} ${place(p)}`}>
                   <a href={playerPath(p.slug)} class="font-bold text-heading no-underline after:absolute after:inset-0 hover:underline">{p.name}</a>
-                  <p class="mt-1 text-small text-fg-muted">
-                    {p.district ? `${p.district} | ` : ''}{p.matchCount} {p.matchCount === 1 ? 'match' : 'matches'} | latest {formatDate(p.latestDate)}
-                  </p>
+                  {place(p) && <p class="mt-1 text-small">{place(p)}</p>}
+                  {facts(p) && <p class="mt-1 text-small text-fg-muted">{facts(p)}</p>}
                 </li>
               ))}
             </ul>
           </div>
         ))}
+        <p class="mt-10 max-w-3xl text-small text-fg-muted">Players under 18, and players whose age we have not confirmed, do not have a page and are not listed.</p>
       </Section>
     </>
   )}
 
   <script>
-    import { installPlayerSearch } from '../../lib/archive/players-client';
-    installPlayerSearch(document);
+    import { installPlayerFilter } from '../../lib/competition/players/filter-client';
+    installPlayerFilter(document);
   </script>
 </BaseLayout>
+
+<style>
+  .ps-player-card {
+    min-width: 0;
+    padding: 1rem;
+    border-radius: var(--ps-radius-lg);
+    overflow-wrap: anywhere;
+  }
+  .ps-player-card[hidden] {
+    display: none;
+  }
+</style>

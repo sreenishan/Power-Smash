@@ -40,6 +40,13 @@ export interface RegistrationRow {
   createdAt: string;
   /** When the retention job removed the names as typed and the contact details (0025); null or absent = never. */
   anonymisedAt?: string | null;
+  /** 0038, private: as typed, optional; cleared together with the names. */
+  club: string | null;
+  district: string | null;
+  partnerClub: string | null;
+  partnerDistrict: string | null;
+  /** The one code (PSG-...) shared by the events of one registration; null for a registration made the old way. */
+  groupRef: string | null;
 }
 
 /** An event as the Registrations screen lists it. */
@@ -70,11 +77,15 @@ export interface RegistrationDto extends RegistrationRow {
   names: Array<{ typed: string; candidates: PlayerCandidate[] }>;
   /** A registration made under a fee must have its payment verified before it can be converted. */
   needsVerification: boolean;
+  /** The event of this registration (a group spans several). */
+  event: Pick<RegistrationEventSummary, 'id' | 'category' | 'ageGroup' | 'tournamentName'>;
 }
 
 export interface RegistrationEventDetail {
   event: RegistrationEventSummary;
   registrations: RegistrationDto[];
+  /** Per group code of `registrations`: every registration of the group, also those for other events, in a fixed order. */
+  groups: Record<string, RegistrationDto[]>;
 }
 
 // ----------------------------------------------------------------------------- the backend (primitive reads and the 0020 RPCs)
@@ -84,6 +95,9 @@ export interface RegistrationBackend {
   listEvents(): Promise<Omit<RegistrationEventSummary, 'counts'>[]>;
   getEvent(eventId: string): Promise<Omit<RegistrationEventSummary, 'counts'> | null>;
   listRegistrations(eventIds: readonly string[]): Promise<RegistrationRow[]>;
+  getRegistrations(ids: readonly string[]): Promise<RegistrationRow[]>;
+  /** Every registration that carries one of these group codes. */
+  listGroups(groupRefs: readonly string[]): Promise<RegistrationRow[]>;
   /** Players (not merged) whose name_normalized is one of `keys`. */
   findPlayers(keys: readonly string[]): Promise<Array<PlayerCandidate & { nameNormalized: string }>>;
   setSettings(actor: Actor, record: { enabled: boolean; paymentInstructions: string | null; upiId: string | null; payeeName: string | null }, reason: string): Promise<{ enabled: boolean; fields: string[] }>;
@@ -109,7 +123,14 @@ export interface RegistrationAdminStore {
   registrationList(input: { eventId: string }): Promise<StoreResult<RegistrationEventDetail>>;
   registrationSaveSettings(actor: Actor, input: { enabled: boolean; paymentInstructions: string | null; upiId: string | null; payeeName: string | null; reason: string }): Promise<StoreResult<{ enabled: boolean; fields: string[] }>>;
   registrationSetEvent(actor: Actor, input: { eventId: string; open: boolean; entryFeePaise: number | null; reason: string }): Promise<StoreResult<{ id: string; fields: string[] }>>;
-  registrationVerifyPayment(actor: Actor, input: { registrationId: string; amountPaise: number; expectedRevision: number; reason: string }): Promise<StoreResult<{ id: string; status: RegistrationStatus; revision: number }>>;
+  /**
+   * One payment check. `alsoFor`: the other registrations of the same group that this one payment covers; amountPaise is then the whole
+   * amount received, and each registration records its share (its own fee when the payment is complete).
+   */
+  registrationVerifyPayment(
+    actor: Actor,
+    input: { registrationId: string; amountPaise: number; expectedRevision: number; alsoFor?: Array<{ registrationId: string; expectedRevision: number }>; reason: string },
+  ): Promise<StoreResult<{ id: string; status: RegistrationStatus; revision: number }>>;
   registrationConvert(
     actor: Actor,
     input: { registrationId: string; players: ConvertPlayerChoice[]; status: 'pending' | 'confirmed' | 'waitlisted'; expectedRevision: number; reason: string },

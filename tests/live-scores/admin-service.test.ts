@@ -34,17 +34,17 @@ function setup(opts: { drawPublished?: boolean } = {}) {
     { id: 'e1000000-0000-4000-8000-000000000002', eventId: EV, players: [P.bala], seed: null, status: 'confirmed' },
     { id: 'e1000000-0000-4000-8000-000000000003', eventId: EV, players: [P.kid], seed: null, status: 'confirmed' },
   );
-  comp.draws.push({ id: 'd1000000-0000-4000-8000-000000000001', eventId: EV, seed: 7, status: opts.drawPublished === false ? 'draft' : 'published', publishedAt: '2026-11-01T00:00:00.000Z', slots: [] });
+  comp.draws.push({ id: 'd1000000-0000-4000-8000-000000000001', eventId: EV, seed: 7, status: opts.drawPublished === false ? 'draft' : 'published', publishedAt: '2026-11-01T00:00:00.000Z', advancePerGroup: null, slots: [] });
   const base = { eventId: EV, roundCode: 'SF' as const, groupLabel: null, scheduledAt: null, courtId: null, status: 'scheduled' as const, winnerSide: null, confirmed: false, revision: 1 };
   comp.matches.push({ ...base, id: M1, matchNumber: 1, sideA: 'e1000000-0000-4000-8000-000000000001', sideB: 'e1000000-0000-4000-8000-000000000002' });
   comp.matches.push({ ...base, id: M2, matchNumber: 2, sideA: 'e1000000-0000-4000-8000-000000000003', sideB: null });
   const live: MemoryLiveState = emptyLiveState();
   const players: CompPlayerRef[] = [
-    { id: P.arun, displayName: 'Demo Arun', ageStatus: 'adult_confirmed', academy: null },
-    { id: P.bala, displayName: 'Demo Bala', ageStatus: 'adult_confirmed', academy: null },
-    { id: P.kid, displayName: 'Demo Kid', ageStatus: 'unknown', academy: null },
+    { id: P.arun, displayName: 'Demo Arun', ageStatus: 'adult_confirmed', academy: null, district: null },
+    { id: P.bala, displayName: 'Demo Bala', ageStatus: 'adult_confirmed', academy: null, district: null },
+    { id: P.kid, displayName: 'Demo Kid', ageStatus: 'unknown', academy: null, district: null },
   ];
-  const tournaments: CompTournamentRef[] = [{ id: T1, name: 'Demo Open Cup', level: 'district', startDate: '2026-11-07', endDate: null, minorSignal: false, status: 'published' }];
+  const tournaments: CompTournamentRef[] = [{ id: T1, name: 'Demo Open Cup', level: 'district', startDate: '2026-11-07', endDate: null, minorSignal: false, status: 'published', slug: 'demo-open-cup' }];
   const audit: { action: string; reason: string | null }[] = [];
   let dirty = 0;
   const backend = createMemoryLiveScoringBackend({
@@ -106,6 +106,8 @@ describe('scoring', () => {
     expect(!none.ok && none.errors?.form).toBe('Nothing to undo; no points have been recorded.');
     for (let i = 0; i < 11; i += 1) await s.tap('rally', 'A');
     const view = ok(await s.api.liveScoringMatch({ matchId: M1 }, OWNER));
+    expect(view.confirmed).toBe(false);
+    expect(view.eventId).toBeTruthy();
     expect(view.cues[0]).toBe('Interval: Demo Arun reached 11.');
     expect(s.audit.map((x) => x.action)).toEqual(['live_start', 'live_undo']);
   });

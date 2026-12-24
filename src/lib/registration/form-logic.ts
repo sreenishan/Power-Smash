@@ -1,30 +1,47 @@
-// The registration form's pure parts (client side, no zod): the request body it sends and how it reads the answer. Tested on their
-// own (tests/registration/form-logic.test.ts); the React island (src/components/registration/RegistrationForm.tsx) only draws.
+// The registration form's pure parts (client side, no zod): the four steps, which boxes belong to which step, the fee summary, the
+// request body it sends and how it reads the answer. Tested on their own (tests/registration/form-logic.test.ts); the React island
+// (src/components/registration/RegistrationForm.tsx) only draws. Nothing typed is ever put in the address or in browser storage.
+import { EMPTY_PARTNER, chosenEvents, stepOfField, type FormEvent, type RegistrationFormValues } from './basics';
 import {
+  REGISTRATION_CLOSED_MESSAGES,
   REGISTRATION_ERROR_MESSAGES,
   REGISTRATION_FIELD_MESSAGES,
   REGISTRATION_HONEYPOT,
   checkRegistrationFields,
   clampElapsedMs,
+  type RegistrationFieldCheck,
   type RegistrationFieldCode,
-  type RegistrationFieldValues,
+  type RegistrationItem,
   type RegistrationRequestBody,
   type RegistrationResponse,
 } from './constants';
 
-export interface RegistrationFormValues extends RegistrationFieldValues {
-  whatsappOk: boolean;
+export * from './basics';
+
+function checkValues(all: readonly FormEvent[], v: RegistrationFormValues): RegistrationFieldCheck {
+  const chosen = chosenEvents(all, v);
+  return checkRegistrationFields({
+    events: chosen.map((e) => {
+      const p = e.playersNeeded === 2 ? (v.partners[e.id] ?? EMPTY_PARTNER) : EMPTY_PARTNER;
+      return { eventId: e.id, playersNeeded: e.playersNeeded, partnerName: p.name, partnerClub: p.club, partnerDistrict: p.district };
+    }),
+    player1Name: v.player1Name,
+    club: v.club,
+    district: v.district,
+    phone: v.phone,
+    email: v.email,
+    // the box exists only when a chosen event has a fee: a reference typed before a fee event was unticked is not sent
+    paymentReference: chosen.some((e) => e.feePaise !== null) ? v.paymentReference : '',
+    consent: v.consent,
+  });
 }
 
-export const EMPTY_REGISTRATION_VALUES: RegistrationFormValues = {
-  player1Name: '',
-  player2Name: '',
-  phone: '',
-  email: '',
-  paymentReference: '',
-  consent: false,
-  whatsappOk: false,
-};
+/** The errors of the boxes of ONE step, in box order (empty = the step is fine). */
+export function stepErrors(all: readonly FormEvent[], values: RegistrationFormValues, step: number): Record<string, RegistrationFieldCode> {
+  const checked = checkValues(all, values);
+  if (checked.ok) return {};
+  return Object.fromEntries(Object.entries(checked.fieldErrors).filter(([key]) => stepOfField(key) === step));
+}
 
 /** Plain-English message per field from the shared codes. */
 export function fieldMessages(codes: Record<string, RegistrationFieldCode>): Record<string, string> {
@@ -33,30 +50,33 @@ export function fieldMessages(codes: Record<string, RegistrationFieldCode>): Rec
   return out;
 }
 
+// ------------------------------------------------------------------------------------------------------- the body and the answer
+
 export type BuildResult = { ok: true; body: RegistrationRequestBody } | { ok: false; fieldErrors: Record<string, RegistrationFieldCode> };
 
 /**
- * Checks the values with THE shared rules and builds the body. The phone and the reference are sent as typed (the server cleans them
- * again); a blank optional field is left out. The partner box is ignored for a singles event.
+ * Checks the values with THE shared rules and builds the body. The phone is sent as typed (the server cleans it again); a blank
+ * optional field is left out. A partner is never sent for a singles event.
  */
-export function buildRegistrationBody(
-  input: {
-    eventId: string;
-    playersNeeded: 1 | 2;
-    values: RegistrationFormValues;
-    consent: { id: string; version: string };
-    idempotencyKey: string;
-    token: string;
-    honeypot: string;
-    elapsedMs: number;
-  },
-): BuildResult {
-  const v = { ...input.values, player2Name: input.playersNeeded === 2 ? input.values.player2Name : '' };
-  const checked = checkRegistrationFields(v, input.playersNeeded);
+export function buildRegistrationBody(input: {
+  events: readonly FormEvent[];
+  values: RegistrationFormValues;
+  consent: { id: string; version: string };
+  idempotencyKey: string;
+  token: string;
+  honeypot: string;
+  elapsedMs: number;
+}): BuildResult {
+  const checked = checkValues(input.events, input.values);
   if (!checked.ok) return checked;
   const c = checked.value;
   const body: RegistrationRequestBody = {
-    eventId: input.eventId,
+    events: c.events.map((e) => ({
+      eventId: e.eventId,
+      ...(e.partnerName ? { partnerName: e.partnerName } : {}),
+      ...(e.partnerClub ? { partnerClub: e.partnerClub } : {}),
+      ...(e.partnerDistrict ? { partnerDistrict: e.partnerDistrict } : {}),
+    })),
     player1Name: c.player1Name,
     phone: input.values.phone.trim(),
     whatsappOk: input.values.whatsappOk,
@@ -66,7 +86,8 @@ export function buildRegistrationBody(
     token: input.token,
     elapsedMs: clampElapsedMs(input.elapsedMs),
   };
-  if (c.player2Name) body.player2Name = c.player2Name;
+  if (c.club) body.club = c.club;
+  if (c.district) body.district = c.district;
   if (c.email) body.email = c.email;
   if (c.paymentReference) body.paymentReference = c.paymentReference;
   if (input.honeypot !== '') (body as unknown as Record<string, unknown>)[REGISTRATION_HONEYPOT] = input.honeypot;
@@ -74,22 +95,33 @@ export function buildRegistrationBody(
 }
 
 export type ReadAnswer =
-  | { kind: 'done'; ref: string; feePaise: number | null; waLink: string | null }
+  | { kind: 'done'; ref: string; items: RegistrationItem[]; waLink: string | null }
   | { kind: 'fields'; message: string; fieldErrors: Record<string, string>; resetCheck: boolean }
   | { kind: 'problem'; message: string; waLink: string | null; resetCheck: boolean; newKey: boolean; correlationId: string | null };
 
-/** What the form does with an answer. A spent Turnstile token is reset after every answer that reached the server. */
-export function readRegistrationAnswer(status: number, body: unknown): ReadAnswer {
+const isItem = (i: unknown): i is RegistrationItem => {
+  const o = i as Partial<RegistrationItem> | null;
+  return typeof o?.eventId === 'string' && (o.feePaise === null || (Number.isInteger(o.feePaise) && (o.feePaise as number) > 0));
+};
+
+/**
+ * What the form does with an answer. A spent Turnstile token is reset after every answer that reached the server. A refusal about one
+ * of several events names it (`titles`: lower-case event id to title), and says that nothing was sent: the registration is all or nothing.
+ */
+export function readRegistrationAnswer(status: number, body: unknown, titles: Readonly<Record<string, string>> = {}): ReadAnswer {
   const r = body as RegistrationResponse | null;
   if (r && r.ok === true && typeof r.ref === 'string') {
-    return { kind: 'done', ref: r.ref, feePaise: typeof r.feePaise === 'number' ? r.feePaise : null, waLink: typeof r.waLink === 'string' ? r.waLink : null };
+    return { kind: 'done', ref: r.ref, items: Array.isArray(r.items) ? r.items.filter(isItem) : [], waLink: typeof r.waLink === 'string' ? r.waLink : null };
   }
   if (r && r.ok === false && typeof r.code === 'string') {
-    const message = REGISTRATION_ERROR_MESSAGES[r.code] ?? REGISTRATION_ERROR_MESSAGES.server;
+    const message = (r.code === 'closed' && r.reason ? REGISTRATION_CLOSED_MESSAGES[r.reason] : undefined) ?? REGISTRATION_ERROR_MESSAGES[r.code] ?? REGISTRATION_ERROR_MESSAGES.server;
     if (r.code === 'validation' && r.fieldErrors) return { kind: 'fields', message, fieldErrors: fieldMessages(r.fieldErrors), resetCheck: true };
+    // a reason (the last day has passed) is about the whole tournament, so there is no other event left to send
+    const title = typeof r.eventId === 'string' && !r.reason ? titles[r.eventId.toLowerCase()] : undefined;
+    const several = title !== undefined && Object.keys(titles).length > 1;
     return {
       kind: 'problem',
-      message,
+      message: several ? `${title}: ${message} Nothing was sent. Go back, untick this event and send the others.` : message,
       waLink: typeof r.waLink === 'string' ? r.waLink : null,
       resetCheck: true,
       newKey: r.code === 'duplicate',

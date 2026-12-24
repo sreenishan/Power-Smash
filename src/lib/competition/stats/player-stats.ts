@@ -13,7 +13,8 @@
 //   legal finished game under the GameRules, the winner reaching `gamesToWin` in the last game, the scores agreeing with the
 //   recorded winner). Completed matches without such scores are counted in `matchesWithoutFullScores`; retired matches never
 //   contribute games or points (their last game is unfinished). Default GameRules = BWF Laws of Badminton, Law 7 (best of three
-//   games to 21, win by 2, capped at 30); local events often differ, so it is configurable.
+//   games to 21, win by 2, capped at 30); local events often differ, so each match may carry its own rules (StatsMatch.rules), which
+//   win over the default passed in the options. Rules that are not usable make that one match "without full scores", never an error.
 // - Titles = won a match in round `F` (a walkover in the final still wins the title). Finals and semifinal appearances = any
 //   counted match (walkovers included: the player reached that round) in round `F` / `SF`. A third-place play-off (`3P`) is
 //   neither.
@@ -41,6 +42,8 @@ export interface StatsMatch {
   sideA: readonly string[];
   sideB: readonly string[];
   result: MatchResult | null;
+  /** The scoring rules this match was played under; missing or null = the default rules of the call. */
+  rules?: Readonly<GameRules> | null;
 }
 
 /** Game rules used only to decide whether game scores are a full, valid record. Default: BWF Laws of Badminton, Law 7. */
@@ -115,6 +118,7 @@ export interface PlayerStats {
 export interface PlayerStatsOptions {
   /** Length of recent form (default 5). */
   formLength?: number;
+  /** Rules for a match that carries none of its own (default: Law 7). */
   gameRules?: GameRules;
 }
 
@@ -132,6 +136,8 @@ export function disciplineOf(category: Category): Discipline {
 
 interface UsableMatch {
   match: StatsMatch;
+  /** The match's own rules, or null for the default of the call. */
+  rules: Readonly<GameRules> | null;
   status: DecidedStatus;
   winner: Side;
   games: readonly GameScore[];
@@ -204,7 +210,7 @@ function screen(matches: readonly StatsMatch[], involves: (m: StatsMatch) => boo
       excluded[reason ?? 'invalid_match'] += 1;
       return;
     }
-    usable.push({ match, status: r.status, winner: r.winner, games: r.games, discipline: disciplineOf(match.category) });
+    usable.push({ match, rules: match.rules ?? null, status: r.status, winner: r.winner, games: r.games, discipline: disciplineOf(match.category) });
   });
   usable.sort(compareUsable);
   return { usable, considered, excluded };
@@ -334,7 +340,7 @@ export function playerStats(matches: readonly StatsMatch[], playerId: string, op
         else block.retirements.lost += 1;
         continue;
       }
-      if (!hasFullScores(u.games, u.winner, rules)) {
+      if (!hasFullScores(u.games, u.winner, u.rules ?? rules)) {
         block.matchesWithoutFullScores += 1;
         continue;
       }
@@ -353,7 +359,7 @@ export function playerStats(matches: readonly StatsMatch[], playerId: string, op
       continue;
     }
     if (u.status === 'retired') retired += 1;
-    else if (!hasFullScores(u.games, u.winner, rules)) withoutScores += 1;
+    else if (!hasFullScores(u.games, u.winner, u.rules ?? rules)) withoutScores += 1;
     const mark: FormMark = won ? 'W' : 'L';
     forms.overall.push(mark);
     forms[u.discipline].push(mark);
@@ -458,7 +464,7 @@ export function headToHead(matches: readonly StatsMatch[], a: string, b: string,
     } else if (aWon) result.aWins += 1;
     else result.bWins += 1;
     if (u.status === 'retired') retired += 1;
-    const full = u.status === 'completed' && hasFullScores(u.games, u.winner, gameRules);
+    const full = u.status === 'completed' && hasFullScores(u.games, u.winner, u.rules ?? gameRules);
     if (u.status === 'completed' && !full) withoutScores += 1;
     result.meetings.push({
       matchId: u.match.id,

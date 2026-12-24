@@ -44,7 +44,7 @@ export interface GroupsThenKnockoutOptions {
   seed: number;
   /** Default 'seeded'. */
   pattern?: KnockoutPattern;
-  /** The competition's seeding table for the 'seeded' pattern. Default: bracket.ts `seedingOrder` (perfect seeding). */
+  /** The competition's seeding table for the 'seeded' pattern. Default: bracket.ts `seedingOrder` (the BWF table). */
   seedingOrder?: SeedingOrderFn;
 }
 
@@ -164,15 +164,7 @@ export function groupsThenKnockout(
   const size = bracketSizeFor(q);
   let lines: (Qualifier | null)[];
   if (pattern === 'adjacent') {
-    const top: Qualifier[] = [];
-    const bottom: Qualifier[] = [];
-    for (let k = 0; k < groupCount / 2; k++) {
-      const x = LETTERS[2 * k] as string;
-      const y = LETTERS[2 * k + 1] as string;
-      top.push({ group: x, position: 1 }, { group: y, position: 2 });
-      bottom.unshift({ group: y, position: 1 }, { group: x, position: 2 });
-    }
-    lines = [...top, ...bottom];
+    lines = crossedLayout(groupCount);
   } else {
     lines = seededLayout(order, groupCount, advancePerGroup, size);
   }
@@ -201,6 +193,19 @@ export function groupsThenKnockout(
     if (a !== null && b !== null && a.group === b.group) unresolved.push({ lineA: 2 * m + 1, lineB: 2 * m + 2, key: a.group });
   }
   return { ok: true, draw: { seed: options.seed, groups, knockout: { pattern, bracketSize: size, rounds, lines, firstRound, unresolved, groupMateMeetings } } };
+}
+
+/** The classic cross-over, 2 per group: A1 v B2, C1 v D2 ... from the top, ... D1 v C2, B1 v A2 to the bottom. */
+function crossedLayout(groupCount: number): Qualifier[] {
+  const top: Qualifier[] = [];
+  const bottom: Qualifier[] = [];
+  for (let k = 0; k < groupCount / 2; k++) {
+    const x = LETTERS[2 * k] as string;
+    const y = LETTERS[2 * k + 1] as string;
+    top.push({ group: x, position: 1 }, { group: y, position: 2 });
+    bottom.unshift({ group: y, position: 1 }, { group: x, position: 2 });
+  }
+  return [...top, ...bottom];
 }
 
 /**
@@ -238,8 +243,9 @@ function seededLayout(order: readonly number[], groupCount: number, advancePerGr
 }
 
 /**
- * D-150: the knockout lines after the groups, as group places ("A1" = winner of group A), with null for a bye. The same 'seeded'
- * layout the draw uses: group winners on the top seed lines, group mates kept apart as long as possible.
+ * D-150: the knockout lines after the groups, as group places ("A1" = winner of group A), with null for a bye. Two from each of 2, 4, 8
+ * or 16 groups cross over (D-162: A1 v B2, C1 v D2, ..., B1 v A2; two of one group meet again only in the final). Every other shape uses
+ * the 'seeded' layout: group winners on the top seed lines, group mates kept apart as long as possible.
  */
 export function knockoutQualifierLines(groupCount: number, advancePerGroup: number): { ok: true; lines: (Qualifier | null)[] } | { ok: false; message: string } {
   if (!Number.isInteger(groupCount) || groupCount < 1 || groupCount > LETTERS.length) return { ok: false, message: `The number of groups must be 1 to ${LETTERS.length}.` };
@@ -247,6 +253,7 @@ export function knockoutQualifierLines(groupCount: number, advancePerGroup: numb
   const q = groupCount * advancePerGroup;
   if (q < 2) return { ok: false, message: 'The knockout needs at least 2 players or pairs.' };
   if (q > MAX_BRACKET_SIZE) return { ok: false, message: `The knockout holds at most ${MAX_BRACKET_SIZE}.` };
+  if (advancePerGroup === 2 && groupCount >= 2 && isPowerOfTwo(groupCount)) return { ok: true, lines: crossedLayout(groupCount) };
   const size = bracketSizeFor(q);
   return { ok: true, lines: seededLayout(seedingOrder(size), groupCount, advancePerGroup, size) };
 }

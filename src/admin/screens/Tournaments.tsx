@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TournamentCandidate } from '../../lib/admin/types';
 import { changedTournamentFields, TOURNAMENT_FIELD_LABELS, TOURNAMENT_LIMITS, validateTournamentEdit, type TournamentDetails, type TournamentEditInput } from '../../lib/admin/tournament-edit';
 import { CATEGORY_LABELS } from '../../lib/archive/labels';
@@ -10,6 +10,9 @@ import { coverageGap, STATUS_LABEL } from '../../lib/admin/filming-permission';
 import { FilmingPermissionPanel } from './FilmingPermission';
 import { UpdateWebsiteButton } from './UpdateWebsite';
 import { STALE_TOURNAMENT_DETAILS } from '../messages';
+import { PageDetailsForm } from './competition/PageDetails';
+import { parseTournamentHash, type TournamentPart } from './competition/tournament-links';
+import { TournamentRulesForm } from './competition/TournamentRules';
 
 const REGION = { tamil_nadu: 'Tamil Nadu', other_india: 'Elsewhere in India', international: 'International', unknown: 'Place not known' } as const;
 const LEVEL_LABEL: Record<(typeof TOURNAMENT_LEVELS)[number], string> = {
@@ -19,17 +22,33 @@ const LEVEL_LABEL: Record<(typeof TOURNAMENT_LEVELS)[number], string> = {
 type Tab = 'submitted' | 'added' | 'found' | 'approved';
 const VISIBILITY = { public: 'Shown on the site', listed_no_player_pages: 'Listed only', hidden: 'Hidden' } as const;
 
-// What a details save really changes today (D-102): the tournament pages built from the videos are not published yet
-// (features.archivePages is off, and the build reads the database only with PS_ARCHIVE_SOURCE=supabase). Once it does, a featured
-// tournament shows on /tournaments/ (D-104); "Power Smash films this" and the venue are still shown nowhere. Reword this when that changes.
+// What a details save changes on the website (D-140): the tournament's own page and the tournament lists are built from the database, so a
+// change shows after a website update. Two things do not follow it: "Power Smash films this" is not shown anywhere, and the Featured
+// group is read together with the video archive, which has its own switch.
 export const TOURNAMENT_SWITCH_NOTE =
-  'Saved in the admin only for now: the website does not read tournaments from the database yet (a switch that needs your yes). Once it does, a featured tournament shows at the top of the Tournaments page until its "featured until" day, and the tournament pages made from your videos follow when they are published. "Power Smash films this" and the venue are not shown on any page yet. The tournaments you list yourself on the website are not changed here.';
+  'Changes here show on powersmash.in after you press "Update the website": the name, dates, venue and city, on the tournament\'s own page and in the lists. Two things are different: a featured tournament moves to the top of the Tournaments page only once the video archive is switched on for the website, and "Power Smash films this" is for your own records and is not shown.';
+
+/** The tab a tournament opened by address is on. */
+function tabOf(id: string, waiting: readonly TournamentCandidate[]): Tab {
+  const t = waiting.find((x) => x.id === id);
+  return !t ? 'approved' : t.source === 'submitted' ? 'submitted' : t.source === 'admin' ? 'added' : 'found';
+}
 
 export function Tournaments() {
   const { client } = useAdmin();
   const q = useAsync(() => client.listTournamentCandidates(), []);
   const approvedQ = useAsync(() => client.listApprovedTournaments(), []);
-  const [tab, setTab] = useState<Tab>('submitted');
+  // #/tournaments/<id>/rules opens that tournament's card (the overview of a competition links here); a tab tapped later wins
+  const [target, setTarget] = useState(() => parseTournamentHash(typeof location === 'undefined' ? '' : location.hash));
+  const [picked, setTab] = useState<Tab | null>(null);
+  useEffect(() => {
+    const on = () => {
+      setTarget(parseTournamentHash(location.hash));
+      setTab(null);
+    };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   const [adding, setAdding] = useState(false);
   // the memory store lists every tournament as a candidate; the database store lists pending ones only. Waiting = not approved yet.
   const waiting = (q.data ?? []).filter((t) => t.status === 'pending');
@@ -37,6 +56,7 @@ export function Tournaments() {
   const added = waiting.filter((t) => t.source === 'admin');
   const found = waiting.filter((t) => t.source === 'parsed');
   const approved = approvedQ.data ?? [];
+  const tab: Tab = picked ?? (target ? tabOf(target.id, waiting) : 'submitted');
   const list = tab === 'submitted' ? submitted : tab === 'added' ? added : tab === 'found' ? found : approved;
   const TABS: readonly (readonly [Tab, string])[] = [
     ['submitted', `Submitted by organizers (${submitted.length})`],
@@ -64,12 +84,15 @@ export function Tournaments() {
             ? 'Tournaments you added with "New tournament". Approve one to show it on the site; then add its events under Competitions.'
           : tab === 'found'
             ? 'Found in video titles. A tournament page needs 3 or more matches, or your approval.'
-            : 'Tournaments you approved. Press "Details" to correct the name, place or dates, or to feature one.'}{' '}
+            : 'Tournaments you approved. Press "Details" to correct the name, place or dates, "Page on the website" for the texts on its page, or "Rules and registration deadline".'}{' '}
         Events outside Tamil Nadu are only listed with their videos: they never get a tournament page.
       </p>
       {/* while a list reloads after a save, keep showing it, so other open Details forms keep what was typed */}
       <LoadState loading={tab === 'approved' ? approvedQ.loading && !approvedQ.data : q.loading && !q.data} error={tab === 'approved' ? approvedQ.error : q.error}>
-        {list.length > 0 ? list.map((t) => <Candidate key={t.id} t={t} approved={tab === 'approved'} />) : <Empty>{tab === 'submitted' ? 'No organizer submissions waiting.' : tab === 'added' ? 'Nothing you added is waiting. Press "New tournament" to add one.' : tab === 'found' ? 'No tournaments waiting for a decision.' : 'No approved tournaments yet.'}</Empty>}
+        {list.length > 0 ? list.map((t) => {
+          const part = target?.id === t.id ? target.part : null;
+          return <Candidate key={`${t.id}-${part ?? ''}`} t={t} approved={tab === 'approved'} open={part} />;
+        }) : <Empty>{tab === 'submitted' ? 'No organizer submissions waiting.' : tab === 'added' ? 'Nothing you added is waiting. Press "New tournament" to add one.' : tab === 'found' ? 'No tournaments waiting for a decision.' : 'No approved tournaments yet.'}</Empty>}
       </LoadState>
     </div>
   );
@@ -176,11 +199,20 @@ function StatusControl({ t }: { t: TournamentCandidate }) {
 
 const CHECKLIST = ['I have checked the organizer is real (call or WhatsApp the number they gave).', 'The dates and place look right.', 'I am allowed to film and show the matches, or the organizer agreed.'];
 
-function Candidate({ t, approved }: { t: TournamentCandidate; approved: boolean }) {
+/** `open` is the part an address asked for: the card opens it and comes into view. */
+export function Candidate({ t, approved, open = null }: { t: TournamentCandidate; approved: boolean; open?: TournamentPart | null }) {
   const { client, actor, notify, check, bump } = useAdmin();
   const [asking, setAsking] = useState<'promote' | 'reject' | 'hide' | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(open === 'details');
+  const [page, setPage] = useState(approved && open === 'page');
+  const [rules, setRules] = useState(approved && open === 'rules');
   const [permission, setPermission] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    card.current?.scrollIntoView({ block: 'start' });
+    card.current?.focus({ preventScroll: true });
+  }, [open]);
   // D-019: a tournament marked "Power Smash films this" without granted permission shows the gap
   const gap = approved ? coverageGap(t.coveredByPowerSmash === true, t.filmingPermission) : null;
   const [checks, setChecks] = useState<number[]>([]);
@@ -204,7 +236,7 @@ function Candidate({ t, approved }: { t: TournamentCandidate; approved: boolean 
     hide: 'It is hidden from the site. You can approve it later.',
   } as const;
   return (
-    <article className={cardCls}>
+    <article ref={card} tabIndex={open ? -1 : undefined} className={cardCls}>
       <p className="break-words text-body font-bold">{t.name}{t.editionYear ? ` ${t.editionYear}` : ''}</p>
       <p className="mt-1 flex flex-wrap gap-2">
         <Badge>{REGION[t.region]}</Badge>
@@ -222,6 +254,8 @@ function Candidate({ t, approved }: { t: TournamentCandidate; approved: boolean 
         {approved && t.visibility === 'hidden' ? null : <Button small onClick={() => setAsking('hide')}>Hide</Button>}
         {approved ? null : <Button small onClick={() => setAsking('reject')}>Reject</Button>}
         <Button small onClick={() => setEditing(!editing)}>{editing ? 'Close details' : 'Details'}</Button>
+        {approved ? <Button small onClick={() => setPage(!page)}>{page ? 'Close page on the website' : 'Page on the website'}</Button> : null}
+        {approved ? <Button small onClick={() => setRules(!rules)}>{rules ? 'Close rules' : 'Rules and registration deadline'}</Button> : null}
         {approved ? <Button small onClick={() => setPermission(!permission)}>{permission ? 'Close filming permission' : 'Filming permission'}</Button> : null}
       </div>
       {approved ? <StatusControl t={t} /> : null}
@@ -234,6 +268,9 @@ function Candidate({ t, approved }: { t: TournamentCandidate; approved: boolean 
       </Confirm> : null}
       {gap ? <p role="note" className="mt-2 rounded-lg border border-ps-live border-l-4 bg-ps-live-tint p-3 text-small text-ps-ink">{gap}</p> : null}
       {editing ? <DetailsLoader t={t} onDone={() => setEditing(false)} /> : null}
+      {!approved && (open === 'page' || open === 'rules') ? <p className="mt-3 text-small">Approve this tournament first. Its page and its rules can be written after that.</p> : null}
+      {page ? <PageDetailsForm tournamentId={t.id} reason="Page details edited by owner" onDone={() => setPage(false)} /> : null}
+      {rules ? <TournamentRulesForm tournamentId={t.id} onDone={() => setRules(false)} /> : null}
       {permission ? <FilmingPermissionPanel tournamentId={t.id} tournamentName={t.name} onDone={() => setPermission(false)} /> : null}
     </article>
   );

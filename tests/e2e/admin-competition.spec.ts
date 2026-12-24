@@ -37,10 +37,10 @@ async function makeAndPublishMsDraw(page: Page): Promise<void> {
   await form.getByLabel('Draw number (optional)').fill('42');
   await form.getByRole('button', { name: 'Make the draw' }).click();
   await expect(page.getByText('Draw number 42', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Publish the draw' }).click();
-  const dlg = page.getByRole('alertdialog', { name: 'Publish this draw?' });
+  await page.getByRole('button', { name: 'Lock and publish the draw' }).click();
+  const dlg = page.getByRole('alertdialog', { name: 'Lock and publish this draw?' });
   await expect(dlg.getByText('A published draw cannot be made again or rearranged.')).toBeVisible();
-  await dlg.getByRole('button', { name: 'Publish the draw' }).click();
+  await dlg.getByRole('button', { name: 'Lock and publish the draw' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Draw published.' })).toBeVisible();
 }
 
@@ -51,7 +51,7 @@ test.describe('Competitions: events and entries', () => {
     const card = page.getByRole('article', { name: 'Demo Open Cup' });
     await expect(card).toBeVisible();
     await expect(card.getByRole('link', { name: /Men's singles/ })).toBeVisible();
-    await expect(page.getByText(/public competition pages are switched off/)).toBeVisible();
+    await expect(page.getByText(/public competition pages are switched off/)).toHaveCount(0); // features.competitionPages is on
     await noHorizontalScroll(page);
 
     await card.getByRole('link', { name: 'Add an event' }).click();
@@ -124,11 +124,13 @@ test.describe('Competitions: draw', () => {
     const again = page.getByRole('form', { name: 'Make the draw again' });
     await again.getByLabel('Draw number (optional)').fill('7');
     await again.getByRole('button', { name: 'Make the draw again' }).click();
+    await page.getByRole('alertdialog', { name: 'Replace this draft draw?' }).getByRole('button', { name: 'Yes, make it again' }).click();
     await expect(page.getByText('Draw number 7', { exact: true })).toBeVisible();
 
     // A real draw number is a full 32-bit number (often 10 digits): typing one back in must be accepted, not refused.
     await again.getByLabel('Draw number (optional)').fill('4294967295');
     await again.getByRole('button', { name: 'Make the draw again' }).click();
+    await page.getByRole('alertdialog', { name: 'Replace this draft draw?' }).getByRole('button', { name: 'Yes, make it again' }).click();
     await expect(page.getByText('Draw number 4294967295', { exact: true })).toBeVisible();
     await again.getByLabel('Draw number (optional)').fill('4294967296');
     await again.getByRole('button', { name: 'Make the draw again' }).click();
@@ -148,7 +150,7 @@ test.describe('Competitions: draw', () => {
   test('axe: no critical or serious violation with a draft draw showing', async ({ page }) => {
     await open(page, `#/competitions/event/${EVENT_MS}/draw`);
     await page.getByRole('form', { name: 'Make the draw' }).getByRole('button', { name: 'Make the draw' }).click();
-    await expect(page.getByRole('button', { name: 'Publish the draw' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lock and publish the draw' })).toBeVisible();
     await axeClean(page);
   });
 });
@@ -185,7 +187,7 @@ test.describe('Competitions: results', () => {
     await form.getByLabel(/: points$/).nth(2).fill('21');
     await form.getByLabel(/: points$/).nth(3).fill('10');
     await expect(form.getByText(/Looks right/)).toBeVisible();
-    await form.getByRole('button', { name: 'Save the result' }).click();
+    await form.getByRole('button', { name: 'Save, confirm later' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Result saved.' })).toBeVisible();
 
     await card.getByRole('button', { name: 'Confirm result' }).click();
@@ -214,6 +216,11 @@ test.describe('Competitions: courts and schedule', () => {
     await page.goto(`/admin/#/competitions/tournament/${TOURNAMENT}`);
     await expect(page.getByRole('list', { name: 'Courts of this tournament' })).toContainText('Court 1');
     const form = page.getByRole('form', { name: 'Plan the order of play' });
+    // 30 minutes a match, 20 minutes of rest and the hours are filled in; an emptied box is asked for in words
+    await expect(form.getByLabel('One match takes (minutes)')).toHaveValue('30');
+    await expect(form.getByLabel(/Rest between/)).toHaveValue('20');
+    await expect(form.getByLabel('Also move matches that already have a time')).not.toBeChecked();
+    await form.getByLabel('One match takes (minutes)').fill('');
     await form.getByRole('button', { name: 'See the plan' }).click();
     await expect(form.getByText(/Type how long one match takes/)).toBeVisible();
     await form.getByLabel('Day 1: date').fill('2026-11-14');
@@ -229,6 +236,30 @@ test.describe('Competitions: courts and schedule', () => {
     await page.getByRole('button', { name: 'Save this plan' }).click();
     await page.getByRole('alertdialog', { name: 'Save this plan?' }).getByRole('button', { name: 'Save this plan' }).click();
     await expect(page.getByRole('status').filter({ hasText: /given a time and court/ })).toBeVisible();
+    await expect(page.getByText(/No clashes found in \d+ match/)).toBeVisible();
+    await noHorizontalScroll(page);
+  });
+
+  test('several courts are added in one press and a court is renamed', async ({ page }) => {
+    await open(page, `#/competitions/tournament/${TOURNAMENT}`);
+    const list = page.getByRole('list', { name: 'Courts of this tournament' });
+    await page.getByLabel('How many courts?').fill('4');
+    await page.getByRole('button', { name: 'Add these courts' }).click();
+    await expect(list.getByRole('listitem')).toHaveCount(4);
+    await list.getByRole('button', { name: 'Rename Court 4' }).click();
+    await list.getByLabel('New name for Court 4').fill('Centre court');
+    await list.getByRole('button', { name: 'Save the name' }).click();
+    await expect(list).toContainText('Centre court');
+    await noHorizontalScroll(page);
+  });
+
+  test('the overview of a tournament leads to its parts', async ({ page }) => {
+    await open(page, `#/competitions/overview/${TOURNAMENT}`);
+    await expect(page.getByRole('heading', { name: 'Demo Open Cup' })).toBeVisible();
+    await noHorizontalScroll(page);
+    await axeClean(page);
+    await page.getByRole('link', { name: /Courts and schedule/ }).click();
+    await expect(page.getByRole('form', { name: 'Plan the order of play' })).toBeVisible();
   });
 
   test('a court is added with a name', async ({ page }) => {

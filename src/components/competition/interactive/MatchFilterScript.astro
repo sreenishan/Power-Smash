@@ -1,10 +1,10 @@
 ---
 // The filters of ../MatchList.astro (tournament platform phase 1): shows the hidden filter form and hides or shows match rows by
-// event, round, court, to play / in progress / finished and part of a name. Nothing is fetched or stored; without JavaScript every match stays listed.
+// day, event, round, court, to play / in progress / finished and part of a name. Nothing is fetched or stored; without JavaScript every match stays listed.
 // Kept apart from the markup-only building blocks in the folder above (tests/competition-ui/helpers.test.ts), like ../live/.
 ---
 <script>
-  // Filters for the match list: event, round, court, state and part of a name. Rows only hide and show; nothing is fetched.
+  // Filters for the match list: day, event, round, court, state and part of a name. Rows only hide and show; nothing is fetched.
   function setUp(root: HTMLElement): void {
     const form = root.querySelector<HTMLFormElement>('[data-match-filters]');
     if (!form) return;
@@ -19,6 +19,7 @@
     };
     const apply = (): void => {
       const name = value('name').toLowerCase().replace(/\s+/g, ' ');
+      const day = value('day');
       const event = value('event');
       const round = value('round');
       const court = value('court');
@@ -26,6 +27,7 @@
       let shown = 0;
       for (const row of rows) {
         const ok =
+          (!day || row.closest<HTMLElement>('[data-match-day]')?.dataset.matchDay === day) &&
           (!event || row.dataset.event === event) &&
           (!round || row.dataset.round === round) &&
           (!court || row.dataset.court === court) &&

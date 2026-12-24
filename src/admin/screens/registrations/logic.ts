@@ -101,6 +101,34 @@ export function isWaiting(r: Pick<RegistrationDto, 'status' | 'anonymisedAt'>): 
   return (r.status === 'submitted' || r.status === 'payment_verified') && !r.anonymisedAt;
 }
 
+/** "Fictional Smashers, Coimbatore" as typed, or null when neither was given. Private: for the owner's eyes only. */
+export function placeText(club: string | null, district: string | null): string | null {
+  return [club, district].filter((x): x is string => x !== null && x !== '').join(', ') || null;
+}
+
+/**
+ * The one payment check of a registration (all events of a group, or the one event): what it covers, the fee for all of it and the
+ * amount already recorded. Null when nothing waiting has a fee.
+ */
+export function paymentCheck(members: readonly RegistrationDto[]): { covers: RegistrationDto[]; feePaise: number; receivedPaise: number | null } | null {
+  const covers = members.filter((r) => isWaiting(r) && r.feePaiseAtSubmit !== null);
+  if (covers.length === 0) return null;
+  const sum = (f: (r: RegistrationDto) => number | null) => covers.reduce((n, r) => n + (f(r) ?? 0), 0);
+  return { covers, feePaise: sum((r) => r.feePaiseAtSubmit), receivedPaise: covers.every((r) => r.verifiedAmountPaise !== null) ? sum((r) => r.verifiedAmountPaise) : null };
+}
+
+/** The verify request for that one payment. */
+export function verifyInput(covers: readonly RegistrationDto[], amountPaise: number) {
+  const [first, ...rest] = covers;
+  return {
+    registrationId: first!.id,
+    amountPaise,
+    expectedRevision: first!.revision,
+    ...(rest.length > 0 ? { alsoFor: rest.map((r) => ({ registrationId: r.id, expectedRevision: r.revision })) } : {}),
+    reason: `Payment of ${feeLabel(amountPaise)} checked by owner${rest.length > 0 ? ` for ${covers.length} events` : ''}`,
+  };
+}
+
 /** What the owner can do next with a registration (nothing once it was cleared after the keep-for period). */
 export function nextSteps(r: Pick<RegistrationDto, 'status' | 'needsVerification' | 'anonymisedAt'>): { verify: boolean; convert: boolean; reject: boolean } {
   const open = isWaiting(r);

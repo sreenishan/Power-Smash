@@ -3,10 +3,22 @@
 // is guessed. The dates are IST calendar dates; "In 4 days" is counted at build time (the nightly deploy refreshes it, D-030).
 import { publicContact, tournamentPhase, tournamentStatusLabel, type TournamentPhase, type TournamentRecord } from '../content/tournaments';
 import type { ListingDetails } from './contracts/listing-details';
-import { dateBadge, daysBetween, formatDateRange, type DateBadge } from './dates';
+import { registrationDeadlinePassed } from './contracts/tournament-rules';
+import { dateBadge, daysBetween, formatDate, formatDateRange, type DateBadge } from './dates';
 
 /** Category chips shown on a ticket; the rest is counted ("+3 more"). */
 export const TICKET_CATEGORIES = 6;
+
+/** D-159: what the tournament's own pages add to its ticket (src/lib/competition/public/listing.ts). */
+export interface TicketExtras {
+  /** "24 entries". */
+  entryText: string | null;
+  drawsHref: string | null;
+  /** The tournament's live page, when this build has one. */
+  liveHref: string | null;
+  /** YYYY-MM-DD, inclusive. */
+  registrationDeadline: string | null;
+}
 
 export interface TournamentTicket {
   phase: TournamentPhase;
@@ -26,6 +38,13 @@ export interface TournamentTicket {
   organizer: string | null;
   /** The organizer's https registration link, only before the first day and never for a cancelled or postponed tournament. */
   registerUrl: string | null;
+  entryText: string | null;
+  /** "Register by 10 Feb 2027": only while registration can be open and only with a known last day. */
+  registerBy: string | null;
+  /** "View draws": a published draw exists. */
+  drawsHref: string | null;
+  /** "Live scores": only on the days of the tournament. A place to look, never a claim that a match is on. */
+  liveHref: string | null;
   /** The words of the details button. */
   detailsLabel: string;
 }
@@ -50,14 +69,15 @@ function countdownText(t: TournamentRecord, phase: TournamentPhase, today: strin
   return days === 1 ? 'Tomorrow' : days <= 30 ? `In ${days} days` : null;
 }
 
-export function tournamentTicket(t: TournamentRecord, details: ListingDetails | null, today: string): TournamentTicket {
+export function tournamentTicket(t: TournamentRecord, details: ListingDetails | null, today: string, extras: TicketExtras | null = null): TournamentTicket {
   const phase = tournamentPhase(t, today);
   const status = tournamentStatusLabel(t);
   const place = unique([clean(t.venue), clean(t.city), clean(t.district)]).join(', ') || null;
   // the owner's categories first; the organizer's own words only when there are none
   const own = unique(t.categories.map(clean));
   const categories = own.length > 0 ? own : unique((details?.categories ?? '').split(/[,;\n]/).map(clean));
-  const open = phase === 'upcoming' && status === null;
+  const deadline = extras?.registrationDeadline ?? null;
+  const open = phase === 'upcoming' && status === null && !registrationDeadlinePassed(deadline, today);
   return {
     phase,
     when: formatDateRange(t.startDate, t.endDate),
@@ -72,6 +92,10 @@ export function tournamentTicket(t: TournamentRecord, details: ListingDetails | 
     entryFee: phase === 'past' ? null : clean(details?.entryFee),
     organizer: clean(t.organizerName) ?? clean(details?.organization),
     registerUrl: open ? (publicContact(t)?.registrationUrl ?? details?.registrationLink ?? null) : null,
+    entryText: extras?.entryText ?? null,
+    registerBy: open && deadline ? `Register by ${formatDate(deadline)}` : null,
+    drawsHref: extras?.drawsHref ?? null,
+    liveHref: phase === 'ongoing' && status === null ? (extras?.liveHref ?? null) : null,
     detailsLabel: open && clean(details?.registrationDetails) ? 'See how to enter' : 'See details',
   };
 }

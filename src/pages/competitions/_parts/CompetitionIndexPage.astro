@@ -14,10 +14,9 @@ import ChevronRight from '@lucide/astro/icons/chevron-right';
 import MapPin from '@lucide/astro/icons/map-pin';
 import Trophy from '@lucide/astro/icons/trophy';
 import StatusBadge from '../../../components/competition/StatusBadge.astro';
-import { tournamentStatusChip } from '../../../components/competition/helpers';
 import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
 import JumpNav from '../../../components/ui/JumpNav.astro';
-import { PHASE_ORDER, PHASE_TITLE } from '../../../lib/competition/public/overview';
+import { phaseBadge, PHASE_ORDER, PHASE_TITLE } from '../../../lib/competition/public/overview';
 import { loadCompetitionSite } from '../../../lib/competition/public/load';
 import { eventCountText, tournamentPlace, tournamentWhen } from '../../../lib/competition/public/model';
 import { COMPETITION_ROUTES } from '../../../lib/urls';
@@ -57,8 +56,8 @@ const jumpItems = sections.map((x) => ({ label: `${x.title} (${x.items.length})`
             <h3 id={section.id} class="text-h4 scroll-mt-24">{section.title} <span class="ps-num font-normal text-fg-muted">({section.items.length})</span></h3>
             <ul class="mt-5 grid gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
               {section.items.map((t) => {
-                // while a tournament is on, say so rather than repeating the organiser's earlier "Scheduled"
-                const chip = t.phase === 'on_now' ? { text: PHASE_TITLE.on_now, tone: 'court' as const } : tournamentStatusChip(t.status);
+                // Cancelled and Postponed always say so; else where the tournament stands
+                const chip = phaseBadge(t);
                 const place = tournamentPlace(t);
                 return (
                   <li>
@@ -77,7 +76,7 @@ const jumpItems = sections.map((x) => ({ label: `${x.title} (${x.items.length})`
                       </div>
                       <div class="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
                         <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-small">
-                          {chip && <StatusBadge text={chip.text} tone={chip.tone} />}
+                          <StatusBadge text={chip.text} tone={chip.tone} />
                           <span class="ps-num font-semibold">{eventCountText(t.events.length)}</span>
                         </p>
                         <ChevronRight size={20} aria-hidden="true" class="shrink-0 text-link ps-transition group-hover:translate-x-0.5" />

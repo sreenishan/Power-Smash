@@ -1,0 +1,56 @@
+---
+// The matches of one group as small cards under its table (D-159). Server-rendered. A confirmed match shows its score and marks the
+// winner with a tick, bold text and the word "won"; any other match shows its status in words, never "Live" (the page is a snapshot).
+// Names only through ./helpers.ts ("Protected player", D-012).
+import Check from '@lucide/astro/icons/check';
+import StatusBadge from './StatusBadge.astro';
+import VideoLink from './VideoLink.astro';
+import { courtText, formatDateIst, formatTimeIst, gamesText, matchNumberText, matchStatusTone, sideName, statusText, TIME_TBC_LABEL, type MatchVideo, type PlayerRef } from './helpers';
+import type { GameScore, MatchStatus, Side } from '../../lib/competition/types';
+
+interface Props {
+  /** "Group A". */
+  label: string;
+  matches: readonly {
+    id: string;
+    dbId: string;
+    matchNumber: number;
+    startsAt: string | null;
+    court: string | null;
+    a: readonly PlayerRef[];
+    b: readonly PlayerRef[];
+    status: MatchStatus;
+    winner: Side | null;
+    games: readonly GameScore[];
+    confirmed: boolean;
+    video: MatchVideo | null;
+  }[];
+}
+const { label, matches } = Astro.props;
+const when = (at: string | null): string => (at ? [formatDateIst(at), formatTimeIst(at)].filter(Boolean).join(', ') : '') || TIME_TBC_LABEL;
+---
+<ul class="mt-3 grid gap-3 sm:grid-cols-2" aria-label={`Matches of ${label}`} data-group-matches>
+  {matches.map((m) => {
+    const a = sideName(m.a);
+    const b = sideName(m.b);
+    const score = m.confirmed ? gamesText(m.games) : '';
+    const sides = [{ name: a, win: m.confirmed && m.winner === 'A' }, { name: b, win: m.confirmed && m.winner === 'B' }];
+    return (
+      <li class="ps-card p-4 shadow-none" data-match={m.id} data-match-db-id={m.dbId}>
+        <p class="text-small text-fg-muted ps-num">
+          {matchNumberText(m.matchNumber) && <>Match {matchNumberText(m.matchNumber)} · </>}{when(m.startsAt)}{m.court && <> · {courtText(m.court)}</>}
+        </p>
+        {sides.map((s) => (
+          <p class:list={['mt-1 flex items-start gap-1.5 [overflow-wrap:anywhere]', s.win ? 'font-extrabold text-heading' : 'font-semibold']}>
+            {s.win && <Check size={16} stroke-width={3} aria-hidden="true" class="mt-1 shrink-0 text-link" />}<span>{s.name}{s.win && <span class="sr-only"> (won)</span>}</span>
+          </p>
+        ))}
+        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {score && <span class="font-[family-name:var(--ps-font-score)] text-h4 font-bold text-heading ps-num">{score}</span>}
+          {(!score || m.status !== 'completed') && <StatusBadge text={statusText(m.status)} tone={matchStatusTone(m.status)} />}
+          {m.video && <VideoLink href={m.video.href} match={`${a} versus ${b}`} />}
+        </div>
+      </li>
+    );
+  })}
+</ul>

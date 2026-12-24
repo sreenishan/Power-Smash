@@ -4,6 +4,7 @@
 // The endpoint is an /api address: no trailing slash and not through path() (CLAUDE.md, endpoints keep no slash).
 import { env } from '../../../config/env';
 import { liveRealtimeInBuild } from '../../../lib/live-scores/in-build';
+import LiveScoreStyles from './LiveScoreStyles.astro';
 interface Props {
   /** One event's matches, or every live match ('all': the live courts page /scores/, D-131). */
   eventId: string | 'all';
@@ -25,45 +26,34 @@ const rt = liveRealtimeInBuild() && env.supabaseUrl && env.supabasePublishableKe
     <ul class="mt-4 grid gap-4 lg:grid-cols-2" data-live-list></ul>
   </div>
 </section>
+<LiveScoreStyles />
 <script>
   import { startLiveScores } from './client';
   startLiveScores();
 </script>
-<style>
-  /* The cards are made by the script, so these rules reach them through :global (the same look as MatchScoreboard.astro). */
-  [data-live-scores] :global(.ps-scoretable) {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--ps-text-body);
-  }
-  [data-live-scores] :global(.ps-scoretable th),
-  [data-live-scores] :global(.ps-scoretable td) {
-    padding: 0.5rem 0.625rem;
-    border-bottom: 1px solid var(--ps-line);
-    text-align: center;
-  }
-  [data-live-scores] :global(.ps-scoretable thead th) {
-    font-size: var(--ps-text-caption);
+<style is:global>
+  /* D-159: the live line this region's script writes into the draw on the same page (drawBracket in client.ts) */
+  .ps-bracket .ps-bracket-live {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem 0.75rem 0 2.625rem;
+    border-top: 1px solid var(--ps-line);
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ps-fg-muted);
+    color: var(--ps-heading);
   }
-  [data-live-scores] :global(.ps-scoretable thead th) {
-    white-space: nowrap;
+  .ps-bracket [data-live-now] .ps-bracket-note {
+    display: none;
   }
-  [data-live-scores] :global(.ps-scoretable tbody th) {
-    width: 100%;
-    text-align: left;
-    font-weight: 600;
-    overflow-wrap: break-word;
-  }
-  [data-live-scores] :global(.ps-scoretable td) {
-    font-family: var(--ps-font-display);
-    font-size: 1.375rem;
-    font-weight: 700;
-    line-height: 1;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums lining-nums;
+  /* a printed draw is a record: the live score is left out and the status line comes back */
+  @media print {
+    .ps-bracket .ps-bracket-live {
+      display: none;
+    }
+    .ps-bracket [data-live-now] .ps-bracket-note {
+      display: flex;
+    }
   }
 </style>

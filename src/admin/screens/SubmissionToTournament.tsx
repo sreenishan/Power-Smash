@@ -8,8 +8,9 @@ import type { SubmissionDecision, SubmissionDecisionResult } from '../../lib/adm
 import type { InboxLead } from '../../lib/inbox/lead';
 import { formatDate } from '../../lib/dates';
 import { hashFor } from '../messages';
-import { Badge, Button, Field, inputCls, LoadState, TextInput, useAdmin, useAsync, useBusy } from '../ui';
-import { heldText, LISTING_DETAIL_FIELDS, LISTING_DETAIL_LABELS, LISTING_DETAIL_LIMITS, type ListingDetailField, type ListingDetails } from '../../lib/contracts/listing-details';
+import { Badge, Button, Field, LoadState, TextInput, useAdmin, useAsync, useBusy } from '../ui';
+import { heldText, LISTING_DETAIL_FIELDS, LISTING_DETAIL_LABELS } from '../../lib/contracts/listing-details';
+import { deployText, PageDetails } from './competition/PageDetails';
 
 export function SubmissionToTournament({ lead }: { lead: InboxLead }) {
   const { client } = useAdmin();
@@ -27,13 +28,6 @@ const when = (start: string | null, end: string | null): string =>
   start === null ? 'Not given' : end === null || end === start ? formatDate(start) : `${formatDate(start)} to ${formatDate(end)}`;
 
 type Outcome = SubmissionDecisionResult;
-
-/** What happened to the website update a decision asked for (D-137, D-138): requested, refused by GitHub, or not set up. */
-function deployText(deploy: string | undefined): string {
-  if (deploy === 'requested') return 'The website is updating: it shows on the tournament list in about 3 minutes.';
-  if (deploy === 'failed') return 'GitHub did not accept the website update, so it is not on the site yet. Press "Update the website" in a few minutes; if it keeps failing, the GitHub key may have expired.';
-  return 'The automatic website update is not set up, so it shows after the next website update (press "Update the website").';
-}
 
 const POSTER_FAILED = ' The poster could not be added to the tournament; tap Approve again later to retry.';
 
@@ -174,66 +168,6 @@ function OrganizerDetails({ p }: { p: SubmissionPreview }) {
       ) : null}
       {p.listing.held.map((h) => <p key={h.field} className="text-fg-muted">{heldText(h)}</p>)}
       <p className="text-fg-muted">These go on the tournament's page when you approve. You can change them afterwards.</p>
-    </div>
-  );
-}
-
-/** D-141: the owner's edit of the details on an approved tournament's page. */
-function PageDetails({ tournamentId, refCode, held }: { tournamentId: string; refCode: string; held: SubmissionPreview['listing']['held'] }) {
-  const { client, actor, notify, check, bump } = useAdmin();
-  const [open, setOpen] = useState(false);
-  const q = useAsync(() => (open ? client.getListingDetails({ tournamentId }) : Promise.resolve({ ok: true as const, data: null })), [open, tournamentId]);
-  const [draft, setDraft] = useState<ListingDetails | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<ListingDetailField | 'form', string>>>({});
-  const [busy, run] = useBusy();
-  const value = draft ?? q.data;
-
-  const save = async () => {
-    if (!value) return;
-    setErrors({});
-    const res = await run(() => client.setListingDetails(actor, { tournamentId, details: value, reason: `Organizer submission ${refCode}: owner edited the page details` }));
-    if (!res) return;
-    if (check(res)) {
-      const deploy = (res.data as { deploy?: string; changed: string[] }).deploy;
-      notify(res.data.changed.length === 0 ? 'Nothing changed.' : `Saved. ${deployText(deploy)}`);
-      setOpen(false);
-      setDraft(null);
-      bump();
-    } else setErrors(res.errors ?? { form: 'That did not work. If it keeps failing, the database change 0031 is not applied yet.' });
-  };
-
-  if (!open) {
-    return (
-      <div className="mt-1 flex flex-col gap-1">
-        {held.map((h) => <p key={h.field} className="text-small text-fg-muted">{heldText(h)}</p>)}
-        <div><Button small onClick={() => setOpen(true)}>Edit page details</Button></div>
-      </div>
-    );
-  }
-  return (
-    <div className="mt-2 flex flex-col gap-3 rounded-md border border-line p-3" data-page-details>
-      <p className="text-small text-fg-muted">What players see on the tournament's page. No phone numbers or email addresses: players use the registration link.</p>
-      <LoadState loading={q.loading && !value} error={q.error}>
-        {value ? (
-          <>
-            {LISTING_DETAIL_FIELDS.map((f) => (
-              <Field key={f} label={LISTING_DETAIL_LABELS[f]} htmlFor={`ld-${tournamentId}-${f}`}>
-                {f === 'registrationDetails' ? (
-                  <textarea id={`ld-${tournamentId}-${f}`} className={inputCls} rows={3} maxLength={LISTING_DETAIL_LIMITS[f]} value={value[f] ?? ''} onChange={(e) => setDraft({ ...value, [f]: e.target.value })} />
-                ) : (
-                  <TextInput id={`ld-${tournamentId}-${f}`} value={value[f] ?? ''} maxLength={LISTING_DETAIL_LIMITS[f]} placeholder={f === 'registrationLink' ? 'https://' : undefined} onChange={(v) => setDraft({ ...value, [f]: v })} />
-                )}
-                {errors[f] ? <p role="alert" className="text-small font-semibold text-ps-live">{errors[f]}</p> : null}
-              </Field>
-            ))}
-            {errors.form ? <p role="alert" className="font-semibold text-ps-live">{errors.form}</p> : null}
-            <div className="flex flex-wrap gap-2">
-              <Button small variant="primary" busy={busy} onClick={() => void save()}>Save</Button>
-              <Button small onClick={() => { setOpen(false); setDraft(null); setErrors({}); }}>Cancel</Button>
-            </div>
-          </>
-        ) : null}
-      </LoadState>
     </div>
   );
 }

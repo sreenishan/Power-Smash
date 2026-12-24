@@ -6,6 +6,7 @@
 //    built and tested.
 // Owner-entered tournaments (src/content/tournaments.ts) are not archive and are always built.
 import { features } from '../../content/legal/status';
+import { playerPagesInBuild, type PlayerPagesFlags } from '../competition/players/in-build';
 
 export type EnvLike = Readonly<Record<string, string | undefined>>;
 
@@ -25,6 +26,19 @@ export const ARCHIVE_OUTPUT_PATHS = [
   'sitemap-matches.xml',
   'sitemap-players.xml',
 ] as const;
+
+/**
+ * Files under those paths that the pages of players made from entered results (D-159, src/lib/competition/players/in-build.ts) also use.
+ * They have their own switch, so they stay while that switch keeps the pages in the build, even when the archive is out.
+ */
+export const PLAYER_OUTPUT_PATHS: readonly string[] = ['players', 'sitemap-players.xml'];
+
+/** What scripts/prune-archive.mjs removes from this build: nothing, the archive's files, or those minus the player pages' own files. */
+export function prunedOutputPaths(env: EnvLike = readEnv(), flags: { archivePages: boolean } & Partial<PlayerPagesFlags> = features): readonly string[] {
+  if (archiveInBuild(env, flags)) return [];
+  const keepPlayers = playerPagesInBuild(env, { competitionPages: flags.competitionPages === true, playerPages: flags.playerPages === true });
+  return ARCHIVE_OUTPUT_PATHS.filter((p) => !(keepPlayers && PLAYER_OUTPUT_PATHS.includes(p)));
+}
 
 function readEnv(): EnvLike {
   const meta = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};

@@ -112,8 +112,9 @@ export function startOverlay(doc: Document = document, win: Window = window): vo
   let kept: LiveData = { matches: [] };
   let last: ClientMatch | null = null; // match mode: the last score shown, kept (as "Final") after the match leaves the live list
   const recent = new Map<string, number>();
+  const gone = new Map<string, number>(); // the endpoint may be cached: a match that just left must not come back from it
   const seen = new Map<string, number>();
-  const recentIds = () => new Set([...recent].filter(([, t]) => Date.now() - t < 60_000).map(([id]) => id));
+  const lately = (times: Map<string, number>) => new Set([...times].filter(([, t]) => Date.now() - t < 60_000).map(([id]) => id));
 
   const draw = (): number => {
     const list = matchesOf(kept);
@@ -138,7 +139,7 @@ export function startOverlay(doc: Document = document, win: Window = window): vo
       return res.json();
     },
     draw: (data) => {
-      kept = mergeAnswer(kept, data, recentIds());
+      kept = mergeAnswer(kept, data, lately(recent), lately(gone));
       draw();
       // keep looking even with nothing on court: the next match starts later
       return 1;
@@ -160,7 +161,11 @@ export function startOverlay(doc: Document = document, win: Window = window): vo
     topics: [`live:${opts.kind}:${opts.id}`],
     onMessage: (event, payload) => {
       const id = (payload as { match_id?: unknown } | null)?.match_id;
-      if (typeof id === 'string') recent.set(id, Date.now());
+      if (typeof id === 'string') {
+        const [now, before] = event === 'gone' ? [gone, recent] : [recent, gone];
+        now.set(id, Date.now());
+        before.delete(id);
+      }
       kept = applyMessage(kept, event, payload, (row) => (opts.kind === 'match' ? row.match_id === opts.id : row.court_id === opts.id));
       draw();
     },

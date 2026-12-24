@@ -49,6 +49,15 @@ export const privacyFuture = {
     protectedPlayers: p(competitionText),
   },
 
+  /** D-159. Pages of players made from entered results (/players/): confirmed adults only, never from a junior event. */
+  playerPages: {
+    ownPage: p(
+      "An adult player whose age we have confirmed may also have a page of their own on this website. It shows the player's name, the club, district and short text about the player if we have them, the tournaments played, wins and losses, match scores, and links to match videos on YouTube. It uses only confirmed results entered on this website, and never a junior event. A player can ask us at any time to change or remove the page. See our ",
+      link('/content-removal', 'Content Removal and Takedown Policy'),
+      '.',
+    ),
+  },
+
   /**
    * Platform wave 4 (D-108). Organizer and scorer accounts by the owner's invitation. With competitionPages on as well, the
    * "entered by Power Smash" sentence of the competition paragraph is replaced by `enteredBy`.
@@ -71,11 +80,11 @@ export const privacyFuture = {
   registrations: {
     collectRow: [
       'Register a player for an event',
-      "The player's name (and a partner's name for doubles), a mobile number, an email address if you give one, and the payment reference if you type one.",
-      'To handle the registration and to contact you about that event. Power Smash handles registrations itself; we share them only with the service providers that run this website.',
+      "The player's name (and a partner's name for doubles), the club and district of each if you give them, a mobile number, an email address if you give one, and the payment reference if you type one.",
+      'To handle the registration, to tell players apart and plan the draw, and to contact you about the events you chose. Power Smash handles registrations itself; we share them only with the service providers that run this website.',
     ] as const,
     paragraph: p(
-      'Every player registered on our website must be 18 or over; we do not take registrations for players under 18 here. When you register a player for an event on our website, we do not ask for a date of birth or an age, and we never ask for card details, a UPI PIN or a password. The fee is paid outside our website, and we check payments by hand. The phone number, email address and payment reference are never shown on the website. A registered player is named on our competition pages only after we have confirmed that the player is an adult; until then, and always in junior events, the player is not named there. Junior events do not take registrations on our website.',
+      'Every player registered on our website must be 18 or over; we do not take registrations for players under 18 here. When you register a player for an event on our website, we do not ask for a date of birth or an age, and we never ask for card details, a UPI PIN or a password. The fee is paid outside our website, and we check payments by hand. The phone number, email address and payment reference are never shown on the website. The club and district are optional and are kept with the registration; they are not shown on the website from the registration. A registered player is named on our competition pages only after we have confirmed that the player is an adult; until then, and always in junior events, the player is not named there. Junior events do not take registrations on our website.',
     ),
     retentionRow: ['Event registrations', '12 months after the event'] as const,
   },
@@ -442,6 +451,7 @@ export function buildPrivacyDoc(f: LegalFeatures = features, facts: LegalFacts =
           f.competitionPages,
           f.organizerAccounts ? p(competitionText.replace(ENTERED_BY_US, fut.organizerAccounts.enteredBy)) : fut.competitionPages.protectedPlayers,
         ),
+        ...ifOn(f.playerPages, fut.playerPages.ownPage),
         ...ifOn(f.organizerAccounts, fut.organizerAccounts.playersSeen),
         ...ifOn(f.liveScores, p(`${fut.liveScores.nearLive}${f.organizerAccounts ? fut.liveScores.byScorers : ''}`)),
         ...ifOn(f.liveRealtime, p(fut.liveRealtime.instant)),

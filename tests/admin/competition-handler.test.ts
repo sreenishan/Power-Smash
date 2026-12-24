@@ -22,14 +22,14 @@ async function setup() {
 }
 
 describe('competition actions: policy', () => {
-  it('there are 28 (D-143 swapDrawPlaces, D-150 makeKnockout, D-155 replaceDrawEntry), each owner only at aal2; writes are audited; reads are reads', () => {
-    expect(COMPETITION_ACTIONS).toHaveLength(28);
+  it('there are 32 (D-143 swapDrawPlaces, D-150 makeKnockout, D-155 replaceDrawEntry; 0037 setMatchVideo, setEntryPayment, setPlayerPagesPublic, getConflicts), each owner only at aal2; writes are audited; reads are reads', () => {
+    expect(COMPETITION_ACTIONS).toHaveLength(32);
     for (const a of COMPETITION_ACTIONS) {
       expect(ADMIN_ACTIONS[a]).toMatchObject({ roles: ['owner'], requiresAal2: true });
       expect(isActionAllowed('editor', a, { editorsEnabled: true })).toBe(false);
     }
     const reads = COMPETITION_ACTIONS.filter((a) => ADMIN_ACTIONS[a].kind === 'read').sort();
-    expect(reads).toEqual(['competition.courts', 'competition.event', 'competition.ranking', 'competition.rankings', 'competition.searchPlayers', 'competition.settings', 'competition.tournaments']);
+    expect(reads).toEqual(['competition.courts', 'competition.event', 'competition.getConflicts', 'competition.ranking', 'competition.rankings', 'competition.searchPlayers', 'competition.settings', 'competition.tournaments']);
   });
   it('every action maps to one store method and the browser client posts to the same address', async () => {
     expect(COMPETITION_STORE_METHODS).toHaveLength(COMPETITION_ACTIONS.length);
@@ -69,6 +69,15 @@ describe('competition actions: request validation', () => {
       ['competition.saveMatch', { id: null, expectedRevision: null, eventId: COMP_SEED.eventMs, roundCode: 'F', matchNumber: 1, groupLabel: null, sideA: null, sideB: null, scheduledAt: '2026-11-07 10:00', courtId: null, reason: 'demo' }],
       ['competition.schedule', { tournamentId: SEED.t1, windows: [{ date: '2026-11-07', start: '9am', end: '18:00' }], durationMinutes: 40, restMinutes: 20, save: false, reason: 'demo' }],
       ['competition.computeRanking', { label: 'Demo', category: 'XX', ageGroup: null, asOf: '2026-10-22', reason: 'demo' }],
+      ['competition.schedule', { tournamentId: SEED.t1, windows: [{ date: '2026-11-07', start: '09:00', end: '18:00' }], durationMinutes: 40, restMinutes: 20, moveScheduled: 'yes', save: false, reason: 'demo' }],
+      ['competition.setMatchVideo', { matchId: COMP_SEED.eventMs, reason: 'demo' }],
+      ['competition.setMatchVideo', { matchId: COMP_SEED.eventMs, url: null }],
+      ['competition.setEntryPayment', { entryId: COMP_SEED.eventMs, status: 'refunded', reason: 'demo' }],
+      ['competition.setEntryPayment', { entryId: COMP_SEED.eventMs, status: 'paid', amount: 500, reason: 'demo' }],
+      ['competition.setPlayerPagesPublic', { on: 'true', reason: 'demo' }],
+      ['competition.getConflicts', { tournamentId: SEED.t1, durationMinutes: 0, restMinutes: 20 }],
+      ['tournaments.rules', { tournamentId: 'x' }],
+      ['tournaments.setRules', { tournamentId: SEED.t1, rulesText: 'Demo', reason: 'demo' }],
       ['competition.approvePointsTable', { label: 'Demo', levels: { district: { W: 1.5 } }, windowDays: 364, bestN: 4, reason: 'demo' }],
     ];
     for (const [action, body] of bad) {

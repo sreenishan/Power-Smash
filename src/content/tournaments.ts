@@ -12,11 +12,12 @@ import { sportsEventJsonLd } from '../lib/jsonld';
 import { absoluteUrl, M3_ROUTES, tournamentPath } from '../lib/urls';
 import { RESERVED_TOURNAMENT_SLUGS, TOURNAMENT_SLUG_PATTERN } from '../lib/archive/slugs';
 import { features } from './legal/status';
-import type { TournamentFilterKeys } from '../lib/tournament-filters';
+import type { TournamentFilterKeys, TournamentStatusKey } from '../lib/tournament-filters';
 
-export { matchesTournamentFilters, type TournamentFilterKeys, type TournamentFilters } from '../lib/tournament-filters';
+export { matchesTournamentFilters, tournamentStatusChoices, type TournamentFilterKeys, type TournamentFilters } from '../lib/tournament-filters';
 
-export type TournamentStatus = 'scheduled' | 'cancelled' | 'postponed';
+/** 'completed' = the organiser closed it, whatever the dates say. */
+export type TournamentStatus = 'scheduled' | 'cancelled' | 'postponed' | 'completed';
 
 export interface TournamentRecord {
   /** Lowercase, hyphenated, stable: {name}-{year}-{city} (spec 6.3). */
@@ -94,16 +95,21 @@ export function assertValidTournaments(list: readonly TournamentRecord[] = tourn
   if (problems.length > 0) throw new Error(`src/content/tournaments.ts has problems:\n- ${problems.join('\n- ')}`);
 }
 
+/** Not over yet: its last day has not passed and the organiser has not marked it completed. */
+function stillToCome(t: Pick<TournamentRecord, 'startDate' | 'endDate'> & Partial<Pick<TournamentRecord, 'status'>>, today: string): boolean {
+  return t.status !== 'completed' && isUpcoming(t.startDate, t.endDate, today);
+}
+
 /** Upcoming (soonest first) and past (latest first), by the IST calendar date passed in (D-030). */
 export function splitTournaments(
   list: readonly TournamentRecord[],
   today: string,
 ): { upcoming: TournamentRecord[]; past: TournamentRecord[] } {
   const upcoming = list
-    .filter((t) => isUpcoming(t.startDate, t.endDate, today))
+    .filter((t) => stillToCome(t, today))
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name));
   const past = list
-    .filter((t) => !isUpcoming(t.startDate, t.endDate, today))
+    .filter((t) => !stillToCome(t, today))
     .sort((a, b) => b.startDate.localeCompare(a.startDate) || a.name.localeCompare(b.name));
   return { upcoming, past };
 }
@@ -145,7 +151,7 @@ export interface TournamentPageModel {
 
 /** `today` is the IST calendar date (todayIst()); `origin` is the site origin (Astro.site). */
 export function tournamentPageModel(t: TournamentRecord, options: { today: string; origin: string | URL }): TournamentPageModel {
-  const upcoming = isUpcoming(t.startDate, t.endDate, options.today);
+  const upcoming = stillToCome(t, options.today);
   const when = formatDateRange(t.startDate, t.endDate);
   const place = tournamentPlace(t);
   const url = absoluteUrl(tournamentPath(t.slug), options.origin);
@@ -166,7 +172,7 @@ export function tournamentPageModel(t: TournamentRecord, options: { today: strin
           venue: t.venue,
           city: t.city,
           organizerName: t.organizerName,
-          status: t.status,
+          status: t.status === 'completed' ? 'scheduled' : t.status,
           description: t.description,
         })
       : undefined,
@@ -177,15 +183,16 @@ export function tournamentPageModel(t: TournamentRecord, options: { today: strin
 
 export type TournamentPhase = 'ongoing' | 'upcoming' | 'past';
 
-/** Where a tournament stands on an IST calendar date: running today, still to come, or over. */
-export function tournamentPhase(t: Pick<TournamentRecord, 'startDate' | 'endDate'>, today: string): TournamentPhase {
+/** Where a tournament stands on an IST calendar date: running today, still to come, or over (its dates, or marked completed). */
+export function tournamentPhase(t: Pick<TournamentRecord, 'startDate' | 'endDate'> & Partial<Pick<TournamentRecord, 'status'>>, today: string): TournamentPhase {
+  if (t.status === 'completed') return 'past';
   if (isOngoing(t.startDate, t.endDate, today)) return 'ongoing';
-  return isUpcoming(t.startDate, t.endDate, today) ? 'upcoming' : 'past';
+  return stillToCome(t, today) ? 'upcoming' : 'past';
 }
 
 /** Pinned with a ribbon: the owner set `featured`, the tournament is not over, and `featuredUntil` (if any) has not passed. */
-export function isFeatured(t: Pick<TournamentRecord, 'startDate' | 'endDate' | 'featured' | 'featuredUntil'>, today: string): boolean {
-  if (t.featured !== true || !isUpcoming(t.startDate, t.endDate, today)) return false;
+export function isFeatured(t: Pick<TournamentRecord, 'startDate' | 'endDate' | 'featured' | 'featuredUntil'> & Partial<Pick<TournamentRecord, 'status'>>, today: string): boolean {
+  if (t.featured !== true || !stillToCome(t, today)) return false;
   return !t.featuredUntil || t.featuredUntil >= today;
 }
 
@@ -211,10 +218,23 @@ export function upcomingSections(
   return { now, featured, months };
 }
 
-/** The values a card can be filtered on (spec 7.6). Text is trimmed; empty means "not stated". */
-export function tournamentFilterKeys(t: TournamentRecord): TournamentFilterKeys {
+/**
+ * The status choice of a card: the same rule as its chips (tournamentPhase and the organiser's word). A postponed tournament is still to
+ * come, even on its old dates; a cancelled one is only ever "cancelled".
+ */
+function statusKey(t: TournamentRecord, today: string): TournamentStatusKey {
+  if (t.status === 'cancelled') return 'cancelled';
+  if (t.status === 'postponed') return 'upcoming';
+  const phase = tournamentPhase(t, today);
+  return phase === 'ongoing' ? 'on_now' : phase === 'past' ? 'completed' : 'upcoming';
+}
+
+/** The values a card can be filtered on (spec 7.6). Text is trimmed; empty means "not stated". `today` (IST) gives the status. */
+export function tournamentFilterKeys(t: TournamentRecord, today?: string): TournamentFilterKeys {
   return {
+    ...(today ? { status: statusKey(t, today) } : {}),
     district: t.district?.trim() ?? '',
+    city: t.city?.trim() ?? '',
     level: t.level?.trim() ?? '',
     month: t.startDate.slice(0, 7),
     categories: [...new Set(t.categories.map((c) => c.trim()).filter((c) => c !== ''))],
@@ -222,18 +242,18 @@ export function tournamentFilterKeys(t: TournamentRecord): TournamentFilterKeys 
   };
 }
 
-/** The choices for each filter, from the listed tournaments only (sorted; months soonest first, labelled "October 2026"). */
+/** The choices for each filter, from the listed tournaments only (sorted; `district` holds districts and cities together; months soonest first, labelled "October 2026"). */
 export function tournamentFilterOptions(list: readonly TournamentRecord[]): {
   district: string[];
   level: string[];
   month: { value: string; label: string }[];
   category: string[];
 } {
-  const keys = list.map(tournamentFilterKeys);
+  const keys = list.map((t) => tournamentFilterKeys(t));
   const sorted = (values: string[]) => [...new Set(values.filter((v) => v !== ''))].sort((a, b) => a.localeCompare(b, 'en-IN'));
   const months = [...new Set(keys.map((k) => k.month))].sort();
   return {
-    district: sorted(keys.map((k) => k.district)),
+    district: sorted(keys.flatMap((k) => [k.district, k.city ?? ''])),
     level: sorted(keys.map((k) => k.level)),
     month: months.map((value) => ({ value, label: formatMonthYear(`${value}-01`) })),
     category: sorted(keys.flatMap((k) => k.categories)),
@@ -254,7 +274,7 @@ export function tournamentShareText(t: TournamentRecord, url: string): string {
 
 /** Calendar files exist only for tournaments that are still to come and not cancelled. */
 export function hasCalendarFile(t: TournamentRecord, today: string): boolean {
-  return t.status !== 'cancelled' && isUpcoming(t.startDate, t.endDate, today);
+  return t.status !== 'cancelled' && stillToCome(t, today);
 }
 
 /** RFC 5545 text value: backslash, semicolon, comma and line breaks escaped. */

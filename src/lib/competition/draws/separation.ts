@@ -1,6 +1,5 @@
 // First-round separation (Module 4, Phase A). PURE and deterministic: no randomness here, the draw's randomness happens before.
-// Used for two rules: keep two entries of one club apart in round 1 (single elimination, optional), and keep two qualifiers of
-// one group apart in round 1 (groups then knockout). Method (decision): a greedy pass over the first-round matches from the top;
+// Used to keep two entries of one club, and after that of one district, apart in round 1 (single elimination, both optional). Method (decision): a greedy pass over the first-round matches from the top;
 // a clashing match swaps one of its MOVABLE lines (never a seed, never a bye) with another movable line, preferring a swap the
 // caller marks as preferred and then the lowest line, and only when the swap leaves both affected matches clean. Up to three
 // passes. Whatever is still clashing is reported, never hidden. LIMITATION: greedy, so a rare list that a full search could
@@ -25,6 +24,8 @@ export function separateFirstRound<T>(
   key: (item: T) => string | null,
   movable: (line: number) => boolean,
   preferred: (moving: T, other: T) => boolean = () => false,
+  /** A pairing a swap may never make (the stronger rule of an earlier pass: two of one club, while districts are separated). */
+  forbidden: (a: T, b: T) => boolean = () => false,
 ): SeparationResult<T> {
   const lines = [...input];
   const clashKey = (match: number): string | null => {
@@ -33,6 +34,11 @@ export function separateFirstRound<T>(
     if (a == null || b == null) return null;
     const ka = key(a);
     return ka !== null && ka === key(b) ? ka : null;
+  };
+  const allowed = (match: number): boolean => {
+    const a = lines[2 * match];
+    const b = lines[2 * match + 1];
+    return a == null || b == null || !forbidden(a, b);
   };
   const swap = (i: number, j: number): void => {
     const t = lines[i] ?? null;
@@ -63,7 +69,8 @@ export function separateFirstRound<T>(
         });
         for (const j of candidates) {
           swap(side, j);
-          if (clashKey(m) === null && clashKey(Math.floor(j / 2)) === null) {
+          const other = Math.floor(j / 2);
+          if (clashKey(m) === null && clashKey(other) === null && allowed(m) && allowed(other)) {
             swaps++;
             fixed = true;
             changed = true;

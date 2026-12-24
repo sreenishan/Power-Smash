@@ -64,6 +64,10 @@ export const METHOD_ACTION = {
   competitionSearchPlayers: 'competition.searchPlayers',
   competitionCreatePlayer: 'competition.createPlayer',
   competitionDeleteEvent: 'competition.deleteEvent',
+  competitionSetMatchVideo: 'competition.setMatchVideo',
+  competitionSetEntryPayment: 'competition.setEntryPayment',
+  competitionSetPlayerPagesPublic: 'competition.setPlayerPagesPublic',
+  competitionGetConflicts: 'competition.getConflicts',
 } as const satisfies Record<keyof CompetitionAdminStore, string>;
 
 export interface ScopeTarget {
@@ -101,6 +105,7 @@ export function targetsOf(action: string, input: Record<string, unknown>): Scope
       add('event', input['eventId']);
       break;
     case 'competition.courts':
+    case 'competition.getConflicts':
       add('tournament', input['tournamentId']);
       break;
     case 'competition.saveEvent':
@@ -109,6 +114,7 @@ export function targetsOf(action: string, input: Record<string, unknown>): Scope
       break;
     case 'competition.withdrawEntry':
     case 'competition.setEntry':
+    case 'competition.setEntryPayment':
       add('entry', input['entryId']);
       break;
     case 'competition.replaceDrawEntry':
@@ -193,6 +199,7 @@ export const PROTECTED_NAME = 'Protected player';
  * A scorer is not the organizer: D-109 keeps names of anyone who is not a confirmed adult, and of everyone in a junior event, to the
  * owner and the assigned organizer. The scorer sees "Protected player" for them (ids stay, so the score still goes to the right side).
  * Decided from the stored age status and the event's junior flag, not from the public naming rule (that needs the owner's RPC).
+ * Whether an entry fee is paid is no business of a scorer either: the mark is taken out.
  */
 export function maskForScorer(detail: CompetitionEventDetail): CompetitionEventDetail {
   // the same junior rule as the live console (live-scoring/supabase-backend.ts): the event's flag (which already folds in the
@@ -200,8 +207,8 @@ export function maskForScorer(detail: CompetitionEventDetail): CompetitionEventD
   const junior = detail.event.isJunior || detail.tournament.level === 'school_college';
   // a masked player also loses the age status: the scorer's browser never learns who is a minor or unconfirmed
   const mask = (p: CompetitionPlayerDto): CompetitionPlayerDto =>
-    junior || p.ageStatus !== 'adult_confirmed' ? { ...p, displayName: PROTECTED_NAME, ageStatus: 'unknown', isProtected: true, academy: null } : p;
-  return { ...detail, entries: detail.entries.map((e) => ({ ...e, players: e.players.map(mask) })) };
+    junior || p.ageStatus !== 'adult_confirmed' ? { ...p, displayName: PROTECTED_NAME, ageStatus: 'unknown', isProtected: true, academy: null, district: null } : p;
+  return { ...detail, entries: detail.entries.map(({ payment: _payment, ...e }) => ({ ...e, players: e.players.map(mask) })) };
 }
 
 /**
@@ -264,6 +271,10 @@ export function createScopedCompetitionStore(inner: CompetitionAdminStore, actor
     competitionSearchPlayers: (_a, input) => gate('competitionSearchPlayers', o(input), () => inner.competitionSearchPlayers(asActor, input)),
     competitionCreatePlayer: (_a, input) => gate('competitionCreatePlayer', o(input), () => inner.competitionCreatePlayer(asActor, input)),
     competitionDeleteEvent: (_a, input) => gate('competitionDeleteEvent', o(input), () => inner.competitionDeleteEvent(asActor, input)),
+    competitionSetMatchVideo: (_a, input) => gate('competitionSetMatchVideo', o(input), () => inner.competitionSetMatchVideo(asActor, input)),
+    competitionSetEntryPayment: (_a, input) => gate('competitionSetEntryPayment', o(input), () => inner.competitionSetEntryPayment(asActor, input)),
+    competitionSetPlayerPagesPublic: (_a, input) => gate('competitionSetPlayerPagesPublic', o(input), () => inner.competitionSetPlayerPagesPublic(asActor, input)),
+    competitionGetConflicts: (_a, input) => gate('competitionGetConflicts', o(input), () => inner.competitionGetConflicts(asActor, input)),
   };
 }
 

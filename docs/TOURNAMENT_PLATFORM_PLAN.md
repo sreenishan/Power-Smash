@@ -76,7 +76,7 @@ with fictional data, then a report and the owner's yes before commit. No product
 
 ### Phase 1. Tournament hub and results (no database change) — built 2026-12-18 (D-136)
 - Standings tables for round-robin events and groups (pure function with tests; ties by wins, then the match between two level entries,
-  then game difference and point difference; see D-136).
+  then game difference and point difference; see D-136, changed by D-162).
 - Match numbers on the order of play and results.
 - Winners and podium per event; champions list on the tournament page.
 - Tournament overview with figures; Upcoming / On now / Completed on `/competitions/`.

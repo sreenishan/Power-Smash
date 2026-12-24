@@ -34,3 +34,27 @@ export function liveRow(over: Partial<Record<keyof LiveViewRow, unknown>> = {}):
     ...over,
   };
 }
+
+/** Rows of the two public views behind "Up next" (D-159). */
+export const EVENT = 'ab000000-0000-4000-8000-000000000001';
+export const uuid = (n: number): string => `ac000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const nextEvent = (over: object = {}): Record<string, unknown> => ({ id: EVENT, category: 'MS', age_group: null, is_junior: false, ...over });
+export const nextMatch = (over: object = {}): Record<string, unknown> => ({
+  id: uuid(1),
+  event_id: EVENT,
+  round_code: 'QF',
+  match_number: 3,
+  group_label: null,
+  scheduled_at: '2026-11-07T05:00:00+00:00',
+  court_label: '2',
+  status: 'scheduled',
+  side_a_entry: uuid(101),
+  side_a_player1_name: 'Demo Arun',
+  side_a_player2_name: null,
+  side_a_protected: false,
+  side_b_entry: uuid(102),
+  side_b_player1_name: 'Demo Bala',
+  side_b_player2_name: null,
+  side_b_protected: false,
+  ...over,
+});

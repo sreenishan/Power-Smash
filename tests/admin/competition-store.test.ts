@@ -453,8 +453,8 @@ describe('local ranking (D-110: approved points only, protected players left out
     const adults = [SEED.p1, COMP_SEED.anand, COMP_SEED.bala];
     const b = createMemoryCompetitionBackend({
       state: () => state,
-      players: () => adults.map((id) => ({ id, displayName: 'Demo Player', ageStatus: 'adult_confirmed' as const, academy: null })),
-      tournaments: () => [{ id: t1, name: 'Demo Open Cup', level: null, startDate: null, endDate: null, minorSignal: false, status: 'published' }],
+      players: () => adults.map((id) => ({ id, displayName: 'Demo Player', ageStatus: 'adult_confirmed' as const, academy: null, district: null })),
+      tournaments: () => [{ id: t1, name: 'Demo Open Cup', level: null, startDate: null, endDate: null, minorSignal: false, status: 'published', slug: 'demo-open-cup' }],
       rankable: (ids) => ids.filter((id) => id !== COMP_SEED.bala),
       audit: () => undefined,
       markDirty: () => undefined,
@@ -490,8 +490,8 @@ describe('the memory backend refuses an out-of-date draw on its own (a second ad
     const adults = [SEED.p1, COMP_SEED.anand, COMP_SEED.bala, COMP_SEED.eswar, COMP_SEED.chitra];
     const b = createMemoryCompetitionBackend({
       state: () => state,
-      players: () => adults.map((id) => ({ id, displayName: 'Demo Player', ageStatus: 'adult_confirmed' as const, academy: null })),
-      tournaments: () => [{ id: t1, name: 'Demo Open Cup', level: null, startDate: null, endDate: null, minorSignal: false, status: 'published' }],
+      players: () => adults.map((id) => ({ id, displayName: 'Demo Player', ageStatus: 'adult_confirmed' as const, academy: null, district: null })),
+      tournaments: () => [{ id: t1, name: 'Demo Open Cup', level: null, startDate: null, endDate: null, minorSignal: false, status: 'published', slug: 'demo-open-cup' }],
       rankable: (ids) => [...ids],
       audit: () => undefined,
       markDirty: () => undefined,

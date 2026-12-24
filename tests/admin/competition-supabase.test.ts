@@ -236,7 +236,7 @@ describe('competition over Supabase: paging, direct reads, who may be ranked, a 
       }),
     );
     const r = await service.competitionConfirmResult(ACTOR, { matchId: M1, expectedRevision: 4, reason: 'demo' });
-    expect(r).toEqual({ ok: true, data: { id: M1, confirmed: true, revision: 5, created: 0, updated: 0, advanced: [], problems: [CONFIRMED_BUT_NOT_ADVANCED] } });
+    expect(r).toEqual({ ok: true, data: { id: M1, confirmed: true, revision: 5, created: 0, updated: 0, advanced: [], problems: [CONFIRMED_BUT_NOT_ADVANCED], knockout: null } });
     expect(rpcs).toEqual(['admin_confirm_result']);
   });
   it('the minor signal is read fail closed: anything but false counts as junior', async () => {

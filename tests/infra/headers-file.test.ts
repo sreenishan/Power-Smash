@@ -58,6 +58,7 @@ describe('header routes in config.json', () => {
     // /api/live-scores/<event-id> keeps its own short public cache too (D-113); the bare folder and deeper paths stay no-store
     expect(re.test('/api/live-scores/0c000000-0000-4000-8000-000000000001')).toBe(false);
     expect(re.test('/api/live-scores/0c000000-0000-4000-8000-000000000001/')).toBe(false);
+    for (const scope of ['court', 'match', 'tournament']) expect(re.test(`/api/live-scores/${scope}/0c000000-0000-4000-8000-000000000001`), scope).toBe(false);
     for (const p of ['/api/lead', '/api/health', '/api/placementsx', '/api/placements/x', '/api/live-scores', '/api/live-scores/', '/api/live-scores/a/b', '/api/register', '/api/notify/subscribe', '/go/sponsor', '/cdn-cgi/x']) expect(re.test(p), p).toBe(true);
     expect(routeHeader(managed(c), ROUTE_SRC.astro, 'Cache-Control')).toBe('public, max-age=31536000, immutable');
     expect(all(c, 'Cache-Control')).toBeNull();

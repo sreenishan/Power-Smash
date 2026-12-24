@@ -28,6 +28,24 @@ describe('computeStandings', () => {
     expect(order(s)).toEqual(['1 r', '2 s', '3 q']);
   });
 
+  it('three level on wins, two of them still level on games: their own match decides before the points (BWF 16.2.3.1)', () => {
+    const s = computeStandings(['q', 'r', 's', 't'], [
+      win('q', 'r', [[21, 19], [2, 21], [21, 19]]),
+      win('r', 's', [[21, 1], [21, 1]]),
+      win('s', 'q', [[21, 19], [19, 21], [21, 19]]),
+      win('q', 't', [[21, 19], [19, 21], [21, 19]]),
+      win('r', 't', [[21, 1], [1, 21], [21, 19]]),
+      win('s', 't', [[21, 19], [21, 19]]),
+    ]);
+    const row = (id: string) => s.rows.find((x) => x.entryId === id)!;
+    const diff = (id: string) => row(id).gamesWon - row(id).gamesLost;
+    expect([row('q').won, row('r').won, row('s').won]).toEqual([2, 2, 2]);
+    expect([diff('q'), diff('r'), diff('s')]).toEqual([1, 2, 1]);
+    // r first on games; q and s level on +1: s beat q, although q has the better points
+    expect(row('q').pointsWon - row('q').pointsLost).toBeGreaterThan(row('s').pointsWon - row('s').pointsLost);
+    expect(order(s)).toEqual(['1 r', '2 s', '3 q', '4 t']);
+  });
+
   it('a plain two-way tie on wins uses the head-to-head result', () => {
     const s = computeStandings(['a', 'b', 'c', 'd'], [
       win('a', 'c', [[21, 0], [21, 0]]),

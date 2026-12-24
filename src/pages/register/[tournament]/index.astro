@@ -1,0 +1,38 @@
+---
+// /register/<tournament-slug>/: register for one or more events of a tournament in one go, with one confirmation code (D-159). The
+// same rules as the one-event page beside it ([event].astro): built only when registrationInBuild(), only for tournaments with an
+// open adult event, always noindex. The deadline closes the form in the browser; the database decides (0038).
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import RegistrationBody from '../../../components/registration/RegistrationBody.astro';
+import CompetitionSampleNotice from '../../competitions/_parts/CompetitionSampleNotice.astro';
+import { loadRegistrationSite } from '../../../lib/registration/public/load';
+import type { RegistrationTournament } from '../../../lib/registration/public/model';
+import { formatDateRange } from '../../../lib/dates';
+import { COMPETITION_ROUTES } from '../../../lib/urls';
+import { titleWithBrand } from '../../../lib/seo';
+
+export const getStaticPaths = (async () => {
+  const site = await loadRegistrationSite();
+  return site.tournaments.map((t) => ({ params: { tournament: t.slug }, props: { t, source: site.source } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  t: RegistrationTournament;
+  source: 'seed' | 'supabase';
+}
+const { t, source } = Astro.props;
+const when = t.startDate ? formatDateRange(t.startDate, t.endDate) : null;
+---
+<BaseLayout title={titleWithBrand(`Register: ${t.name}`)} description={`Register for ${t.name}.`} canonicalPath={t.path} noindex>
+  <CompetitionSampleNotice source={source} />
+  <PageHero
+    tone="dark"
+    eyebrow="Register"
+    title={t.name}
+    lead={when ?? undefined}
+    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.tournamentPath }, { name: 'Register' }]}
+  />
+  <RegistrationBody tournament={t} page={null} />
+</BaseLayout>

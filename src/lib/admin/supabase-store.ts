@@ -6,6 +6,7 @@
 // Database objects it needs, all in supabase/migrations: tables profile_requests and player_dup_dismissed, RPCs admin_set_setting,
 // admin_dismiss_duplicate, admin_decide_tournament, admin_resolve_profile_request and admin_set_match_lock (0008), plus the RPCs of 0006.
 import { emptyListingDetails, validateListingEdit, type ListingDetailField } from '../contracts/listing-details';
+import { emptyTournamentRules, TOURNAMENT_RULES_FIELDS, validateTournamentRules } from '../contracts/tournament-rules';
 import { POSTER_PUBLIC_BUCKET, POSTER_UPLOAD_BUCKET, posterFileOf, posterIdOf } from '../contracts/poster';
 import type { AgeStatus } from '../identity/types';
 import { changedProfileFields, validatePlayerProfile, type PlayerProfileFields } from './player-profile';
@@ -94,6 +95,8 @@ class BackendError extends Error {
     readonly code: AdminErrorCode,
     /** Competition RPCs only: the database's own plain-English sentence after INVALID:/STALE:/NOT_FOUND: (never a response body). */
     readonly detail?: string,
+    /** The database does not have this table, column or function yet (a migration that is not applied). */
+    readonly missing = false,
   ) {
     super(code);
   }
@@ -106,6 +109,8 @@ const COMPETITION_DETAIL_RPCS = new Set<string>([
   'admin_competition_search_players', 'admin_competition_create_player',
   // 0035 (D-155): a replacement in a published draw
   'admin_replace_draw_entry',
+  // 0037: the knockout after the groups, match videos, entry fees, the player pages switch, the tournament's rules
+  'admin_make_knockout', 'admin_set_match_video', 'admin_set_entry_payment', 'admin_set_player_pages_public', 'admin_set_tournament_rules',
   // platform waves 4 and 5: their RPCs also raise only our own sentences (0019 accounts, 0020 registrations, 0021 live scores, 0022 international, 0023 notices)
   ...ACCOUNT_RPCS,
   'admin_set_registration_settings', 'admin_set_event_registration', 'admin_verify_registration_payment', 'admin_convert_registration', 'admin_reject_registration',
@@ -117,6 +122,10 @@ const COMPETITION_DETAIL_RPCS = new Set<string>([
   // 0028 the owner's tournament setup: only our own sentences ("this event already has entries ...")
   'admin_create_tournament', 'admin_create_player', 'admin_delete_player', 'admin_delete_event',
 ]);
+/** PostgREST and PostgreSQL codes for "there is no such function, table or column". */
+const MISSING_CODES = new Set(['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '42883']);
+/** Shown when a button needs a migration the database does not have yet. */
+export const DATABASE_UPDATE_NEEDED = 'This needs the latest database update, which is not applied yet. Nothing was changed.';
 const DETAIL_PREFIX = /^(INVALID|STALE|NOT_FOUND): (.{1,300})/;
 
 /** The sentence of a competition RPC error, or undefined. Control characters are dropped; only our own prefixed raises qualify. */
@@ -192,15 +201,18 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
     if (res.ok) return res;
     let code: AdminErrorCode = 'BACKEND_ERROR';
     let detail: string | undefined;
+    let missing = false;
     try {
-      const body = (await res.json()) as { message?: unknown };
+      const body = (await res.json()) as { message?: unknown; code?: unknown };
       const msg = typeof body.message === 'string' ? body.message : '';
       code = KNOWN.find((k) => msg.includes(k)) ?? 'BACKEND_ERROR';
       detail = code === 'BACKEND_ERROR' || code === 'FORBIDDEN' ? undefined : competitionDetail(path, msg);
+      missing = code === 'BACKEND_ERROR' && typeof body.code === 'string' && MISSING_CODES.has(body.code);
+      if (missing && path.startsWith('rpc/')) detail = DATABASE_UPDATE_NEEDED;
     } catch {
       // not JSON
     }
-    throw new BackendError(code, detail);
+    throw new BackendError(code, detail, missing);
   }
 
   const select = async <T>(table: string, query: string): Promise<T[]> => (await (await call(`${table}?${query}`, { method: 'GET' })).json()) as T[];
@@ -971,6 +983,27 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
         if (!v.ok) return failResult('INVALID', v.fieldErrors);
         const out = await rpc<{ id: string; changed: ListingDetailField[] }>('admin_set_tournament_listing_details', { p_actor: actor.userId, p_id: input.tournamentId, p_details: v.details, p_reason: input.reason });
         return okResult({ changed: out.changed });
+      }),
+    getTournamentRules: (opts) =>
+      guard(async () => {
+        if (!/^[0-9a-f-]{36}$/i.test(opts.tournamentId)) return failResult('INVALID');
+        try {
+          const [row] = await select<{ rules_text: string | null; registration_deadline: string | null }>('tournament_rules', `select=rules_text,registration_deadline&tournament_id=eq.${encodeURIComponent(opts.tournamentId)}&limit=1`);
+          return okResult(row ? { rulesText: row.rules_text, registrationDeadline: row.registration_deadline } : emptyTournamentRules());
+        } catch (e) {
+          // before 0037 there are none. Any other failure is shown as one: an empty form would clear the stored rules on Save
+          if (!(e instanceof BackendError) || !e.missing) throw e;
+          console.warn('admin: public.tournament_rules is not there yet (0037); shown empty');
+          return okResult(emptyTournamentRules());
+        }
+      }),
+    setTournamentRules: (actor, input) =>
+      guardDetail(async () => {
+        const v = validateTournamentRules(input);
+        if (!v.ok) return failResult('INVALID', v.fieldErrors);
+        const out = await rpc<{ changed?: unknown } | null>('admin_set_tournament_rules', { p_actor: actor.userId, p_id: input.tournamentId, p_rules: v.rules.rulesText, p_deadline: v.rules.registrationDeadline, p_reason: input.reason });
+        const changed = Array.isArray(out?.changed) ? out.changed : [];
+        return okResult({ changed: TOURNAMENT_RULES_FIELDS.filter((f) => changed.includes(f)) });
       }),
     setTournamentRegion: (actor, input) =>
       guard(async () => {

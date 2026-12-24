@@ -151,3 +151,11 @@ describe('supabase store with a fake PostgREST', () => {
     expect(rpcCalls(same.calls)).toHaveLength(0);
   });
 });
+
+it('refuses contact details in the district and the academy, which are printed on public pages', () => {
+  const phone = ['98765', '43210'].join('');
+  const check = (f: { district?: string; academy?: string }) => validatePlayerProfile({ district: null, academy: null, bio: null, ...f }, 'adult_confirmed');
+  expect(check({ academy: 'Demo Academy ' + phone })).toMatchObject({ ok: false, errors: { academy: expect.stringContaining('no phone number') } });
+  expect(check({ district: 'demo@example.com' })).toMatchObject({ ok: false, errors: { district: expect.any(String) } });
+  expect(check({ academy: 'Demo Academy, Erode 638001', district: 'Erode' }).ok).toBe(true);
+});

@@ -1,7 +1,7 @@
 ---
 // Tournaments (spec 7.6) from the OWNER-ENTERED list in src/content/tournaments.ts plus the tournaments approved in the admin (listing.ts; their cards link to /competitions/<slug>/), split by the IST calendar date at build time
 // (D-030; the nightly deploy refreshes it): Happening now, Featured (pinned with a ribbon, the owner's free choice), Upcoming by month,
-// then Past. Filters for district, level, month and category are built from the listed tournaments only; the form stays hidden until
+// then Past. Filters for status, district or city, level, month and category are built from the listed tournaments only; the form stays hidden until
 // src/lib/tournament-filters-client.ts runs, so without JavaScript every tournament is simply listed and no control is dead.
 // "From our videos" (D-098, spec 7.6 video counts) lists the archive tournaments that have a page (read from YouTube titles), each
 // with its number of match videos; it carries the sample-data notice and stays outside the filters (they key off owner records).
@@ -25,6 +25,7 @@ import {
   splitTournaments,
   tournamentFilterKeys,
   tournamentFilterOptions,
+  tournamentStatusChoices,
   tournaments,
   upcomingSections,
   type TournamentRecord,
@@ -40,7 +41,7 @@ import { drawsLink, liveScoresLink } from '../../components/site/nav';
 import { competitionInBuild } from '../../lib/competition/in-build';
 import { liveScoresInBuild } from '../../lib/live-scores/in-build';
 import { loadCompetitionSite } from '../../lib/competition/public/load';
-import { detailsLookup, hrefLookup, listedTournaments, posterLookup } from '../../lib/competition/public/listing';
+import { detailsLookup, extrasLookup, hrefLookup, listedTournaments, posterLookup } from '../../lib/competition/public/listing';
 
 assertValidTournaments();
 const meta = PAGE_META.tournaments;
@@ -51,6 +52,7 @@ const all = listed.map((x) => x.tournament);
 const hrefOf = hrefLookup(listed);
 const posterOf = posterLookup(listed);
 const detailsOf = detailsLookup(listed);
+const extrasOf = extrasLookup(listed);
 const { upcoming, past } = splitTournaments(all, today);
 const { now, featured, months } = upcomingSections(all, today);
 const archive = await loadPublicArchive();
@@ -61,15 +63,17 @@ const fromVideos = archivePagesBuilt ? archive.tournaments : [];
 const pinned = currentFeatured(archive.featured, today).map((t) => (archivePagesBuilt ? t : { ...t, pageSlug: null }));
 const isEmpty = upcoming.length === 0 && past.length === 0 && fromVideos.length === 0 && pinned.length === 0;
 const options = tournamentFilterOptions(all);
+const statuses = tournamentStatusChoices([...all.map((t) => tournamentFilterKeys(t, today)), ...pinned.map((t) => featuredFilterKeys(t, today))]);
 const filterFields = [
-  { name: 'district', label: 'District', all: 'All districts', choices: options.district.map((v) => ({ value: v, label: v })) },
+  { name: 'status', label: 'Status', all: 'Any status', choices: statuses },
+  { name: 'district', label: 'District or city', all: 'All places', choices: options.district.map((v) => ({ value: v, label: v })) },
   { name: 'level', label: 'Level', all: 'All levels', choices: options.level.map((v) => ({ value: v, label: v })) },
   { name: 'month', label: 'Month', all: 'All months', choices: options.month },
   { name: 'category', label: 'Category', all: 'All categories', choices: options.category.map((v) => ({ value: v, label: v })) },
 ].filter((f) => f.choices.length > 1);
 // filters only help once there is something to narrow down; the search box (D-141) helps as soon as there are two tournaments
 const showFilters = all.length > 1;
-const keysOf = (t: TournamentRecord) => JSON.stringify(tournamentFilterKeys(t));
+const keysOf = (t: TournamentRecord) => JSON.stringify(tournamentFilterKeys(t, today));
 const selectClass = 'mt-1 min-h-[3rem] w-full rounded-md border-2 border-line-strong bg-page px-3 text-body ps-transition hover:border-ps-ink focus-visible:border-ps-court';
 const buttonClass = 'min-h-[3rem] rounded-md border-2 border-line-strong px-5 font-[family-name:var(--ps-font-display)] text-lg font-bold uppercase tracking-wider ps-transition hover:bg-ps-court-tint';
 // Draws, results and live scores live under /competitions/ and /scores/ (D-115, D-131): point visitors there while this build has them.
@@ -113,8 +117,8 @@ const showLive = liveScoresInBuild();
   {showFilters && (
     <Section labelledBy="filter-title">
       <h2 id="filter-title" class="sr-only">Filter tournaments</h2>
-      <form data-tournament-filters hidden aria-labelledby="filter-title" class="grid grid-cols-2 gap-3 rounded-lg border border-line border-t-4 border-t-ps-court bg-surface p-4 shadow-card sm:p-5 lg:grid-cols-5">
-        <div class="col-span-2 lg:col-span-5">
+      <form data-tournament-filters hidden aria-labelledby="filter-title" class="grid grid-cols-2 gap-3 rounded-lg border border-line border-t-4 border-t-ps-court bg-surface p-4 shadow-card sm:p-5 lg:grid-cols-3">
+        <div class="col-span-2 lg:col-span-3">
           <label for="tf-q" class="block text-small font-bold uppercase tracking-wider">Search</label>
           <input id="tf-q" name="q" type="search" autocomplete="off" maxlength="60" placeholder="Tournament name, town or district" class={selectClass} />
         </div>
@@ -134,7 +138,7 @@ const showLive = liveScoresInBuild();
       <p data-tournament-count aria-live="polite" class="mt-4 text-small font-semibold uppercase tracking-wider text-fg-muted ps-num"></p>
       <div data-tournament-empty hidden class="mt-6">
         <EmptyState title="No tournaments match these filters">
-          <p>Try another search, district, level, month or category.</p>
+          <p>Try another search, status, place, level, month or category.</p>
           <Fragment slot="actions">
             <button type="button" data-tournament-clear class={buttonClass}>Clear filters</button>
           </Fragment>
@@ -148,7 +152,7 @@ const showLive = liveScoresInBuild();
     <Section labelledBy="now-title">
       <SectionHeading id="now-title" title="Happening now" />
       <ul class="mt-8 grid gap-5">
-        {now.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} today={today} headingLevel={3} /></li>)}
+        {now.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} extras={extrasOf(t)} today={today} headingLevel={3} /></li>)}
       </ul>
     </Section>
     </div>
@@ -164,12 +168,12 @@ const showLive = liveScoresInBuild();
           {pinned.length > 0 && <ArchiveSeedNotice source={archive.source} placement="inline" />}
           {featured.length > 0 && (
             <ul class="mt-4 grid gap-5">
-              {featured.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} today={today} headingLevel={3} featured /></li>)}
+              {featured.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} extras={extrasOf(t)} today={today} headingLevel={3} featured /></li>)}
             </ul>
           )}
           {pinned.length > 0 && (
           <ul class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {pinned.map((t) => <li data-tournament-card data-keys={JSON.stringify(featuredFilterKeys(t))}><FeaturedTournamentCard tournament={t} headingLevel={3} /></li>)}
+            {pinned.map((t) => <li data-tournament-card data-keys={JSON.stringify(featuredFilterKeys(t, today))}><FeaturedTournamentCard tournament={t} headingLevel={3} /></li>)}
           </ul>
           )}
         </div>
@@ -178,7 +182,7 @@ const showLive = liveScoresInBuild();
         <div class="mt-8" data-tournament-group>
           <h3 class="text-h4">{month.label}</h3>
           <ul class="mt-4 grid gap-5">
-            {month.items.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} today={today} headingLevel={3} /></li>)}
+            {month.items.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} extras={extrasOf(t)} today={today} headingLevel={3} /></li>)}
           </ul>
         </div>
       ))}
@@ -191,7 +195,7 @@ const showLive = liveScoresInBuild();
     <Section tone="surface" labelledBy="past-title">
       <SectionHeading id="past-title" title="Past" />
       <ul class="mt-8 grid gap-5 lg:grid-cols-2">
-        {past.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} today={today} headingLevel={3} /></li>)}
+        {past.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} extras={extrasOf(t)} today={today} headingLevel={3} /></li>)}
       </ul>
     </Section>
     </div>

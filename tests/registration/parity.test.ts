@@ -9,6 +9,8 @@ import {
   REGISTRATION_ERROR_STATUS,
   REGISTRATION_FIELD_CODES,
   REGISTRATION_FIELD_MESSAGES,
+  REGISTRATION_GROUP_REF_PATTERN,
+  REGISTRATION_LIMITS,
   REGISTRATION_REF_PATTERN,
   checkRegistrationFields,
   looksLikeCardNumber,
@@ -17,12 +19,14 @@ import {
   playersForCategory,
 } from '../../src/lib/registration/constants';
 import { validateRegistrationRequest } from '../../src/lib/registration/contract';
-import { buildRegistrationBody, EMPTY_REGISTRATION_VALUES } from '../../src/lib/registration/form-logic';
-import { makeRegistrationRef } from '../../src/lib/registration/store';
+import { buildRegistrationBody, emptyRegistrationValues } from '../../src/lib/registration/form-logic';
+import { makeGroupRef, makeRegistrationRef } from '../../src/lib/registration/store';
 import { REGISTRATION_CONSENT } from '../../src/lib/registration/consent';
-import { body, NOW, seqBytes, uuid } from './helpers';
+import { body, EVENT_ID, NOW, seqBytes, uuid } from './helpers';
 
 const SQL = readFileSync(new URL('../../supabase/migrations/0020_registrations.sql', import.meta.url), 'utf8');
+
+const SQL38 = readFileSync(new URL('../../supabase/migrations/0038_registration_groups.sql', import.meta.url), 'utf8');
 
 const CASES: Array<Record<string, string>> = [
   { player1Name: 'Fake Reg Alpha', phone: '90000 00001' },
@@ -39,19 +43,29 @@ const CASES: Array<Record<string, string>> = [
   { player1Name: 'Fake Reg Alpha', phone: '90000 00001', paymentReference: '4111111111111111' },
   { player1Name: 'Fake Reg Alpha', phone: '90000 00001', paymentReference: 'abc' },
   { player1Name: 'Fake Reg Alpha', phone: '90000 00001', paymentReference: '412345678901' },
-  { player1Name: 'Fake Reg Alpha', phone: '90000 00001', player2Name: 'Fake Reg Bravo' },
-  { player1Name: 'Fake Reg Alpha', phone: '90000 00001', player2Name: 'fake  reg alpha' },
+  { player1Name: 'Fake Reg Alpha', phone: '90000 00001', partnerName: 'Fake Reg Bravo' },
+  { player1Name: 'Fake Reg Alpha', phone: '90000 00001', partnerName: 'fake  reg alpha' },
+  { player1Name: 'Fake Reg Alpha', phone: '90000 00001', club: 'Fake Smashers & Sons (West)', district: 'கோயம்புத்தூர்' },
+  { player1Name: 'Fake Reg Alpha', phone: '90000 00001', club: 'www.fake.com' },
+  { player1Name: 'Fake Reg Alpha', phone: '90000 00001', partnerName: 'Fake Reg Bravo', partnerClub: 'Club, ask 90000 00001', partnerDistrict: '<b>' },
 ];
 
 describe('one rule set for the form and the server', () => {
   for (const c of CASES) {
     it(`agree on ${JSON.stringify(c)}`, () => {
-      const playersNeeded = c.player2Name ? 2 : 1;
-      const client = checkRegistrationFields(
-        { player1Name: c.player1Name ?? '', player2Name: c.player2Name ?? '', phone: c.phone ?? '', email: c.email ?? '', paymentReference: c.paymentReference ?? '', consent: true },
-        playersNeeded,
-      );
-      const server = validateRegistrationRequest(body({ ...c, email: c.email, paymentReference: c.paymentReference }));
+      const partner = { partnerName: c.partnerName ?? '', partnerClub: c.partnerClub ?? '', partnerDistrict: c.partnerDistrict ?? '' };
+      const client = checkRegistrationFields({
+        events: [{ eventId: EVENT_ID, playersNeeded: c.partnerName ? 2 : 1, ...partner }],
+        player1Name: c.player1Name ?? '',
+        club: c.club ?? '',
+        district: c.district ?? '',
+        phone: c.phone ?? '',
+        email: c.email ?? '',
+        paymentReference: c.paymentReference ?? '',
+        consent: true,
+      });
+      const { partnerName, partnerClub, partnerDistrict, ...rest } = c;
+      const server = validateRegistrationRequest(body({ ...rest, events: [{ eventId: EVENT_ID, partnerName, partnerClub, partnerDistrict }], email: c.email, paymentReference: c.paymentReference }));
       if (client.ok) {
         expect(server.ok).toBe(true);
         if (server.ok) {
@@ -59,7 +73,8 @@ describe('one rule set for the form and the server', () => {
           expect(server.data.phone).toBe(client.value.phone);
           expect(server.data.email).toBe(client.value.email);
           expect(server.data.paymentReference).toBe(client.value.paymentReference);
-          expect(server.data.player2Name).toBe(client.value.player2Name);
+          expect(server.data.events).toEqual(client.value.events);
+          expect([server.data.club, server.data.district]).toEqual([client.value.club, client.value.district]);
         }
       } else {
         expect(server.ok).toBe(false);
@@ -70,9 +85,8 @@ describe('one rule set for the form and the server', () => {
 
   it('the form body the browser builds passes the server contract unchanged', () => {
     const built = buildRegistrationBody({
-      eventId: uuid(7),
-      playersNeeded: 2,
-      values: { ...EMPTY_REGISTRATION_VALUES, player1Name: 'Fake Reg Alpha', player2Name: 'Fake Reg Bravo', phone: '90000 00001', paymentReference: 'utr-0000 1111 22', consent: true, whatsappOk: true },
+      events: [{ id: uuid(7), title: 'Mixed doubles', playersNeeded: 2, feePaise: 30_000 }, { id: uuid(9), title: "Men's singles", playersNeeded: 1, feePaise: null }],
+      values: { ...emptyRegistrationValues(uuid(7)), player1Name: 'Fake Reg Alpha', partners: { [uuid(7)]: { name: 'Fake Reg Bravo', club: 'Fake Smashers', district: '' } }, district: 'Erode', phone: '90000 00001', paymentReference: 'utr-0000 1111 22', consent: true, whatsappOk: true },
       consent: { id: REGISTRATION_CONSENT.id, version: REGISTRATION_CONSENT.version },
       idempotencyKey: uuid(8),
       token: 'fake-token',
@@ -83,20 +97,28 @@ describe('one rule set for the form and the server', () => {
     if (!built.ok) return;
     const server = validateRegistrationRequest(JSON.parse(JSON.stringify(built.body)));
     expect(server.ok).toBe(true);
+    if (server.ok) expect(server.data.events).toEqual([{ eventId: uuid(7), partnerName: 'Fake Reg Bravo', partnerClub: 'Fake Smashers', partnerDistrict: null }]);
     // the tick travels with the body; the server refuses the same body when it is not ticked
     expect(built.body.consent.given).toBe(true);
     const unticked = validateRegistrationRequest({ ...JSON.parse(JSON.stringify(built.body)), consent: { ...built.body.consent, given: false } });
     expect(unticked).toEqual({ ok: false, fieldErrors: { consent: 'consent_required' } });
   });
 
-  it('a singles form ignores a partner name; a doubles form needs a different partner', () => {
-    const base = { ...EMPTY_REGISTRATION_VALUES, player1Name: 'Fake Reg Alpha', phone: '90000 00001', consent: true };
-    const mk = (playersNeeded: 1 | 2, player2Name: string) =>
-      buildRegistrationBody({ eventId: uuid(1), playersNeeded, values: { ...base, player2Name }, consent: { id: 'x', version: 'y' }, idempotencyKey: uuid(2), token: 't', honeypot: '', elapsedMs: 3000 });
+  it('a singles event ignores a partner; a doubles event needs a different partner', () => {
+    const mk = (playersNeeded: 1 | 2, name: string) =>
+      buildRegistrationBody({
+        events: [{ id: uuid(1), title: 'Event', playersNeeded, feePaise: null }],
+        values: { ...emptyRegistrationValues(uuid(1)), player1Name: 'Fake Reg Alpha', phone: '90000 00001', consent: true, partners: { [uuid(1)]: { name, club: '', district: '' } } },
+        consent: { id: 'x', version: 'y' },
+        idempotencyKey: uuid(2),
+        token: 't',
+        honeypot: '',
+        elapsedMs: 3000,
+      });
     const singles = mk(1, 'Fake Reg Bravo');
-    expect(singles.ok && singles.body.player2Name).toBe(undefined);
-    expect(mk(2, '')).toEqual({ ok: false, fieldErrors: { player2Name: 'partner_required' } });
-    expect(mk(2, 'FAKE reg   alpha')).toEqual({ ok: false, fieldErrors: { player2Name: 'partner_required' } });
+    expect(singles.ok && singles.body.events).toEqual([{ eventId: uuid(1) }]);
+    expect(mk(2, '')).toEqual({ ok: false, fieldErrors: { [`partnerName:${uuid(1)}`]: 'partner_required' } });
+    expect(mk(2, 'FAKE reg   alpha')).toEqual({ ok: false, fieldErrors: { [`partnerName:${uuid(1)}`]: 'partner_required' } });
   });
 
   it('every error and field code has a plain message, and every error has a status', () => {
@@ -144,5 +166,14 @@ describe('payment reference and card rule (TS and SQL)', () => {
     const ref = makeRegistrationRef(NOW, seqBytes());
     expect(ref).toMatch(REGISTRATION_REF_PATTERN);
     expect(ref.startsWith('PSR-2026-')).toBe(true);
+    expect(makeGroupRef(NOW, seqBytes())).toMatch(REGISTRATION_GROUP_REF_PATTERN);
+    expect(SQL38).toContain("group_ref ~ '^PSG-[0-9]{4}-[0-9A-HJKMNP-TV-Z]{6}$'");
+  });
+
+  it('0038 holds the same limits: one to six events, clubs of 120 and districts of 60 characters', () => {
+    expect(SQL38).toContain(`jsonb_array_length(p_request -> 'items') not between ${REGISTRATION_LIMITS.events.min} and ${REGISTRATION_LIMITS.events.max}`);
+    for (const [col, max] of [['club', REGISTRATION_LIMITS.club.max], ['partner_club', REGISTRATION_LIMITS.club.max], ['district', REGISTRATION_LIMITS.district.max], ['partner_district', REGISTRATION_LIMITS.district.max]] as const) {
+      expect(SQL38).toContain(`check (app.registration_place_ok(${col}, ${max}))`);
+    }
   });
 });

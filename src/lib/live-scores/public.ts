@@ -4,10 +4,12 @@
 // the static competition pages: a junior event, a protected flag that is not exactly false, or a missing name = "Protected player",
 // and a doubles pair with one protected player is masked as a whole).
 // Every row is checked field by field; a row that does not fit is dropped (never shown half-understood).
-import { courtText, formatTimeIst, roundLabel, sideName } from '../../components/competition/helpers';
+import { courtText, eventLabel, formatTimeIst, roundLabel, sideName } from '../../components/competition/helpers';
+import { ageGroupLabel } from '../archive/labels';
 import { publicSide } from '../competition/public/protect';
 import type { GameScore, Side } from '../competition/types';
 import { isUuid, LIVE_WINDOW_SECONDS_MAX, LIVE_WINDOW_SECONDS_MIN } from './rules';
+import type { UpNextJson } from './up-next';
 
 export const LIVE_VIEW = 'public_competition_live';
 
@@ -56,6 +58,17 @@ export interface LiveMatchJson {
   id: string;
   /** The court (0027), for the court overlay; null when the match has none. */
   courtId: string | null;
+  /** Which event and tournament the match belongs to (D-159: the live courts of one tournament, the live line inside a draw). */
+  eventId: string;
+  tournamentId: string;
+  /** "Men's singles, Under 17". */
+  event: string;
+  /** The tournament's name: only from /api/live-scores/now, and left out when it could not be read. */
+  tournament?: string;
+  /** "Court 2", or "Court to be confirmed". */
+  court: string;
+  /** "Final", "Group A". */
+  round: string;
   /** "Final · Court 2", "Group A · Court to be confirmed". */
   label: string;
   status: 'live' | 'paused';
@@ -74,6 +87,8 @@ export interface LiveMatchJson {
   lastUpdate: string | null;
   /** "10:42 am IST", or "" when no point has been scored. */
   lastUpdateText: string;
+  /** How long after the last point a score still counts as live (the page takes "Live" away by itself after that). */
+  windowSeconds: number;
 }
 
 /** The answer. Switched off: exactly {live: false}. */
@@ -84,12 +99,14 @@ export type LiveScoresResponse =
       /** The event asked for; for a court or match address, the event of the first match (null when none is live). */
       eventId: string | null;
       /** Only for a court or match address (D-131). */
-      scope?: 'court' | 'match' | 'all';
+      scope?: 'court' | 'match' | 'tournament' | 'all';
       key?: string;
       windowSeconds: number | null;
       checkedAt: string;
       checkedAtText: string;
       matches: LiveMatchJson[];
+      /** Only for a tournament address: the next matches of every court (./up-next.ts); null when they could not be read. */
+      upNext?: UpNextJson[] | null;
     };
 
 const ROUNDS = new Set(['F', 'SF', 'QF', 'R16', 'R32', 'R64', 'R128', '3P', 'group', 'league']);
@@ -158,17 +175,34 @@ export function liveStatusText(row: Pick<LiveViewRow, 'status' | 'is_live'> & Pa
   return 'Score may be out of date';
 }
 
+/** "Men's singles, Under 17": the same words as the event's own page (eventTitle in ../competition/public/model.ts, too big for a page script). */
+export function eventTitleText(category: string, ageGroup: string | null): string {
+  const age = ageGroup === null ? null : (ageGroupLabel(ageGroup) ?? ageGroup);
+  return [eventLabel(category) || category, age].filter(Boolean).join(', ');
+}
+
+/** "Quarter-final", or "Group A" for a group match. */
+export function roundText(roundCode: string, groupLabel: string | null): string {
+  return roundCode === 'group' ? `Group ${groupLabel ?? ''}`.trim() : roundLabel(roundCode) || roundCode;
+}
+
 /** One view row as the page shows it; names only through publicSide (fail closed). */
 export function toLiveMatchJson(row: LiveViewRow): LiveMatchJson {
   const event = { category: row.category, ageGroup: row.age_group, isJunior: row.is_junior };
   const a = publicSide({ player1_name: row.side_a_player1_name, player2_name: row.side_a_player2_name, is_protected: row.side_a_protected }, event);
   const b = publicSide({ player1_name: row.side_b_player1_name, player2_name: row.side_b_player2_name, is_protected: row.side_b_protected }, event);
-  const round = row.round_code === 'group' ? `Group ${row.group_label ?? ''}`.trim() : roundLabel(row.round_code) || row.round_code;
+  const round = roundText(row.round_code, row.group_label);
+  const court = courtText(row.court_label);
   const isLive = row.status === 'live' && row.is_live;
   return {
     id: row.match_id,
     courtId: row.court_id,
-    label: [round, courtText(row.court_label)].filter(Boolean).join(' · '),
+    eventId: row.event_id,
+    tournamentId: row.tournament_id,
+    event: eventTitleText(row.category, row.age_group),
+    court,
+    round,
+    label: [round, court].filter(Boolean).join(' · '),
     status: row.status,
     isLive,
     statusText: liveStatusText(row),
@@ -181,5 +215,6 @@ export function toLiveMatchJson(row: LiveViewRow): LiveMatchJson {
     server: row.server_side,
     lastUpdate: row.last_update,
     lastUpdateText: row.last_update ? (formatTimeIst(row.last_update) ?? '') : '',
+    windowSeconds: row.live_window_seconds,
   };
 }

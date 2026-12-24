@@ -5,8 +5,9 @@
 //
 // Order: switch -> method, origin, type, size, JSON, shape and field rules -> honeypot / fill time -> configured? -> per-connection
 // limit -> IDEMPOTENCY LOOKUP (before Turnstile: a token works once) -> Turnstile -> RESERVE the global and per-phone slots ->
-// registration_submit (the database checks the owner's switch, the event, the category, duplicates and capacity under a row lock)
-// -> owner alert (kind, reference, initial, event, pointer only).
+// registration_submit_group (one to six events of one tournament, all or nothing: the database checks the owner's switch, and per event
+// that it is open, its closing day, the category, duplicates and capacity under row locks) -> ONE owner alert (kind, reference,
+// initial, events, pointer only). One registration counts once in every limit, however many events it holds.
 //
 // Switched OFF unless REGISTRATION_ENABLED is exactly "true" and features.registrations is on: otherwise every request gets `closed` and nothing is read or stored.
 // Logging: only the fields of LogEntry (outcome, code, reference, correlation id, status). Never a body, name, phone, email, token,
@@ -25,16 +26,19 @@ import { notifyRegistration, type RegistrationAlert } from './alert';
 import { REGISTRATION_CONSENT } from './consent';
 import {
   MIN_FILL_MS,
+  REGISTRATION_CLOSED_MESSAGES,
   REGISTRATION_ERROR_MESSAGES,
   REGISTRATION_ERROR_STATUS,
   REGISTRATION_LIMITS,
+  partnerKey,
+  type RegistrationClosedReason,
   type RegistrationErrorCode,
   type RegistrationErrorResponse,
   type RegistrationFieldCode,
   type RegistrationSuccessResponse,
 } from './constants';
 import { validateRegistrationRequest, type RegistrationRequest } from './contract';
-import { createRegistrationStore, makeRegistrationRef, type RegistrationStore, type SubmitOutcome } from './store';
+import { createRegistrationStore, makeGroupRef, makeRegistrationRef, type RegistrationStore, type StoredGroup, type SubmitGroupOutcome } from './store';
 
 /** Engineering defaults, not business facts (the lead endpoint's reasoning: CGNAT makes the per-IP rule generous). */
 export const REGISTRATION_RATE_RULES = {
@@ -129,12 +133,14 @@ export function createRegistrationHandler(deps: RegistrationHandlerDeps) {
       await Promise.all(mine.map((r) => r.release()));
     };
 
-    const fail = (code: RegistrationErrorCode, o: { status?: number; fieldErrors?: Record<string, RegistrationFieldCode>; retryAfterSec?: number; ref?: string; detail?: string } = {}): Response => {
+    const fail = (code: RegistrationErrorCode, o: { status?: number; fieldErrors?: Record<string, RegistrationFieldCode>; retryAfterSec?: number; ref?: string; eventId?: string | null; reason?: RegistrationClosedReason | null; detail?: string } = {}): Response => {
       const status = o.status ?? REGISTRATION_ERROR_STATUS[code];
-      const body: RegistrationErrorResponse = { ok: false, code, message: REGISTRATION_ERROR_MESSAGES[code], correlationId: cid };
+      const body: RegistrationErrorResponse = { ok: false, code, message: o.reason ? REGISTRATION_CLOSED_MESSAGES[o.reason] : REGISTRATION_ERROR_MESSAGES[code], correlationId: cid };
       if (o.fieldErrors) body.fieldErrors = o.fieldErrors;
       if (o.retryAfterSec !== undefined) body.retryAfterSec = o.retryAfterSec;
       if (o.ref) body.ref = o.ref;
+      if (o.eventId) body.eventId = o.eventId;
+      if (o.reason) body.reason = o.reason;
       if (code === 'degraded' || code === 'server' || code === 'rate_limited') {
         const link = waLink(config.whatsappNumber, `Hi Power Smash, I tried to register for an event on the website but it did not go through.${o.ref ? ` Ref ${o.ref}.` : ''}`);
         if (link) body.waLink = link;
@@ -143,8 +149,8 @@ export function createRegistrationHandler(deps: RegistrationHandlerDeps) {
       return json(body, status, o.retryAfterSec !== undefined ? { 'retry-after': String(o.retryAfterSec) } : {});
     };
 
-    const success = (ref: string, feePaise: number | null, status: number, replay: boolean): Response => {
-      const body: RegistrationSuccessResponse = { ok: true, ref, feePaise };
+    const success = ({ ref, items, totalPaise }: StoredGroup, status: number, replay: boolean): Response => {
+      const body: RegistrationSuccessResponse = { ok: true, ref, items: items.map(({ eventId, feePaise }) => ({ eventId, feePaise })), totalPaise };
       const link = waLink(config.whatsappNumber, `Hi Power Smash, I just registered for an event on the website. Ref ${ref}.`);
       if (link) body.waLink = link;
       if (replay) body.replay = true;
@@ -182,9 +188,9 @@ export function createRegistrationHandler(deps: RegistrationHandlerDeps) {
 
       // 3. Honeypot: a normal-looking success, nothing stored. Too fast: ask for a retry.
       if (req.website.trim() !== '') {
-        const fakeRef = makeRegistrationRef(deps.now(), deps.randomBytes);
+        const fakeRef = makeGroupRef(deps.now(), deps.randomBytes);
         log({ evt: 'register', outcome: 'honeypot', cid, status: 201 });
-        return json({ ok: true, ref: fakeRef, feePaise: null } satisfies RegistrationSuccessResponse, 201);
+        return json({ ok: true, ref: fakeRef, items: [], totalPaise: null } satisfies RegistrationSuccessResponse, 201);
       }
       if (req.elapsedMs !== undefined && req.elapsedMs < MIN_FILL_MS) return fail('rate_limited', { retryAfterSec: 5, detail: 'too_fast' });
 
@@ -206,8 +212,8 @@ export function createRegistrationHandler(deps: RegistrationHandlerDeps) {
 
       // 6. Idempotency lookup before Turnstile
       try {
-        const l = await store.lookup(req.idempotencyKey, req.eventId, req.phone);
-        if (l.outcome === 'same') return success(l.ref, null, 200, true);
+        const l = await store.lookup(req.idempotencyKey, req.events.map((e) => e.eventId), req.phone);
+        if (l.outcome === 'same') return success(l, 200, true);
         if (l.outcome === 'different') return fail('duplicate', { detail: 'key_reuse' });
       } catch {
         // database trouble: the submit below decides (and degrades)
@@ -253,18 +259,20 @@ export function createRegistrationHandler(deps: RegistrationHandlerDeps) {
       }
 
       // 9. Store (a reference collision retries with a new suffix)
-      let outcome: SubmitOutcome | null = null;
+      let outcome: SubmitGroupOutcome | null = null;
       let ref = '';
       let dbFailed = false;
       for (let attempt = 0; attempt < 4 && (outcome === null || outcome.outcome === 'ref_taken'); attempt += 1) {
-        ref = makeRegistrationRef(now, deps.randomBytes);
+        ref = makeGroupRef(now, deps.randomBytes);
         try {
           outcome = await store.submit({
             ref,
+            eventRefs: req.events.map(() => makeRegistrationRef(now, deps.randomBytes)),
             idempotencyKey: req.idempotencyKey,
-            eventId: req.eventId,
+            events: req.events,
             player1Name: req.player1Name,
-            player2Name: req.player2Name,
+            club: req.club,
+            district: req.district,
             phone: req.phone,
             email: req.email,
             whatsappOk: req.whatsappOk,
@@ -280,7 +288,7 @@ export function createRegistrationHandler(deps: RegistrationHandlerDeps) {
         }
       }
 
-      const alert: RegistrationAlert = { ref, player1Name: req.player1Name, category: null, ageGroup: null, feePaise: null, hasPaymentReference: req.paymentReference !== null };
+      const alert: RegistrationAlert = { ref, player1Name: req.player1Name, events: req.events.map(() => ({ category: null, ageGroup: null })), hasFee: false, hasPaymentReference: req.paymentReference !== null };
       if (dbFailed || outcome === null || outcome.outcome === 'ref_taken') {
         await releaseHeld();
         const later = runLater(async () => {
@@ -295,15 +303,15 @@ export function createRegistrationHandler(deps: RegistrationHandlerDeps) {
         case 'created': {
           const created = outcome;
           const later = runLater(async () => {
-            const r = await notifyRegistration({ config, fetch: deps.fetch }, { ...alert, ref: created.ref, category: created.category, ageGroup: created.ageGroup, feePaise: created.feePaise });
+            const r = await notifyRegistration({ config, fetch: deps.fetch }, { ...alert, ref: created.ref, events: created.items, hasFee: created.items.some((i) => i.feePaise !== null) });
             if (!r.ownerAlerted) log({ evt: 'register', outcome: 'owner_not_alerted', ref: created.ref, cid });
           });
           if (later) await later;
-          return success(created.ref, created.feePaise, 201, false);
+          return success(created, 201, false);
         }
         case 'replay':
           await releaseHeld();
-          return success(outcome.ref, null, 200, true);
+          return success(outcome, 200, true);
         case 'conflict':
           await releaseHeld();
           return fail('duplicate', { detail: 'key_reuse' });
@@ -311,11 +319,11 @@ export function createRegistrationHandler(deps: RegistrationHandlerDeps) {
         case 'full':
         case 'already_registered':
           await releaseHeld();
-          return fail(outcome.outcome, { detail: outcome.outcome });
+          return fail(outcome.outcome, { eventId: outcome.eventId, reason: outcome.reason, detail: outcome.reason ?? outcome.outcome });
         case 'partner_required':
         case 'partner_not_allowed':
           await releaseHeld();
-          return fail('validation', { fieldErrors: { player2Name: outcome.outcome }, detail: outcome.outcome });
+          return fail('validation', { fieldErrors: { [outcome.eventId ? partnerKey('partnerName', outcome.eventId) : 'events']: outcome.outcome }, detail: outcome.outcome });
       }
     } catch (e) {
       await releaseHeld().catch(() => undefined);

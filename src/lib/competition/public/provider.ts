@@ -72,6 +72,14 @@ export interface RawCompetitionData {
   listingDetails?: readonly TournamentListingDetailsRow[];
   /** D-156: clubs of named players in published draws (api.public_competition_entry_clubs, 0036). */
   entryClubs?: readonly EntryClubRow[];
+  /** D-159: YouTube videos of matches (api.public_competition_match_videos, 0037). */
+  matchVideos?: readonly MatchVideoRow[];
+  /** D-159: the tournament's own rules text and last day to register (api.public_tournament_rules, 0037). */
+  tournamentRules?: readonly TournamentRulesRow[];
+  /** D-159: how many confirmed entries an event has, a number only (api.public_competition_entry_counts, 0037). */
+  entryCounts?: readonly EntryCountRow[];
+  /** D-159: players with a public page (api.public_competition_players, 0037); no row while the owner's switch is off. */
+  publicPlayers?: readonly PublicPlayerRow[];
   /** Instant (ISO 8601) the snapshot was taken. Injected, never read from a clock inside the model. */
   generatedAt: string;
 }
@@ -97,6 +105,43 @@ export interface EntryClubRow {
   player2_club: string | null;
 }
 export const ENTRY_CLUB_COLUMNS = ['entry_id', 'player1_club', 'player2_club'] as const satisfies readonly (keyof EntryClubRow)[];
+
+/** One row of api.public_competition_match_videos (0037). */
+export interface MatchVideoRow {
+  match_id: string;
+  video_id: string;
+  start_seconds: number | null;
+}
+export const MATCH_VIDEO_COLUMNS = ['match_id', 'video_id', 'start_seconds'] as const satisfies readonly (keyof MatchVideoRow)[];
+
+/** One row of api.public_tournament_rules (0037). */
+export interface TournamentRulesRow {
+  tournament_id: string;
+  rules_text: string | null;
+  /** YYYY-MM-DD, India calendar date, inclusive. */
+  registration_deadline: string | null;
+}
+export const TOURNAMENT_RULES_COLUMNS = ['tournament_id', 'rules_text', 'registration_deadline'] as const satisfies readonly (keyof TournamentRulesRow)[];
+
+/** One row of api.public_competition_entry_counts (0037). */
+export interface EntryCountRow {
+  event_id: string;
+  confirmed_entries: number;
+}
+export const ENTRY_COUNT_COLUMNS = ['event_id', 'confirmed_entries'] as const satisfies readonly (keyof EntryCountRow)[];
+
+/** One row of api.public_competition_players (0037): one named player of one entry in a published draw. */
+export interface PublicPlayerRow {
+  entry_id: string;
+  /** 1 or 2 (the second player of a pair). */
+  player_position: number;
+  player_slug: string;
+  display_name: string;
+  district: string | null;
+  academy: string | null;
+  bio: string | null;
+}
+export const PUBLIC_PLAYER_COLUMNS = ['entry_id', 'player_position', 'player_slug', 'display_name', 'district', 'academy', 'bio'] as const satisfies readonly (keyof PublicPlayerRow)[];
 
 export interface CompetitionProvider {
   /** `seed` or `supabase`. The pages show the sample-data notice when this is `seed`, and the strict build refuses it. */

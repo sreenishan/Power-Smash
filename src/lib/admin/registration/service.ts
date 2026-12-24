@@ -57,6 +57,17 @@ export function settingsProblems(input: { paymentInstructions: string | null; up
   return errors;
 }
 
+/**
+ * One payment over the events of a group, in whole paise, always adding up to the amount received: each event gets its own fee when the
+ * payment is complete (anything above goes to the first), and a share in proportion to its fee when it is not. 0 waives every fee.
+ */
+export function splitPayment(amountPaise: number, fees: readonly number[]): number[] {
+  const total = fees.reduce((n, f) => n + f, 0);
+  const shares = amountPaise >= total ? [...fees] : fees.map((f) => Math.floor((amountPaise * f) / total));
+  shares[0]! += amountPaise - shares.reduce((n, s) => n + s, 0);
+  return shares;
+}
+
 export function createRegistrationService(b: RegistrationBackend): RegistrationAdminStore {
   async function summaries(): Promise<RegistrationEventSummary[]> {
     const events = await b.listEvents();
@@ -68,7 +79,7 @@ export function createRegistrationService(b: RegistrationBackend): RegistrationA
     });
   }
 
-  async function dtos(rows: RegistrationRow[]): Promise<RegistrationDto[]> {
+  async function dtos(rows: RegistrationRow[], eventOf: (id: string) => RegistrationDto['event']): Promise<RegistrationDto[]> {
     const keys = new Set<string>();
     for (const r of rows) for (const n of [r.player1Name, r.player2Name]) if (n) { const k = normalizeName(n); if (k) keys.add(k); }
     const players = keys.size === 0 ? [] : await b.findPlayers([...keys]);
@@ -78,6 +89,7 @@ export function createRegistrationService(b: RegistrationBackend): RegistrationA
     };
     return rows.map((r) => ({
       ...r,
+      event: eventOf(r.eventId),
       names: [r.player1Name, ...(r.player2Name ? [r.player2Name] : [])].map((typed) => ({ typed, candidates: candidatesFor(typed) })),
       needsVerification: r.feePaiseAtSubmit !== null && r.status === 'submitted',
     }));
@@ -93,7 +105,20 @@ export function createRegistrationService(b: RegistrationBackend): RegistrationA
         const rows = (await b.listRegistrations([event.id])).sort((x, y) => (x.createdAt < y.createdAt ? -1 : x.createdAt > y.createdAt ? 1 : x.id.localeCompare(y.id)));
         const counts = emptyCounts();
         for (const r of rows) counts[r.status] += 1;
-        return okResult({ event: { ...event, counts }, registrations: await dtos(rows) });
+        // a registration for several events: the others of its group, with their events, so one payment check and every "Add to
+        // entries" are on one card
+        const codes = [...new Set(rows.flatMap((r) => (r.groupRef ? [r.groupRef] : [])))];
+        const inGroups = codes.length === 0 ? [] : await b.listGroups(codes);
+        const others = inGroups.filter((g) => g.eventId !== event.id);
+        const events = new Map([[event.id, event], ...(await Promise.all([...new Set(others.map((o) => o.eventId))].map(async (id) => [id, await b.getEvent(id)] as const))).flatMap(([id, e]) => (e ? [[id, e] as const] : []))]);
+        const eventOf = (id: string): RegistrationDto['event'] => {
+          const { category, ageGroup, tournamentName } = events.get(id) ?? { category: 'Event', ageGroup: null, tournamentName: event.tournamentName };
+          return { id, category, ageGroup, tournamentName };
+        };
+        const all = await dtos([...rows, ...others], eventOf);
+        const groups: Record<string, RegistrationDto[]> = {};
+        for (const code of codes) groups[code] = all.filter((r) => r.groupRef === code).sort((x, y) => x.eventId.localeCompare(y.eventId));
+        return okResult({ event: { ...event, counts }, registrations: all.slice(0, rows.length), groups });
       }),
 
     registrationSaveSettings: (actor, input) =>
@@ -114,7 +139,36 @@ export function createRegistrationService(b: RegistrationBackend): RegistrationA
         return okResult(await b.setEventRegistration(actor, input.eventId, { open: input.open, entryFeePaise: input.entryFeePaise }, input.reason));
       }),
     registrationVerifyPayment: (actor, input) =>
-      guard(async () => okResult(await b.verifyPayment(actor, input.registrationId, { amountPaise: input.amountPaise }, input.expectedRevision, input.reason))),
+      guard(async () => {
+        const verify = (id: string, amountPaise: number, revision: number) => b.verifyPayment(actor, id, { amountPaise }, revision, input.reason);
+        const others = input.alsoFor ?? [];
+        if (others.length === 0) return okResult(await verify(input.registrationId, input.amountPaise, input.expectedRevision));
+        // One payment for a group: everything is checked before the first write, because each registration is its own database call
+        const wanted = [{ registrationId: input.registrationId, expectedRevision: input.expectedRevision }, ...others];
+        const rows = await b.getRegistrations(wanted.map((w) => w.registrationId));
+        const members: RegistrationRow[] = [];
+        for (const w of wanted) {
+          const r = rows.find((x) => x.id === w.registrationId);
+          if (!r) return failResult('NOT_FOUND');
+          if (r.revision !== w.expectedRevision) return failResult('STALE');
+          members.push(r);
+        }
+        const code = members[0]!.groupRef;
+        if (code === null || members.some((r) => r.groupRef !== code) || new Set(members.map((r) => r.id)).size !== members.length) return refuse('One payment covers only the events of one registration.');
+        if (members.some((r) => r.feePaiseAtSubmit === null || r.anonymisedAt || (r.status !== 'submitted' && r.status !== 'payment_verified'))) return refuse('An event of this registration has no fee or is closed already. Reload the page.');
+        const shares = splitPayment(input.amountPaise, members.map((r) => r.feePaiseAtSubmit ?? 0));
+        let first: { id: string; status: RegistrationStatus; revision: number } | null = null;
+        for (const [i, r] of members.entries()) {
+          try {
+            const saved = await verify(r.id, shares[i]!, r.revision);
+            first ??= saved;
+          } catch (e) {
+            if (i === 0) throw e;
+            return refuse(`The payment was saved for ${i} of ${members.length} events, then something went wrong. Reload the page and check the payment of the rest.`);
+          }
+        }
+        return okResult(first!);
+      }),
     registrationConvert: (actor, input) =>
       guard(async () => {
         const players: Array<{ playerId: string } | { name: string; nameNormalized: string }> = [];

@@ -65,6 +65,8 @@ export interface CompetitionSettingsRow {
   registration_enabled: boolean;
   payment_mode: PaymentMode;
   rankings_public: boolean;
+  /** 0037, off by default: the pages of named players of published draws. Missing before 0037 is applied. */
+  player_pages_public?: boolean;
   updated_at: IsoInstant;
 }
 
@@ -372,6 +374,17 @@ export const COMPETITION_VIEW_COLUMNS = {
 export type CompetitionView = keyof typeof COMPETITION_VIEW_COLUMNS;
 export const COMPETITION_VIEWS = Object.keys(COMPETITION_VIEW_COLUMNS) as CompetitionView[];
 
+/**
+ * The views of 0037 (D-159..D-161). Kept apart from COMPETITION_VIEW_COLUMNS because every read of them is optional: the site must build
+ * before the migration is applied. The row types are in ./public/provider.ts; tests/competition/db.test.ts keeps both lists in step.
+ */
+export const COMPETITION_OPTIONAL_VIEW_COLUMNS = {
+  public_competition_match_videos: ['match_id', 'video_id', 'start_seconds'],
+  public_tournament_rules: ['tournament_id', 'rules_text', 'registration_deadline'],
+  public_competition_entry_counts: ['event_id', 'confirmed_entries'],
+  public_competition_players: ['entry_id', 'player_position', 'player_slug', 'display_name', 'district', 'academy', 'bio'],
+} as const;
+
 // ------------------------------------------------------------------------------------------------ owner RPCs (service role; owner only)
 // Every RPC takes the verified actor id first and a reason last; errors start 'FORBIDDEN:', 'INVALID:', 'NOT_FOUND:' or 'STALE:'.
 
@@ -394,6 +407,15 @@ export const COMPETITION_RPCS = [
   'admin_competition_rankable_players',
 ] as const;
 export type CompetitionRpc = (typeof COMPETITION_RPCS)[number];
+
+/** The functions 0037 adds. A call before the migration is applied fails with "function not found". */
+export const COMPETITION_0037_RPCS = [
+  'admin_make_knockout',
+  'admin_set_match_video',
+  'admin_set_entry_payment',
+  'admin_set_tournament_rules',
+  'admin_set_player_pages_public',
+] as const;
 
 export const COMPETITION_ERROR_PREFIXES = ['FORBIDDEN', 'INVALID', 'NOT_FOUND', 'STALE'] as const;
 export type CompetitionErrorCode = (typeof COMPETITION_ERROR_PREFIXES)[number];
@@ -425,6 +447,8 @@ export interface AddEntryRecord {
 export interface SaveDrawRecord {
   seed: number;
   slots: readonly { position: number; entryId: string | null; group: string | null }[];
+  /** Groups + knockout only (0037): how many go through from each group. Left out = not stored. */
+  advancePerGroup?: number | null;
 }
 
 export interface SaveMatchRecord {

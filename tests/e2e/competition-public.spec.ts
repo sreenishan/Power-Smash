@@ -56,15 +56,16 @@ test.describe('competition pages with the fictional seed', () => {
     await open(page, '/competitions/');
     await page.getByRole('link', { name: 'Sample City Open 2026' }).click();
     await expect(page).toHaveURL(new RegExp(`${TOURNAMENT}$`));
-    await page.getByRole('link', { name: "Men's singles" }).click();
+    await page.getByRole('link', { name: "Men's singles", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${MS}$`));
   });
 
-  test("men's singles: the protected player is never named and has no link", async ({ page }) => {
+  test("men's singles: the protected player is never named and has no link to a player page", async ({ page }) => {
     await open(page, MS);
     const body = page.locator('main');
     await expect(body.getByText('Protected player').first()).toBeVisible();
-    await expect(page.locator('a[href*="/players/"]')).toHaveCount(0);
+    // named adults link to their page (D-159, sample builds); nothing with a protected player is a link to one
+    await expect(page.locator('a[href*="/players/"]').filter({ hasText: 'Protected player' })).toHaveCount(0);
     await expect(body.locator('[data-bracket]')).toContainText('advances without a match');
     await expect(body.locator('[data-awaiting-note]')).toBeVisible();
     // times are India time

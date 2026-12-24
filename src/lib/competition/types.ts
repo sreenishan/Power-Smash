@@ -14,6 +14,8 @@ export interface Entry {
   seed?: number;
   /** For draw separation rules (for example, keep two players of one club apart in the first round). Optional. */
   club?: string | null;
+  /** The softer second separation rule (D-162): the district, used only where it makes no club clash. Optional. */
+  district?: string | null;
 }
 
 /** Round codes, the same as the archive (src/lib/archive/labels.ts ROUND_ORDER): F, SF, QF, R16, R32, R64, R128, 3P, group, league. */

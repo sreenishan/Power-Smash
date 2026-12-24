@@ -1,0 +1,67 @@
+---
+// The plain facts of a tournament (D-159): dates, venue with a map link, district, level, courts, last day to register. A fact that is
+// not known is left out, never guessed. Used by the hub's Overview and by the page of a tournament with no event yet.
+import CalendarDays from '@lucide/astro/icons/calendar-days';
+import CalendarClock from '@lucide/astro/icons/calendar-clock';
+import LayoutGrid from '@lucide/astro/icons/layout-grid';
+import ListChecks from '@lucide/astro/icons/list-checks';
+import Map from '@lucide/astro/icons/map';
+import MapPin from '@lucide/astro/icons/map-pin';
+import Trophy from '@lucide/astro/icons/trophy';
+import { tournamentMapUrl } from '../../content/tournaments';
+import { formatDate, formatDateRange } from '../../lib/dates';
+import { levelText } from '../../lib/competition/public/overview';
+
+interface Props {
+  t: {
+    startDate: string | null;
+    endDate: string | null;
+    venue: string | null;
+    city: string | null;
+    district?: string | null;
+    level?: string | null;
+    registrationDeadline?: string | null;
+  };
+  /** Courts in the order of play; 0 or absent = not known. */
+  courts?: number;
+  /** Category names, only where the page has no event list. */
+  categories?: readonly string[];
+}
+const { t, courts = 0, categories = [] } = Astro.props;
+const clean = (v: string | null | undefined): string => (v ?? '').trim();
+const venue = clean(t.venue);
+const city = clean(t.city);
+const district = clean(t.district);
+const place = [venue, city].filter((x, i, all) => x !== '' && all.indexOf(x) === i).join(', ');
+const level = levelText(t.level);
+// a map search for the venue itself; a city alone is no place to drive to
+const mapUrl = venue ? tournamentMapUrl({ venue, city: city || null, district: district || null }) : null;
+const facts: Array<{ key: string; icon: typeof CalendarDays; label: string; value: string }> = [
+  { key: 'dates', icon: CalendarDays, label: 'Dates', value: t.startDate ? formatDateRange(t.startDate, t.endDate) : 'Dates to be confirmed' },
+  ...(place ? [{ key: 'venue', icon: MapPin, label: venue ? 'Venue' : 'Place', value: place }] : []),
+  ...(district && district !== city ? [{ key: 'district', icon: Map, label: 'District', value: district }] : []),
+  ...(level ? [{ key: 'level', icon: Trophy, label: 'Level', value: level }] : []),
+  ...(categories.length > 0 ? [{ key: 'categories', icon: ListChecks, label: 'Categories', value: categories.join(', ') }] : []),
+  ...(courts > 0 ? [{ key: 'courts', icon: LayoutGrid, label: 'Courts', value: `${courts}` }] : []),
+  ...(t.registrationDeadline ? [{ key: 'deadline', icon: CalendarClock, label: 'Last day to register', value: formatDate(t.registrationDeadline) }] : []),
+];
+---
+<dl class="grid gap-4 sm:grid-cols-2" data-tournament-facts>
+  {facts.map((f) => (
+    <div class="ps-card relative min-h-[4.75rem] min-w-0 py-4 pl-[4.5rem] pr-4" data-fact={f.key}>
+        {/* the icon sits inside the term: a group of a <dl> may hold only <dt> and <dd> */}
+        <dt class="text-small font-bold uppercase tracking-wider text-fg-muted">
+          <span class="ps-icon-tile absolute left-4 top-4"><f.icon size={20} aria-hidden="true" /></span>
+          {f.label}
+        </dt>
+        <dd class="mt-1 break-words font-semibold text-heading">
+          {f.value}
+          {f.key === 'venue' && mapUrl && (
+            <a class="mt-1 flex min-h-[var(--ps-tap)] items-center text-small font-bold" href={mapUrl} target="_blank" rel="noopener" data-map-link>
+              Open in Google Maps<span class="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
+        </dd>
+    </div>
+  ))}
+</dl>

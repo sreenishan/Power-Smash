@@ -21,7 +21,7 @@ export function currentFeatured(list: readonly FeaturedTournament[], today: stri
     });
 }
 
-/** The filter keys a card carries on /tournaments/ (same shape as tournamentFilterKeys; categories are not stored for these). */
-export function featuredFilterKeys(t: FeaturedTournament): { district: string; level: string; month: string; categories: string[]; text: string } {
-  return { district: t.district?.trim() ?? '', level: t.level?.trim() ?? '', month: t.startDate?.slice(0, 7) ?? '', categories: [], text: searchText(t.name, t.city, t.district) };
+/** The filter keys a card carries on /tournaments/ (same shape as tournamentFilterKeys; categories are not stored for these). A pin shows only until it is over. */
+export function featuredFilterKeys(t: FeaturedTournament, today?: string): { status?: 'on_now' | 'upcoming'; city: string; district: string; level: string; month: string; categories: string[]; text: string } {
+  return { ...(today ? { status: t.startDate !== null && t.startDate <= today ? ('on_now' as const) : ('upcoming' as const) } : {}), city: t.city?.trim() ?? '', district: t.district?.trim() ?? '', level: t.level?.trim() ?? '', month: t.startDate?.slice(0, 7) ?? '', categories: [], text: searchText(t.name, t.city, t.district) };
 }

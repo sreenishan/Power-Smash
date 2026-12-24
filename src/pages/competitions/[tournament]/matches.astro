@@ -1,7 +1,7 @@
 ---
 // /competitions/<tournament-slug>/matches/: every match of one tournament by day, across all its events (tournament platform
 // phase 1). Static list from the page model (src/lib/competition/public/model.ts, TournamentMatchItem); the MatchList component
-// adds filters for event, court, player name and finished / to play. A static route, so it wins over the [event] route; an event
+// adds filters for day, event, court, player name and finished / to play. A static route, so it wins over the [event] route; an event
 // code is always a category code ("ms", "xd-open"), never "matches" (paths.ts).
 // Names only through the page model and ./helpers.ts ("Protected player", D-012). A static page never says a match is in play
 // now: in-progress matches read "In progress", and the page prints when its snapshot was taken.
@@ -11,6 +11,9 @@ import PageHero from '../../../components/ui/PageHero.astro';
 import Section from '../../../components/ui/Section.astro';
 import EmptyState from '../../../components/ui/EmptyState.astro';
 import MatchList from '../../../components/competition/MatchList.astro';
+import PrintButton from '../../../components/competition/PrintButton.astro';
+import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
+import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
 import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
 import { loadCompetitionSite } from '../../../lib/competition/public/load';
 import { tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
@@ -36,7 +39,7 @@ const days = matchDays(t.matches);
 const events = t.events.map((e) => ({ code: e.code, title: e.title }));
 ---
 <BaseLayout
-  title={titleWithBrand(`Matches: ${t.name}`)}
+  title={titleWithBrand(`Order of play: ${t.name}`)}
   description={`Every match of ${t.name} by day: times, courts, events and results.`}
   canonicalPath={t.matchesPath}
   noindex={source === 'seed'}
@@ -45,10 +48,12 @@ const events = t.events.map((e) => ({ code: e.code, title: e.title }));
   <PageHero
     tone="dark"
     eyebrow={t.name}
-    title="Matches"
+    title="Order of play"
     lead={place ? `${tournamentWhen(t)} · ${place}` : tournamentWhen(t)}
-    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.path }, { name: 'Matches' }]}
+    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.path }, { name: 'Order of play' }]}
   />
+  <TournamentTabs tournament={t} current="matches" />
+  <TournamentStatusNotice status={t.status} />
 
   <Section labelledBy="matches-title">
     <h2 id="matches-title" class="sr-only">Matches by day</h2>
@@ -62,7 +67,14 @@ const events = t.events.map((e) => ({ code: e.code, title: e.title }));
         <p>Matches appear here once the organiser publishes the draws and the order of play.</p>
       </EmptyState>
     ) : (
-      <MatchList days={days} events={events} label={`Matches of ${t.name}`} />
+      <>
+        <div class="mb-6"><PrintButton part="order-of-play" label="Print the order of play" /></div>
+        <div data-print-region="order-of-play">
+          {/* on paper only; the filters above decide what is printed */}
+          <p data-print-title>{t.name}: order of play{updated && ` · ${updated}`}</p>
+          <MatchList days={days} events={events} label={`Matches of ${t.name}`} />
+        </div>
+      </>
     )}
   </Section>
 </BaseLayout>

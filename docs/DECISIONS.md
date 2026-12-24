@@ -1982,3 +1982,32 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - `src/lib/tournament-ticket.ts` decides what a ticket says; `TournamentCard.astro` only lays it out (container query, so one component serves wide, two-abreast and phone). The organizer's details (D-141, already public on the tournament's page and already checked) now also reach the lists.
 - Register only before the first day, never for a cancelled or postponed tournament, and for the owner's own records only with `showContact`. Nothing is guessed: missing details are left out.
 - "In 4 days" is counted at build time, like "Happening now" (D-030); the nightly deploy refreshes it.
+
+## D-158 Official seeding, byes and scoring formats (2026-12-23)
+- `seedingOrder()` is now the BWF table (Statutes 5.3.8 "Technical Diagrams and Tables - Seeding and Byes", in force 19/02/2020) instead of the "perfect seeding" assumption: in a draw of 32, seeds 3-4 stand on lines 9 and 24 and seeds 5-8 on 5, 13, 20 and 28. Byes follow the same table by line; with 3 byes the lot between seeds 3 and 4 decides who gets the third. The BWF knows only 2, 4, 8 or 16 seeds; with another number the seeds of a group still get their byes before anyone unseeded. The April 2026 edition could not be read (the BWF site refuses automated reading), so the 2020 text is the source.
+- The BWF's seed limit per draw size (`bwfMaxSeeds`) is a note to the organizer, not a refusal: small local events use more. Published draws keep their stored lines; an old draw number typed again gives a different draw now.
+- Scoring stays the stored `ruleset` of the event, with no second `scoring_format` column that could disagree with it. "One game to 30" is a new preset (break and change of ends at 15: our choice, the brief gives none). The BWF plays best of 3 to 15 from 4 January 2027; 21 points stays the default until the owner says otherwise.
+
+## D-159 One tournament hub, registration for several events, player pages from results (0037, 0038, 2026-12-24)
+- The owner's "Badminton Tournament Management Platform" brief was compared with what exists; only the missing parts were built, on the tables we have.
+- **Addresses.** `/competitions/<tournament>/` stays the one address of a tournament, now with Entries, Draws, Order of play, Live courts and Winners as pages of their own. The brief's `/tournaments/<name>/...` addresses redirect there, `/admin/tournaments/` and the scorer address open the admin. Two copies of one page would compete in Google.
+- **Registration.** One form at `/register/<tournament>/`: choose events, players, contact, check and send; one code (PSG-...) covers all events, stored all or nothing (0038). Adults only (D-123), still switched off (`features.registrations` and the owner's switches). The checks and later steps load on the first touch, to stay inside the page budget.
+- **Payments** are marks, never money: paid or waived on an entry, no amount and no reference. A payment checked on a registration marks its entry.
+- **Player pages** (`/players/<name>/`) repeat what the public draws already show about a confirmed adult: events, results, win and loss. A walkover is not a match played. Three switches: `features.playerPages` (off), `features.competitionPages`, and the owner's switch in the database (off). No date of birth, phone or email exists on them.
+- **Live courts** (`/competitions/<tournament>/live/`) shows each court with its running match and the next ones; it uses the live score rules of D-113.
+- **Schedule tools.** The clash check looks at all events together; "Plan the order of play" never moves a match that has started.
+- Different from the brief, on purpose: no organizer phone number on public pages (WhatsApp goes to Power Smash), nobody in a junior event is named (D-012), no "game switcher" for other sports.
+- Sample data: the made-up "Demo Tamil Nadu State Open" (`src/lib/competition/demo/`) is made by the real engines and shows only in sample builds and the admin preview. `supabase/demo/state-open-demo.sql` puts the same tournament in the DEVELOPMENT database; never run it on the live one.
+
+## D-160 One YouTube video per match (0037, 2026-12-24)
+- The owner pastes a link on a match; only the video id and a start second are stored. The website shows a plain link, and only when both sides may be named. Owner only, because nothing here can prove that a video belongs to the channel.
+
+## D-161 The knockout makes itself (0037, 2026-12-24; amends D-150)
+- How many go through from each group is stored with the draw. Confirming the last group result makes the knockout in one transaction. When a place is open (a tie, a withdrawal) nothing is made and the Draw tab asks (D-162).
+- The scoring rules of an event cannot change once a match is being scored.
+
+## D-162 Ties in a group, crossed knockout, districts (2026-12-23; amends the tie order of D-136 and the layout of D-150)
+- Three or more level on wins: games difference, then the match between two still level, then points difference, then again the match between two still level (BWF General Competition Regulations 16.2.1 to 16.2.4). Before, points came before that match, so the shown order of a group already played can change.
+- Kept different from 16.2.5: the results of a player who stops during the groups count as recorded; the BWF deletes them all. A tie the results cannot settle, or a qualifier who withdrew, is decided on the Draw tab: the organizer draws lots (or names the replacement) and picks who takes each open place; the audit record says which places were chosen.
+- Two from each of 2, 4, 8 or 16 groups cross over: A1 v B2, C1 v D2, ..., B1 v A2. Every other shape keeps the layout with the group winners on the seed lines. A knockout already made is read back from its matches and does not change.
+- "Keep districts apart" is a second, softer rule for round 1, off by default, and never makes a pair of one club. Club and district are known only for confirmed adults (0012), so neither works in junior events: storing them for children needs an owner and lawyer decision.

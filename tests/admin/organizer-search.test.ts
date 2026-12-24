@@ -169,8 +169,8 @@ describe('the "On the site" preview for an organizer', () => {
     st.entries.push({ id: '82000000-0000-4000-8000-000000000001', eventId: COMP_SEED.eventMs, players: [COMP_SEED.anand], seed: null, status: 'confirmed' });
     const backend = createMemoryCompetitionBackend({
       state: () => st,
-      players: () => [{ id: COMP_SEED.anand, displayName: 'Demo Comp Anand Mockwell', ageStatus: 'adult_confirmed', academy: null }],
-      tournaments: () => [{ id: T1, name: 'Demo Open Cup', level: 'district', startDate: null, endDate: null, minorSignal: false, status: 'published' }],
+      players: () => [{ id: COMP_SEED.anand, displayName: 'Demo Comp Anand Mockwell', ageStatus: 'adult_confirmed', academy: null, district: null }],
+      tournaments: () => [{ id: T1, name: 'Demo Open Cup', level: 'district', startDate: null, endDate: null, minorSignal: false, status: 'published', slug: 'demo-open-cup' }],
       rankable: (ids) => [...ids],
       audit: () => undefined,
       markDirty: () => undefined,
@@ -192,10 +192,10 @@ describe('the memory backend applies the suppression list to the organizer searc
     const backend = createMemoryCompetitionBackend({
       state: emptyCompetitionState,
       players: () => [
-        { id: 'a', displayName: 'Demo Keep Fakely', ageStatus: 'adult_confirmed', academy: null },
-        { id: 'b', displayName: 'Demo Gone Fakely', ageStatus: 'unknown', academy: null },
+        { id: 'a', displayName: 'Demo Keep Fakely', ageStatus: 'adult_confirmed', academy: null, district: null },
+        { id: 'b', displayName: 'Demo Gone Fakely', ageStatus: 'unknown', academy: null, district: null },
       ],
-      tournaments: () => [{ id: T1, name: 'Demo Open Cup', level: null, startDate: null, endDate: null, minorSignal: false, status: 'published' }],
+      tournaments: () => [{ id: T1, name: 'Demo Open Cup', level: null, startDate: null, endDate: null, minorSignal: false, status: 'published', slug: 'demo-open-cup' }],
       rankable: (ids) => ids.filter((x) => x === 'a'),
       suppressed: (p) => p.id === 'b' || p.nameNormalized === 'demo hidden fakely',
       addPlayer: () => 'new',
@@ -223,17 +223,17 @@ describe('an organizer never lists protected players they never dealt with (D-01
     st.events.push({ id: COMP_SEED.eventMs, tournamentId: T1, category: 'MS', ageGroup: null, isJunior: false, format: 'knockout', ruleset: { gamesToWin: 2, pointsToWin: 21, winBy: 2, pointCap: 30, intervalAt: 11, changeEndsInDecidingGameAt: 11 }, capacity: 8, status: 'open' });
     st.entries.push({ id: '82000000-0000-4000-8000-000000000001', eventId: COMP_SEED.eventMs, players: ['c'], seed: null, status: 'confirmed' });
     const players = [
-      { id: 'a', displayName: 'Demo Arch Adult', ageStatus: 'adult_confirmed' as const, academy: null },
-      { id: 'b', displayName: 'Demo Arch Junior', ageStatus: 'minor_confirmed' as const, academy: null },
-      { id: 'c', displayName: 'Demo Arch Entered', ageStatus: 'unknown' as const, academy: null },
+      { id: 'a', displayName: 'Demo Arch Adult', ageStatus: 'adult_confirmed' as const, academy: null, district: null },
+      { id: 'b', displayName: 'Demo Arch Junior', ageStatus: 'minor_confirmed' as const, academy: null, district: null },
+      { id: 'c', displayName: 'Demo Arch Entered', ageStatus: 'unknown' as const, academy: null, district: null },
     ];
     const backend = createMemoryCompetitionBackend({
       state: () => st,
       players: () => players,
-      tournaments: () => [T1, T2].map((id) => ({ id, name: 'Demo Cup', level: null, startDate: null, endDate: null, minorSignal: false, status: 'published' })),
+      tournaments: () => [T1, T2].map((id) => ({ id, name: 'Demo Cup', level: null, startDate: null, endDate: null, minorSignal: false, status: 'published', slug: 'demo-open-cup' })),
       rankable: (ids) => ids.filter((x) => x === 'a'),
       addPlayer: (p) => {
-        players.push({ id: 'n', displayName: p.displayName, ageStatus: 'unknown', academy: null });
+        players.push({ id: 'n', displayName: p.displayName, ageStatus: 'unknown', academy: null, district: null });
         return 'n';
       },
       audit: () => undefined,

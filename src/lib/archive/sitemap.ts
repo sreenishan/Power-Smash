@@ -86,6 +86,8 @@ export function sitemapIndexEntries(
   ownerTournaments: readonly OwnerTournamentLike[],
   origin: string | URL,
   withArchive: boolean = true,
+  /** The competition pages that share the tournaments file (D-159), for its lastmod. */
+  competition: readonly SitemapUrl[] = [],
 ): SitemapUrl[] {
   const abs = (p: string) => new URL(p, origin).toString();
   return [
@@ -98,7 +100,7 @@ export function sitemapIndexEntries(
       : []),
     {
       loc: abs(SITEMAP_FILES.tournaments),
-      lastmod: latest(tournamentSitemapUrls(archive, ownerTournaments, origin).flatMap((u) => (u.lastmod ? [u.lastmod] : []))),
+      lastmod: latest([...tournamentSitemapUrls(archive, ownerTournaments, origin), ...competition].flatMap((u) => (u.lastmod ? [u.lastmod] : []))),
     },
   ];
 }

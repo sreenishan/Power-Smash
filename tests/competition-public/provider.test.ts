@@ -1,7 +1,7 @@
 // The Supabase REST provider of the competition pages, with a MOCKED fetch only (no project exists yet): publishable key, the api
 // profile, explicit column lists from db.ts, stable ordering, pagination over the 1,000-row cap, errors without the response body,
 // and the provider choice (seed unless PS_COMPETITION_SOURCE is exactly "supabase" with a URL and a key).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { COMPETITION_VIEW_COLUMNS, COMPETITION_VIEWS } from '../../src/lib/competition/db';
 import { selectCompetitionProvider } from '../../src/lib/competition/public/load';
 import { COMPETITION_EVENT_READ_COLUMNS, COMPETITION_TOURNAMENT_COLUMNS, LISTING_DETAILS_COLUMNS } from '../../src/lib/competition/public/provider';
@@ -46,9 +46,21 @@ function seedRowsByView(extraTournaments: readonly unknown[] = []): Record<strin
     public_competition_match_games: raw.games,
     public_competition_rankings: raw.rankings,
     public_competition_entry_clubs: raw.entryClubs ?? [],
+    public_competition_match_videos: raw.matchVideos ?? [],
+    public_tournament_rules: raw.tournamentRules ?? [],
+    public_competition_entry_counts: raw.entryCounts ?? [],
+    public_competition_players: raw.publicPlayers ?? [],
     public_tournaments: [...raw.tournaments, ...extraTournaments],
   };
 }
+
+/** The views of 0037 (D-159), each with its exact column list and a unique order. */
+const D159_VIEWS: Readonly<Record<string, { select: string; order: string }>> = {
+  public_competition_match_videos: { select: 'match_id,video_id,start_seconds', order: 'match_id.asc' },
+  public_tournament_rules: { select: 'tournament_id,rules_text,registration_deadline', order: 'tournament_id.asc' },
+  public_competition_entry_counts: { select: 'event_id,confirmed_entries', order: 'event_id.asc' },
+  public_competition_players: { select: 'entry_id,player_position,player_slug,display_name,district,academy,bio', order: 'entry_id.asc,player_position.asc' },
+};
 
 describe('createCompetitionSupabaseProvider', () => {
   it('reads the six views and the tournament facts with the publishable key and explicit columns', async () => {
@@ -57,7 +69,7 @@ describe('createCompetitionSupabaseProvider', () => {
     expect(provider.id).toBe('supabase');
     const raw = await provider.load();
     const views = calls.map((c) => c.url.pathname.split('/').pop());
-    expect(new Set(views)).toEqual(new Set([...COMPETITION_VIEWS, 'public_tournaments', 'public_tournament_listing_details', 'public_competition_entry_clubs']));
+    expect(new Set(views)).toEqual(new Set([...COMPETITION_VIEWS, 'public_tournaments', 'public_tournament_listing_details', 'public_competition_entry_clubs', ...Object.keys(D159_VIEWS)]));
     for (const c of calls) {
       const view = c.url.pathname.split('/').pop() as string;
       expect(c.url.origin).toBe(URL_OK);
@@ -74,6 +86,11 @@ describe('createCompetitionSupabaseProvider', () => {
       }
       if (view === 'public_competition_entry_clubs') {
         expect(select).toBe('entry_id,player1_club,player2_club');
+        continue;
+      }
+      if (D159_VIEWS[view]) {
+        expect(select).toBe(D159_VIEWS[view].select);
+        expect(c.url.searchParams.get('order')).toBe(D159_VIEWS[view].order);
         continue;
       }
       const expected =
@@ -108,7 +125,7 @@ describe('createCompetitionSupabaseProvider', () => {
     const other = { id: 'ct-x', slug: 'mock-unrelated-cup', name: 'Mock Unrelated Cup', start_date: null, end_date: null, city: null, venue: null, status: null };
     const provider = createCompetitionSupabaseProvider({ url: URL_OK, publishableKey: KEY, fetch: mockFetch(seedRowsByView([other])) });
     const raw = await provider.load();
-    expect(raw.tournaments.map((t) => t.id).sort()).toEqual(['ct-1', 'ct-2', 'ct-3']);
+    expect(raw.tournaments.map((t) => t.id).sort()).toEqual(['ct-1', 'ct-2', 'ct-3', 'ct-4']);
   });
 
   it('D-137: an approved tournament with no event and no match video goes to the list-only rows; one with videos (archive) never does', async () => {
@@ -117,7 +134,23 @@ describe('createCompetitionSupabaseProvider', () => {
     const provider = createCompetitionSupabaseProvider({ url: URL_OK, publishableKey: KEY, fetch: mockFetch(seedRowsByView([listing, archive])) });
     const raw = await provider.load();
     expect((raw.listOnly ?? []).map((t) => t.id)).toEqual(['ct-y']);
-    expect(raw.tournaments.map((t) => t.id).sort()).toEqual(['ct-1', 'ct-2', 'ct-3']);
+    expect(raw.tournaments.map((t) => t.id).sort()).toEqual(['ct-1', 'ct-2', 'ct-3', 'ct-4']);
+  });
+
+  it('D-159: without the views of 0037 the pages still build, only their parts are left out', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const rows = seedRowsByView();
+    for (const v of Object.keys(D159_VIEWS)) delete rows[v];
+    const raw = await createCompetitionSupabaseProvider({ url: URL_OK, publishableKey: KEY, fetch: mockFetch(rows) }).load();
+    expect(warn).toHaveBeenCalledTimes(5); // the four views, and the listing details this mock never has
+    for (const [message] of warn.mock.calls) expect(String(message)).not.toMatch(/secret body|sb_publishable/);
+    warn.mockRestore();
+    expect([raw.matchVideos, raw.tournamentRules, raw.entryCounts, raw.publicPlayers]).toEqual([[], [], [], []]);
+    const site = buildCompetitionSite(raw, { source: 'supabase' });
+    expect(site.tournaments).toHaveLength(4);
+    expect(site.publicPlayers).toEqual([]);
+    expect(site.tournaments.every((t) => t.rulesText === null && t.registrationDeadline === null)).toBe(true);
+    expect(JSON.stringify(site)).not.toContain('youtube.com');
   });
 
   it('the same rows give the same pages as the seed (the masking does not depend on the source)', async () => {

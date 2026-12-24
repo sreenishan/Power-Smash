@@ -6,6 +6,7 @@
 
 import { features as siteFeatures } from '../../content/legal/status';
 import { competitionInBuild } from '../../lib/competition/in-build';
+import { playerPagesInBuild } from '../../lib/competition/players/in-build';
 import { LIVE_COURTS_PATH, liveScoresInBuild } from '../../lib/live-scores/in-build';
 import { ARCHIVE_ROUTES, COMPETITION_ROUTES, PLAYERS_SECTION, ROUTES, path } from '../../lib/urls';
 
@@ -41,15 +42,19 @@ export const liveScoresLink: NavLink = link('Live scores', LIVE_COURTS_PATH);
 export interface NavFlags {
   readonly archivePages: boolean;
   readonly competitionPages?: boolean;
+  /** Pages of players made from entered results (D-159). The archive brings its own Players link, so it is never listed twice. */
+  readonly playerPages?: boolean;
   readonly liveScores?: boolean;
 }
 
 /** What the shipped build carries (the defaults of headerNavFor and footerGroupsFor). */
 export function shippedNavFlags(): NavFlags {
-  return { archivePages: siteFeatures.archivePages, competitionPages: competitionInBuild(), liveScores: liveScoresInBuild() };
+  return { archivePages: siteFeatures.archivePages, competitionPages: competitionInBuild(), playerPages: siteFeatures.playerPages && playerPagesInBuild(), liveScores: liveScoresInBuild() };
 }
 
-const extraLinks = (flags: NavFlags): NavLink[] => [...(flags.competitionPages === true ? [drawsLink] : []), ...(flags.liveScores === true ? [liveScoresLink] : [])];
+const playersLink = (flags: NavFlags): NavLink[] => (flags.playerPages === true && flags.archivePages !== true ? [link('Players', ARCHIVE_ROUTES.players)] : []);
+
+const extraLinks = (flags: NavFlags): NavLink[] => [...(flags.competitionPages === true ? [drawsLink] : []), ...(flags.liveScores === true ? [liveScoresLink] : []), ...playersLink(flags)];
 
 /** The header navigation for a feature set. With every optional section off it is exactly `headerNav`. */
 export function headerNavFor(flags: NavFlags = shippedNavFlags()): readonly NavLink[] {
