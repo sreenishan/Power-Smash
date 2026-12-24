@@ -32,6 +32,12 @@ describe('matchName and planBulkEntries', () => {
     expect(matchName('Asha K', [{ id: 'p1', displayName: 'Asha Kumar' }])).toEqual({ kind: 'new', name: 'Asha K' });
     expect(matchName('Asha Kumar', [{ id: 'p1', displayName: 'Asha Kumar' }, { id: 'p3', displayName: 'Asha  Kumar' }])).toEqual({ kind: 'several', count: 2 });
   });
+  it('flags a seed that is taken in the event or used twice in the list', () => {
+    const { lines } = parseBulkEntries('Asha Kumar, 1\nBala Murugan, 2\nChitra Devi, 2\nDeepa Raj', 1);
+    const plan = planBulkEntries(lines, new Map(), new Set(), new Set([1]));
+    expect(plan.map((p) => p.action)).toEqual(['skip', 'add', 'skip', 'add']);
+    expect(plan[0]).toMatchObject({ why: expect.stringMatching(/Seed 1 is already used/) });
+  });
   it('skips lines already entered or ambiguous', () => {
     const { lines } = parseBulkEntries('Asha Kumar\nBala Murugan\nChitra Devi', 1);
     const m = new Map<string, NameMatch>([
