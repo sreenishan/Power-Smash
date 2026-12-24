@@ -976,9 +976,9 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
 
     attachSubmissionPoster: (actor, input) =>
       guard(async () => {
-        if (!/^[0-9a-f]{32}$/.test(input.posterId)) return failResult('INVALID');
-        if (!(await copyPosterToPublic(input.posterId))) return failResult('BACKEND_ERROR');
-        const posterPath = posterFileOf(input.posterId);
+        if (input.posterId !== null && !/^[0-9a-f]{32}$/.test(input.posterId)) return failResult('INVALID');
+        if (input.posterId !== null && !(await copyPosterToPublic(input.posterId))) return failResult('BACKEND_ERROR');
+        const posterPath = input.posterId === null ? null : posterFileOf(input.posterId);
         await rpc('admin_set_tournament_poster', { p_actor: actor.userId, p_id: input.tournamentId, p_path: posterPath, p_reason: input.reason });
         return okResult({ posterPath });
       }),

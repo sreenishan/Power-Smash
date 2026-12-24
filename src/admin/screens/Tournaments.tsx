@@ -8,6 +8,7 @@ import { CATEGORIES } from '../../lib/parser/types';
 import { Badge, Button, Confirm, Empty, Field, LoadState, TextInput, cardCls, inputCls, useAdmin, useAsync, useBusy } from '../ui';
 import { coverageGap, STATUS_LABEL } from '../../lib/admin/filming-permission';
 import { FilmingPermissionPanel } from './FilmingPermission';
+import { TournamentPosterForm } from './TournamentPoster';
 import { UpdateWebsiteButton } from './UpdateWebsite';
 import { STALE_TOURNAMENT_DETAILS } from '../messages';
 import { PageDetailsForm } from './competition/PageDetails';
@@ -207,6 +208,7 @@ export function Candidate({ t, approved, open = null }: { t: TournamentCandidate
   const [page, setPage] = useState(approved && open === 'page');
   const [rules, setRules] = useState(approved && open === 'rules');
   const [permission, setPermission] = useState(false);
+  const [poster, setPoster] = useState(false);
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -256,6 +258,7 @@ export function Candidate({ t, approved, open = null }: { t: TournamentCandidate
         <Button small onClick={() => setEditing(!editing)}>{editing ? 'Close details' : 'Details'}</Button>
         {approved ? <Button small onClick={() => setPage(!page)}>{page ? 'Close page on the website' : 'Page on the website'}</Button> : null}
         {approved ? <Button small onClick={() => setRules(!rules)}>{rules ? 'Close rules' : 'Rules and registration deadline'}</Button> : null}
+        {approved ? <Button small onClick={() => setPoster(!poster)}>{poster ? 'Close poster' : 'Poster'}</Button> : null}
         {approved ? <Button small onClick={() => setPermission(!permission)}>{permission ? 'Close filming permission' : 'Filming permission'}</Button> : null}
       </div>
       {approved ? <StatusControl t={t} /> : null}
@@ -271,6 +274,7 @@ export function Candidate({ t, approved, open = null }: { t: TournamentCandidate
       {!approved && (open === 'page' || open === 'rules') ? <p className="mt-3 text-small">Approve this tournament first. Its page and its rules can be written after that.</p> : null}
       {page ? <PageDetailsForm tournamentId={t.id} reason="Page details edited by owner" onDone={() => setPage(false)} /> : null}
       {rules ? <TournamentRulesForm tournamentId={t.id} onDone={() => setRules(false)} /> : null}
+      {poster ? <TournamentPosterForm tournamentId={t.id} tournamentName={t.name} onDone={() => setPoster(false)} /> : null}
       {permission ? <FilmingPermissionPanel tournamentId={t.id} tournamentName={t.name} onDone={() => setPermission(false)} /> : null}
     </article>
   );

@@ -210,6 +210,8 @@ const SCHEMAS: Record<AdminActionName, z.ZodType> = {
       reason,
     })
     .strict(),
+  // a poster already uploaded privately (its 32 hex id); null takes the poster off (D-167)
+  'tournaments.attachPoster': z.object({ tournamentId: uuid, posterId: z.string().regex(/^[0-9a-f]{32}$/).nullable(), reason }).strict(),
   'tournaments.rules': z.object({ tournamentId: uuid }).strict(),
   // generous bounds here; the exact rules (3000 characters, no contact details, a real date) are in tournament-rules.ts and 0037
   'tournaments.setRules': z.object({ tournamentId: uuid, rulesText: z.string().max(6000).nullable(), registrationDeadline: z.string().max(20).nullable(), reason }).strict(),
@@ -525,6 +527,13 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
       const r: StoreResult<{ changed: string[] }> = action === 'tournaments.setRules' ? await s.setTournamentRules(actor, input) : await s.setListingDetails(actor, input);
       if (!r.ok || r.data.changed.length === 0) return fromStore(r, cors);
       // D-141: the page shows the new details after a website update (asked for like an approval; it changes nothing for a hidden one)
+      const deploy = deps.dispatch ? ((await deps.dispatch('publish')).ok ? 'requested' : 'failed') : 'not_configured';
+      if (deploy === 'requested') await s.recordDispatch(actor, { kind: 'publish', ok: true });
+      return json({ ok: true, data: { ...r.data, deploy } }, 200, cors);
+    }
+    case 'tournaments.attachPoster': {
+      const r = await s.attachSubmissionPoster(actor, input);
+      if (!r.ok) return fromStore(r, cors);
       const deploy = deps.dispatch ? ((await deps.dispatch('publish')).ok ? 'requested' : 'failed') : 'not_configured';
       if (deploy === 'requested') await s.recordDispatch(actor, { kind: 'publish', ok: true });
       return json({ ok: true, data: { ...r.data, deploy } }, 200, cors);

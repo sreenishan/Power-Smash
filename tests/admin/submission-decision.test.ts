@@ -247,6 +247,21 @@ describe('the organizer details on Approve and the reject reason (D-141)', () =>
     expect((await json(await s.call('tournaments.rules', { tournamentId: SEED.t1 }))).data).toEqual({ rulesText: 'Feather shuttles only.', registrationDeadline: '2026-11-01' });
   });
 
+  it('the owner sets a poster and takes it off again; the website is updated each time (D-167)', async () => {
+    const s = await setup('ok');
+    expect(ADMIN_ACTIONS['tournaments.attachPoster']).toMatchObject({ kind: 'write', roles: ['owner'], audited: true });
+    const id = '0a'.repeat(16);
+    const save = (posterId: unknown, t?: string) => s.call('tournaments.attachPoster', { tournamentId: SEED.t1, posterId, reason: 'Poster set by owner' }, t);
+    expect(await json(await save(id))).toMatchObject({ ok: true, data: { posterPath: `${id}.jpg`, deploy: 'requested' } });
+    expect(s.store.state.tournamentPosters?.[SEED.t1]).toBe(`${id}.jpg`);
+    expect(await json(await save(null))).toMatchObject({ ok: true, data: { posterPath: null, deploy: 'requested' } });
+    expect(s.store.state.tournamentPosters?.[SEED.t1]).toBeUndefined();
+    expect(s.sent).toEqual(['publish', 'publish']);
+    for (const bad of ['../x', `${id}.jpg`, '', undefined]) expect((await save(bad)).status).toBe(400);
+    expect((await save(id, await signToken(s.keys, { sub: EDITOR_ID }))).status).toBe(403);
+    expect(s.sent).toHaveLength(2);
+  });
+
   it('keeps the owner\'s reject reason on the enquiry', async () => {
     const s = await setup('ok');
     await s.call('tournaments.decideSubmission', { leadId: SEED.l4, decision: 'reject', reason: 'Dates missing' });
