@@ -717,11 +717,12 @@ export class MemoryAdminStore implements AdminClient {
   }
 
   // D-139: the memory stand-in for the Storage copy plus public.admin_set_tournament_poster (0030)
-  async attachSubmissionPoster(actor: Actor, input: { tournamentId: string; posterId: string; reason: string }): Promise<StoreResult<{ posterPath: string }>> {
+  async attachSubmissionPoster(actor: Actor, input: { tournamentId: string; posterId: string | null; reason: string }): Promise<StoreResult<{ posterPath: string | null }>> {
     if (!this.state.tournaments.some((t) => t.id === input.tournamentId)) return failResult('NOT_FOUND');
-    if (!/^[0-9a-f]{32}$/.test(input.posterId)) return failResult('INVALID');
-    const posterPath = posterFileOf(input.posterId);
-    this.state.tournamentPosters = { ...this.state.tournamentPosters, [input.tournamentId]: posterPath };
+    if (input.posterId !== null && !/^[0-9a-f]{32}$/.test(input.posterId)) return failResult('INVALID');
+    const posterPath = input.posterId === null ? null : posterFileOf(input.posterId);
+    const { [input.tournamentId]: _old, ...others } = this.state.tournamentPosters ?? {};
+    this.state.tournamentPosters = posterPath === null ? others : { ...others, [input.tournamentId]: posterPath };
     this.audit(actor, 'tournament.set_poster', 'tournament', input.tournamentId, input.reason);
     this.markDirty();
     return okResult({ posterPath });

@@ -376,8 +376,8 @@ export interface AdminStore
   listApprovedTournaments(): Promise<StoreResult<TournamentCandidate[]>>;
   /** What adding an organizer's tournament_submission lead to the tournament list would create (D-103). No contact detail. */
   previewSubmission(opts: { leadId: string }): Promise<StoreResult<SubmissionPreview>>;
-  /** Copy an organizer's uploaded poster to the public bucket and set it as the tournament's poster (0030, D-139). */
-  attachSubmissionPoster(actor: Actor, input: { tournamentId: string; posterId: string; reason: string }): Promise<StoreResult<{ posterPath: string }>>;
+  /** Copy an organizer's uploaded poster to the public bucket and set it as the tournament's poster (0030, D-139); null takes the poster off (D-167). */
+  attachSubmissionPoster(actor: Actor, input: { tournamentId: string; posterId: string | null; reason: string }): Promise<StoreResult<{ posterPath: string | null }>>;
   /** D-141: the organizer's details shown on a tournament's page (empty when none were set). */
   getListingDetails(opts: { tournamentId: string }): Promise<StoreResult<ListingDetails>>;
   /** D-141: set all six details at once (null or '' clears one). A field with a phone number, email or web address is refused (INVALID,

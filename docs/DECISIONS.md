@@ -2032,3 +2032,7 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - Matches: a strip of days, a search, a list (court by court) or a grid (courts side by side). The page opens on today when the tournament plays today. Times are the saved times, never "followed by".
 - New tabs Players (A to Z) and Seeded entries. Both exist only when they have something, and follow the name rules of D-012, D-152 and D-159; a junior event is in neither.
 - Kept different on purpose: Contact goes to Power Smash on WhatsApp, never to an organizer's own phone or email (D-141); no "favourite" button (it needs visitor accounts) and no head-to-head button; no qualifying draws, because the system has none.
+
+## D-167 The owner sets or takes off a tournament's poster (2026-12-24; amends D-139)
+- An approved tournament has a "Poster" button in the admin. It uses the same private upload, limits and redraw as the listing form; the picture becomes public only when the owner presses "Put it on the website".
+- Owner only, audited, no migration: `admin_set_tournament_poster` (0030) already accepts a file name or null. A poster taken off is no longer linked; its file stays in the public folder until housekeeping.

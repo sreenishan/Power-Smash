@@ -65,6 +65,7 @@ export const ADMIN_ACTIONS = {
   'tournaments.setRegion': ownerWrite,
   'tournaments.listingDetails': ownerRead,
   'tournaments.setListingDetails': ownerWrite,
+  'tournaments.attachPoster': ownerWrite,
   // the tournament's own rules and the last day to register (0037)
   'tournaments.rules': ownerRead,
   'tournaments.setRules': ownerWrite,

@@ -195,6 +195,13 @@ describe('supabase store with a fake PostgREST', () => {
     expect(rpcCalls(calls)[0]).toMatchObject({ url: `${URL_OK}/rest/v1/rpc/admin_set_tournament_poster`, body: { p_id: 'b0000000-0000-4000-8000-000000000009', p_path: `${id}.jpg` } });
   });
 
+  it('takes a poster off without touching Storage (D-167)', async () => {
+    const { calls, store } = fake();
+    expect(await store.attachSubmissionPoster(ACTOR, { tournamentId: 'b0000000-0000-4000-8000-000000000009', posterId: null, reason: 'Poster taken off by owner' })).toEqual({ ok: true, data: { posterPath: null } });
+    expect(calls.some((c) => c.url.includes('/storage/'))).toBe(false);
+    expect(rpcCalls(calls)[0]!.body).toMatchObject({ p_path: null });
+  });
+
   it('does not set the poster when the copy fails, and never takes a reference of the wrong shape', async () => {
     const { calls, store } = fake({ copyStatus: 500 });
     expect((await store.attachSubmissionPoster(ACTOR, { tournamentId: 'b0000000-0000-4000-8000-000000000009', posterId: '0a'.repeat(16), reason: 'r' })).ok).toBe(false);
