@@ -174,3 +174,50 @@ export function matchDays<T extends { startsAt: string | null; court: string | n
   }
   return out;
 }
+
+/** D-166: the matches of one day court by court (Court 1, 2, ...; no court yet last), each court in the given (time) order. */
+export function courtGroups<T extends { court: string | null }>(items: readonly T[]): { title: string; items: T[] }[] {
+  const known = (c: string | null): boolean => typeof c === 'string' && c.trim() !== '';
+  const by = new Map<string, { title: string; set: boolean; items: T[] }>();
+  for (const it of items) {
+    const title = courtText(it.court);
+    const group = by.get(title) ?? { title, set: known(it.court), items: [] };
+    group.items.push(it);
+    by.set(title, group);
+  }
+  return [...by.values()]
+    .sort((x, y) => Number(y.set) - Number(x.set) || x.title.localeCompare(y.title, 'en-IN', { numeric: true }))
+    .map(({ title, items: list }) => ({ title, items: list }));
+}
+
+export interface Milestone {
+  key: 'deadline' | 'start' | 'end';
+  label: string;
+  dateIso: string;
+  /** The latest one reached as of the page's snapshot. */
+  current: boolean;
+}
+
+/** D-166: the dates of a tournament in order. Nothing is marked as reached for a cancelled or postponed one. */
+export function milestones(t: { startDate: string | null; endDate: string | null; status: string | null; registrationDeadline?: string | null }, todayIso: string | null): Milestone[] {
+  const start = isIsoDate(t.startDate) ? t.startDate : null;
+  const end = isIsoDate(t.endDate) && start && t.endDate >= start ? t.endDate : null;
+  const list: Omit<Milestone, 'current'>[] = [
+    ...(isIsoDate(t.registrationDeadline) ? [{ key: 'deadline' as const, label: 'Last day to register', dateIso: t.registrationDeadline }] : []),
+    ...(start ? [{ key: 'start' as const, label: end === start || !end ? 'Tournament day' : 'Start of tournament', dateIso: start }] : []),
+    ...(end && end !== start ? [{ key: 'end' as const, label: 'End of tournament', dateIso: end }] : []),
+  ];
+  const off = t.status === 'cancelled' || t.status === 'postponed' || !todayIso;
+  const reached = off ? -1 : list.reduce((n, m, i) => (m.dateIso <= todayIso ? i : n), -1);
+  return list.map((m, i) => ({ ...m, current: i === reached }));
+}
+
+/** D-166: other tournaments by year, newest year first; within a year the latest first. One without a first day is left out. */
+export function tournamentsByYear<T extends { slug: string; name: string; startDate: string | null }>(all: readonly T[], exceptSlug: string): { year: string; items: T[] }[] {
+  const by = new Map<string, T[]>();
+  for (const t of all.filter((x) => x.slug !== exceptSlug && isIsoDate(x.startDate)).sort((x, y) => y.startDate!.localeCompare(x.startDate!) || x.name.localeCompare(y.name, 'en-IN'))) {
+    const year = t.startDate!.slice(0, 4);
+    by.set(year, [...(by.get(year) ?? []), t]);
+  }
+  return [...by.entries()].map(([year, items]) => ({ year, items }));
+}

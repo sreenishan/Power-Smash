@@ -1,0 +1,112 @@
+---
+// The top of a tournament's Overview (D-166): events and entries as two blocks beside the dates of the tournament, the latest date reached
+// marked in words as well as colour. As of the page's snapshot. A number that is not known is left out, never shown as 0.
+import CalendarClock from '@lucide/astro/icons/calendar-clock';
+import Flag from '@lucide/astro/icons/flag';
+import FlagTriangleRight from '@lucide/astro/icons/flag-triangle-right';
+import { formatDate } from '../../lib/dates';
+import type { Milestone, TournamentFigures } from '../../lib/competition/public/overview';
+
+interface Props {
+  figures: TournamentFigures;
+  steps: readonly Milestone[];
+}
+const { figures, steps } = Astro.props;
+const ICON = { deadline: CalendarClock, start: FlagTriangleRight, end: Flag } as const;
+---
+<div class="ps-card ps-summary" data-tournament-summary>
+  <dl class="ps-summary-figures">
+    <div><dt>Events</dt><dd class="ps-num">{figures.events}</dd></div>
+    {figures.entries > 0 && <div><dt>Entries</dt><dd class="ps-num">{figures.entries}</dd></div>}
+  </dl>
+  {steps.length > 0 ? (
+    <ol class="ps-summary-steps" aria-label="Dates">
+      {steps.map((m) => {
+        const Icon = ICON[m.key];
+        return (
+          <li class:list={{ 'ps-summary-now': m.current }} aria-current={m.current ? 'step' : undefined} data-milestone={m.key}>
+            <Icon size={20} aria-hidden="true" />
+            <span><b>{m.label}</b><span class="ps-num">{formatDate(m.dateIso)}</span></span>
+          </li>
+        );
+      })}
+    </ol>
+  ) : <p class="ps-summary-steps">Dates to be confirmed</p>}
+</div>
+
+<style>
+  .ps-summary {
+    display: grid;
+    overflow: hidden;
+    padding: 0;
+  }
+  .ps-summary-figures {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  .ps-summary-figures > div {
+    padding: 1rem 1.25rem;
+    background: var(--ps-court-deep);
+  }
+  .ps-summary-figures > div + div {
+    background: var(--ps-court);
+  }
+  .ps-summary-figures dt {
+    font-size: var(--ps-text-small);
+    font-weight: 600;
+    color: var(--ps-white);
+  }
+  .ps-summary-figures dd {
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--ps-white);
+  }
+  .ps-summary-steps {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 1.25rem;
+  }
+  .ps-summary-steps li {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 1.5rem 0.5rem 1.25rem;
+    border-radius: var(--ps-radius-pill);
+    color: var(--ps-fg-muted);
+  }
+  .ps-summary-steps li :global(svg) {
+    flex: none;
+  }
+  .ps-summary-steps li > span {
+    display: grid;
+    font-size: var(--ps-text-small);
+    line-height: 1.35;
+  }
+  .ps-summary-steps b {
+    font-size: 1rem;
+    color: var(--ps-heading);
+  }
+  .ps-summary-steps .ps-summary-now {
+    background: var(--ps-volt);
+    color: var(--ps-ink);
+  }
+  .ps-summary-steps .ps-summary-now b {
+    color: var(--ps-ink);
+  }
+  @media (min-width: 48rem) {
+    .ps-summary {
+      grid-template-columns: 2fr 3fr;
+    }
+    .ps-summary-figures {
+      grid-auto-flow: row;
+      grid-auto-rows: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,31 @@
+---
+// The search of the Players tab (D-166): hides the names that do not fit. Printed names only; nothing is fetched or stored. Without
+// JavaScript the field stays hidden and every name is listed.
+---
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-player-browser]')) {
+    const form = root.querySelector<HTMLFormElement>('[data-player-search]');
+    const input = form?.querySelector('input');
+    if (!form || !input) continue;
+    form.hidden = false;
+    const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-player]'));
+    const groups = Array.from(root.querySelectorAll<HTMLElement>('[data-letter-group]'));
+    const letters = root.querySelector<HTMLElement>('[data-letters]');
+    const count = root.querySelector<HTMLElement>('[data-player-count]');
+    const none = root.querySelector<HTMLElement>('[data-no-players]');
+    const all = `${rows.length} ${rows.length === 1 ? 'player' : 'players'}`;
+    form.addEventListener('submit', (e) => e.preventDefault());
+    input.addEventListener('input', () => {
+      const name = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
+      let shown = 0;
+      for (const row of rows) {
+        row.hidden = !(row.dataset['player'] ?? '').includes(name);
+        if (!row.hidden) shown += 1;
+      }
+      for (const g of groups) g.hidden = !g.querySelector('[data-player]:not([hidden])');
+      if (letters) letters.hidden = name !== '';
+      if (count) count.textContent = name ? `Showing ${shown} of ${all}` : all;
+      if (none) none.hidden = shown !== 0;
+    });
+  }
+</script>

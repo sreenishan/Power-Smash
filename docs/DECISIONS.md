@@ -2026,3 +2026,9 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - "Completed" and "Scheduled" are no longer printed on a card: the scores and the time say it. Walkover, retired, in progress, postponed and "Result to be confirmed" still are. Screen readers keep the full sentence, and the winner is also bold, so nothing rests on colour alone.
 - The line numbers come from the published draw only (`lines` in `engineBracket`); rounds shown as stored get none. Clubs and districts follow the rules of D-156 and D-159, the district only in the first round.
 - A published knockout draw stands above the entry list. After groups, the knockout keeps its place below the groups.
+
+## D-166 The tournament pages in the layout of a well-known tournament site (2026-12-24; amends D-152 and D-159)
+- The owner showed five pages as the reference. Every tab now has the same top band (poster or trophy, name, organizer, place, dates) with folder tabs: Overview, Matches, Players, Draws, Entries, Seeded entries, Live courts, Winners. Our own colours stay.
+- Matches: a strip of days, a search, a list (court by court) or a grid (courts side by side). The page opens on today when the tournament plays today. Times are the saved times, never "followed by".
+- New tabs Players (A to Z) and Seeded entries. Both exist only when they have something, and follow the name rules of D-012, D-152 and D-159; a junior event is in neither.
+- Kept different on purpose: Contact goes to Power Smash on WhatsApp, never to an organizer's own phone or email (D-141); no "favourite" button (it needs visitor accounts) and no head-to-head button; no qualifying draws, because the system has none.

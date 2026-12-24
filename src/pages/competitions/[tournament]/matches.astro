@@ -7,7 +7,7 @@
 // now: in-progress matches read "In progress", and the page prints when its snapshot was taken.
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import PageHero from '../../../components/ui/PageHero.astro';
+import TournamentHead from '../../../components/competition/TournamentHead.astro';
 import Section from '../../../components/ui/Section.astro';
 import EmptyState from '../../../components/ui/EmptyState.astro';
 import MatchList from '../../../components/competition/MatchList.astro';
@@ -16,10 +16,9 @@ import TournamentStatusNotice from '../../../components/competition/TournamentSt
 import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
 import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
 import { loadCompetitionSite } from '../../../lib/competition/public/load';
-import { tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import { updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
 import { matchDays } from '../../../lib/competition/public/overview';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
-import { COMPETITION_ROUTES } from '../../../lib/urls';
 import { titleWithBrand } from '../../../lib/seo';
 
 export const getStaticPaths = (async () => {
@@ -34,29 +33,25 @@ interface Props {
 }
 const { t, source, generatedAt } = Astro.props;
 const updated = updatedText(generatedAt);
-const place = tournamentPlace(t);
 const days = matchDays(t.matches);
 const events = t.events.map((e) => ({ code: e.code, title: e.title }));
 ---
 <BaseLayout
-  title={titleWithBrand(`Order of play: ${t.name}`)}
+  title={titleWithBrand(`Matches and order of play: ${t.name}`)}
   description={`Every match of ${t.name} by day: times, courts, events and results.`}
   canonicalPath={t.matchesPath}
   noindex={source === 'seed'}
 >
   <CompetitionSampleNotice source={source} />
-  <PageHero
-    tone="dark"
-    eyebrow={t.name}
-    title="Order of play"
-    lead={place ? `${tournamentWhen(t)} · ${place}` : tournamentWhen(t)}
-    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.path }, { name: 'Order of play' }]}
-  />
+  <TournamentHead t={t} page="Matches" />
   <TournamentTabs tournament={t} current="matches" />
   <TournamentStatusNotice status={t.status} />
 
-  <Section labelledBy="matches-title">
-    <h2 id="matches-title" class="sr-only">Matches by day</h2>
+  <Section labelledBy="matches-title" compact>
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h2 id="matches-title" class="text-h3">Match schedule</h2>
+      {t.matches.length > 0 && <PrintButton part="order-of-play" label="Print the order of play" />}
+    </div>
     {updated && (
       <p class="mb-6 max-w-2xl text-small text-fg-muted ps-num" data-updated-note>
         {updated}. Times are India time (IST). Times, courts and matches shown as in progress may have changed since then.
@@ -68,7 +63,6 @@ const events = t.events.map((e) => ({ code: e.code, title: e.title }));
       </EmptyState>
     ) : (
       <>
-        <div class="mb-6"><PrintButton part="order-of-play" label="Print the order of play" /></div>
         <div data-print-region="order-of-play">
           {/* on paper only; the filters above decide what is printed */}
           <p data-print-title>{t.name}: order of play{updated && ` · ${updated}`}</p>

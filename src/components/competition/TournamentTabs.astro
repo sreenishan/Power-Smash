@@ -1,6 +1,6 @@
 ---
 // The tab bar of a tournament's hub (D-159): plain links to real pages, so every tab has its own address, works without JavaScript and
-// can be shared. The open page's tab carries aria-current="page" and a thick underline (never colour alone). On a phone the bar
+// can be shared. The open page's tab carries aria-current="page", a thick top edge and the page's own background (never colour alone). On a phone the bar
 // scrolls sideways inside itself; the page never does. A tab with nothing behind it is left out (src/lib/competition/public/tabs.ts).
 // `current` is null on a page inside a tab's area that is not the tab itself; an event page passes "draws", which marks its parent tab.
 import { tournamentTabs, type TabTournament, type TournamentTabKey } from '../../lib/competition/public/tabs';
@@ -27,9 +27,9 @@ const tabs = tournamentTabs(tournament);
 </nav>
 
 <style>
+  /* folder tabs on the lower edge of the band (./TournamentHead.astro, the same colour); the open tab has the page's colour */
   .ps-tabs {
-    border-bottom: 1px solid var(--ps-line);
-    background: var(--ps-bg);
+    background: var(--ps-court-deep);
   }
   .ps-tabs-list {
     display: flex;
@@ -39,36 +39,40 @@ const tabs = tournamentTabs(tournament);
     margin: 0;
     padding: 0;
     list-style: none;
-    scrollbar-width: thin;
+    scrollbar-width: none;
   }
   .ps-tabs-link {
     display: inline-flex;
     min-height: max(var(--ps-tap), 3rem);
     align-items: center;
-    padding: 0.5rem 0.875rem;
-    border-bottom: 3px solid transparent;
+    padding: 0.5rem 1.125rem;
+    border-top: 3px solid transparent;
+    border-radius: 0.5rem 0.5rem 0 0;
+    background: rgb(255 255 255 / 0.12);
     font-weight: 600;
     white-space: nowrap;
     text-decoration: none;
-    color: var(--ps-fg-muted);
+    color: var(--ps-white);
   }
   .ps-tabs-link:hover {
-    color: var(--ps-fg);
-    border-bottom-color: var(--ps-line-strong);
+    background: rgb(255 255 255 / 0.2);
   }
   .ps-tabs-link[aria-current] {
-    border-bottom-color: var(--ps-volt);
+    /* a phone opens the row at this tab (browsers that do not know it start at the first one) */
+    scroll-initial-target: nearest;
+    border-top-color: var(--ps-volt);
+    background: var(--ps-ink);
     font-weight: 800;
-    color: var(--ps-heading);
+    color: var(--ps-volt);
   }
   /* inside the scrolling row an outer ring would be cut off */
   .ps-tabs-link:focus-visible {
-    outline: 3px solid var(--ps-focus);
+    outline: 3px solid var(--ps-volt);
     outline-offset: -3px;
   }
   @media (forced-colors: active) {
     .ps-tabs-link[aria-current] {
-      border-bottom-color: Highlight;
+      border-top-color: Highlight;
     }
   }
   @media print {

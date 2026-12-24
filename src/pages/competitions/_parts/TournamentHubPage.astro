@@ -6,29 +6,33 @@
 // Power Smash's own number; never an organizer's phone. The player list is on the Entries tab.
 // Names appear only in the champions list, through the page model (protect.ts; a junior event has no podium at all). SportsEvent structured data only for real data (never for the fictional seed).
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import PageHero from '../../../components/ui/PageHero.astro';
 import Section from '../../../components/ui/Section.astro';
 import CalendarDays from '@lucide/astro/icons/calendar-days';
 import ClipboardPen from '@lucide/astro/icons/clipboard-pen';
+import ExternalLink from '@lucide/astro/icons/external-link';
 import Trophy from '@lucide/astro/icons/trophy';
 import StatusBadge from '../../../components/competition/StatusBadge.astro';
-import TournamentFigures from '../../../components/competition/TournamentFigures.astro';
+import Panel from '../../../components/competition/Panel.astro';
+import TournamentHead from '../../../components/competition/TournamentHead.astro';
+import TournamentSummary from '../../../components/competition/TournamentSummary.astro';
 import { sideName } from '../../../components/competition/helpers';
-import { phaseBadge, registrationOpen } from '../../../lib/competition/public/overview';
+import { levelText, milestones, phaseBadge, registrationOpen, tournamentsByYear } from '../../../lib/competition/public/overview';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
 import OrganizerDetails from '../../../components/competition/OrganizerDetails.astro';
 import EventCards from '../../../components/competition/EventCards.astro';
-import TournamentFacts from '../../../components/competition/TournamentFacts.astro';
 import TournamentRules from '../../../components/competition/TournamentRules.astro';
 import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
 import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
 import WhatsAppButton from '../../../components/site/WhatsAppButton.astro';
 import { loadRegistrationSite } from '../../../lib/registration/public/load';
-import { istDateOf } from '../../../lib/dates';
-import { competitionTournamentJsonLd, tournamentPlace, tournamentWhen, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import { formatDateRange, istDateOf } from '../../../lib/dates';
+import { loadCompetitionSite } from '../../../lib/competition/public/load';
+import { ageGroupLabel } from '../../../lib/archive/labels';
+import { tournamentMapUrl } from '../../../content/tournaments';
+import { competitionTournamentJsonLd, tournamentPlace, updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
-import { absoluteUrl, COMPETITION_ROUTES } from '../../../lib/urls';
+import { absoluteUrl } from '../../../lib/urls';
 import ShareBar from '../../../components/archive/ShareBar.astro';
 import { titleWithBrand } from '../../../lib/seo';
 
@@ -40,7 +44,6 @@ interface Props {
 const { t, source, generatedAt } = Astro.props;
 // a once-per-build snapshot: say when it was taken
 const updated = updatedText(generatedAt);
-const when = tournamentWhen(t);
 const place = tournamentPlace(t);
 const jsonLd = competitionTournamentJsonLd(t, source, Astro.site ?? Astro.url) ?? undefined;
 const champions = t.events.filter((e) => e.podium !== null);
@@ -53,6 +56,21 @@ const registrations = canRegister
     })
   : [];
 const players = (name: string): string[] => name.split(' / ');
+// D-166: the two-column Overview
+const steps = milestones(t, istDateOf(generatedAt));
+const level = levelText(t.level);
+const organizer = (t.details?.organization ?? '').trim();
+const text = (v: string | null | undefined): string => (v ?? '').trim();
+const venue = text(t.venue);
+const address = [text(t.city), text(t.district)].filter((x, i, all) => x !== '' && x !== venue && all.indexOf(x) === i);
+// a map search for the venue itself; a city alone is no place to drive to
+const mapUrl = venue ? tournamentMapUrl({ venue, city: text(t.city) || null, district: text(t.district) || null }) : null;
+// the events under their age group, as short codes that link to the event
+const ages = [...new Set(t.events.map((e) => e.ageGroup))].sort((x, y) => Number(x !== null) - Number(y !== null)).map((age) => ({ label: age === null ? 'Open' : (ageGroupLabel(age) ?? age), events: t.events.filter((e) => e.ageGroup === age) }));
+const site = await loadCompetitionSite();
+const OTHERS = 12;
+const all = [...site.tournaments, ...site.listOnly];
+const others = tournamentsByYear(tournamentsByYear(all, t.slug).flatMap((y) => y.items).slice(0, OTHERS), t.slug);
 // D-149: share text holds the tournament name and address only (no player name)
 const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.path, Astro.site ?? Astro.url)}`;
 ---
@@ -64,41 +82,97 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
   jsonLd={jsonLd}
 >
   <CompetitionSampleNotice source={source} />
-  <PageHero tone="dark" title={t.name} lead={place ? `${when} · ${place}` : when} crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name }]}>
-    <a class="ps-btn ps-btn-volt ps-btn-lg" href={t.matchesPath} data-all-matches-link>
+  <TournamentHead t={t}>
+    <a class="ps-btn ps-btn-volt" href={t.matchesPath} data-all-matches-link>
       <CalendarDays size={20} aria-hidden="true" />All matches by day
     </a>
     <ShareBar text={shareText} source="competition-tournament" />
-    <WhatsAppButton text={`Hello Power Smash, I have a question about ${t.name}.`} label="Ask on WhatsApp" size="lg" source="competition-tournament" />
-  </PageHero>
+  </TournamentHead>
   <TournamentTabs tournament={t} current="overview" />
   <TournamentStatusNotice status={t.status} />
 
-  <Section labelledBy="overview-title" compact>
-    <div class="flex flex-wrap items-center gap-3">
-      <h2 id="overview-title" class="text-h3">At a glance</h2>
-      <StatusBadge text={badge.text} tone={badge.tone} />
-    </div>
-    <div class:list={['mt-6', t.posterUrl && 'grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_16rem]']}>
-      <div class="flex min-w-0 flex-col gap-6">
-        <TournamentFacts t={t} courts={t.figures.courts} />
-        {registrations.length > 0 && (
-          <div class="ps-card p-5" data-register>
-            <h2 class="text-h4">Register</h2>
-            <ul class="mt-4 flex flex-wrap gap-3">
+  <div class="ps-container ps-overview">
+    <div class="ps-overview-main">
+      <TournamentSummary figures={t.figures} steps={steps} />
+
+      {registrations.length > 0 && (
+        <div data-register>
+          <Panel id="register-title" title="Register">
+            <ul class="flex flex-wrap gap-3">
               {registrations.map((r) => (
                 <li>
                   <a class="ps-btn ps-btn-primary" href={r.path} data-registration-link><ClipboardPen size={18} aria-hidden="true" />Register: {r.title}</a>
                 </li>
               ))}
             </ul>
+          </Panel>
+        </div>
+      )}
+
+      <Panel id="overview-title" title="General information">
+        <StatusBadge slot="action" text={badge.text} tone={badge.tone} />
+        <dl class="ps-overview-facts" data-tournament-facts>
+          {updated && <div><dt>Last updated</dt><dd class="ps-num" data-updated-note>{updated.replace(/^Updated /, '')}</dd></div>}
+          {level && <div><dt>Level</dt><dd>{level}</dd></div>}
+          <div><dt>Matches</dt><dd class="ps-num">{t.figures.played} played, {t.figures.toPlay} to play</dd></div>
+          {t.figures.courts > 0 && <div><dt>Courts</dt><dd class="ps-num">{t.figures.courts}</dd></div>}
+          <div>
+            <dt>Events</dt>
+            <dd class="grid gap-3">
+              {ages.map((g) => (
+                <span class="ps-overview-age">
+                  <span class="ps-chip">{g.label}</span>
+                  {g.events.map((e) => <a class="ps-overview-code" href={e.path} aria-label={e.title}>{e.category}</a>)}
+                </span>
+              ))}
+            </dd>
           </div>
-        )}
-        <TournamentFigures figures={t.figures} label={`${t.name} in figures`} />
-        {t.details && <OrganizerDetails closed={!canRegister} details={t.details} name={t.name} headingId="organizer-title" />}
-      </div>
+        </dl>
+      </Panel>
+
+      {t.details && <OrganizerDetails closed={!canRegister} details={t.details} name={t.name} headingId="organizer-title" />}
+
+      {others.length > 0 && (
+        <Panel id="others-title" title="Other tournaments on Power Smash">
+          <div class="grid gap-5" data-other-tournaments>
+            {others.map((y) => (
+              <div>
+                <h3 class="ps-num text-small font-bold text-fg-muted">{y.year}</h3>
+                <ul class="mt-1">
+                  {y.items.map((o) => (
+                    <li class="border-t border-line py-2.5 first:border-t-0">
+                      <a class="font-bold" href={o.path}>{o.name}</a>
+                      <span class="block text-small text-fg-muted ps-num">{[formatDateRange(o.startDate!, o.endDate), o.city].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+    </div>
+
+    <div class="ps-overview-side">
+      {organizer && <Panel id="organization-title" title="Organization"><p class="font-bold text-heading">{organizer}</p></Panel>}
+      {(venue || address.length > 0) && (
+        <Panel id="venue-title" title={venue ? 'Venue' : 'Place'}>
+          {mapUrl && (
+            <a slot="action" class="ps-btn ps-btn-quiet ps-btn-sm" href={mapUrl} target="_blank" rel="noopener" data-map-link>
+              Route<ExternalLink size={16} aria-hidden="true" /><span class="sr-only"> (opens Google Maps in a new tab)</span>
+            </a>
+          )}
+          {venue && <p class="font-bold text-heading">{venue}</p>}
+          {address.map((x) => <p class="text-small">{x}</p>)}
+        </Panel>
+      )}
+      {/* D-141: never an organizer's own number; questions go to Power Smash */}
+      <Panel id="contact-title" title="Contact">
+        <p class="mb-4 font-bold text-heading">Power Smash</p>
+        <WhatsAppButton text={`Hello Power Smash, I have a question about ${t.name}.`} label="Ask on WhatsApp" source="competition-tournament" />
+      </Panel>
       {t.posterUrl && (
-        <figure class="ps-card max-w-[16rem] p-3" data-tournament-poster>
+        <figure class="ps-card p-3" data-tournament-poster>
           <a href={t.posterUrl} target="_blank" rel="noopener">
             <img src={t.posterUrl} alt={`Poster of ${t.name}`} width="240" height="320" loading="lazy" decoding="async" class="h-auto w-full rounded-md bg-ps-white" />
           </a>
@@ -106,7 +180,7 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
         </figure>
       )}
     </div>
-  </Section>
+  </div>
 
   {champions.length > 0 && (
     <Section labelledBy="champions-title" tone="surface">
@@ -116,12 +190,12 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
           <li>
             <article class="ps-card ps-card-hover group flex h-full items-start gap-4 p-5">
               <span class="ps-icon-tile shrink-0"><Trophy size={22} aria-hidden="true" /></span>
-              <div class="min-w-0 [overflow-wrap:anywhere]">
+              <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <h3 class="text-small font-bold uppercase tracking-wider text-fg-muted">
                   <a href={e.path} class="text-fg-muted no-underline after:absolute after:inset-0 hover:underline">{e.title}</a>
                 </h3>
                 <p class="mt-1 font-[family-name:var(--ps-font-display)] text-h4 font-extrabold leading-tight text-heading">
-                  {players(sideName(e.podium!.winner)).map((p, i, all) => <span class="sm:whitespace-nowrap">{p}{i < all.length - 1 && <>&nbsp;/ </>}</span>)}
+                  {players(sideName(e.podium!.winner)).map((p, i, all) => <span class="block">{p}{i < all.length - 1 && <span class="sr-only"> / </span>}</span>)}
                 </p>
                 {e.podium!.runnerUp && (
                   <p class="mt-1 text-small text-fg-muted">
@@ -138,7 +212,6 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
 
   <Section labelledBy="events-title">
     <SectionHeading id="events-title" title="Events" />
-    {updated && <p class="mt-4 text-small text-fg-muted ps-num" data-updated-note>{updated}.</p>}
     <div class="mt-8">
       <EventCards events={t.events} showRules />
     </div>
@@ -150,3 +223,67 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
     </Section>
   )}
 </BaseLayout>
+
+<style>
+  .ps-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-block: 2rem var(--ps-section);
+  }
+  .ps-overview-main,
+  .ps-overview-side {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  @media (min-width: 64rem) {
+    .ps-overview {
+      grid-template-columns: minmax(0, 1fr) 20rem;
+    }
+  }
+  .ps-overview-facts {
+    display: grid;
+    gap: 1rem;
+  }
+  .ps-overview-facts > div {
+    display: grid;
+    gap: 0.125rem 1.5rem;
+  }
+  .ps-overview-facts dt {
+    color: var(--ps-fg-muted);
+  }
+  .ps-overview-facts dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--ps-heading);
+  }
+  @media (min-width: 40rem) {
+    .ps-overview-facts > div {
+      grid-template-columns: 11rem minmax(0, 1fr);
+    }
+  }
+  .ps-overview-age {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .ps-overview-code {
+    display: inline-flex;
+    min-width: var(--ps-tap);
+    min-height: 2rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--ps-line-strong);
+    border-radius: 0.5rem;
+    font-size: var(--ps-text-small);
+    font-weight: 700;
+    text-decoration: none;
+    color: var(--ps-heading);
+  }
+  .ps-overview-code:hover {
+    border-color: var(--ps-volt);
+  }
+</style>

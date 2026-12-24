@@ -15,7 +15,7 @@
 // outside the groups), and a print button for the groups.
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import PageHero from '../../../components/ui/PageHero.astro';
+import TournamentHead from '../../../components/competition/TournamentHead.astro';
 import Section from '../../../components/ui/Section.astro';
 import ClipboardPen from '@lucide/astro/icons/clipboard-pen';
 import Hourglass from '@lucide/astro/icons/hourglass';
@@ -41,7 +41,7 @@ import { loadRegistrationSite } from '../../../lib/registration/public/load';
 import { tournamentWhen, updatedText, type CompetitionEventPage, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
 import { registrationOpen } from '../../../lib/competition/public/overview';
 import type { CompetitionSource } from '../../../lib/competition/public/provider';
-import { absoluteUrl, COMPETITION_ROUTES } from '../../../lib/urls';
+import { absoluteUrl } from '../../../lib/urls';
 import ShareBar from '../../../components/archive/ShareBar.astro';
 import { istDateOf } from '../../../lib/dates';
 import { titleWithBrand } from '../../../lib/seo';
@@ -83,13 +83,7 @@ const showResults = results.length > 0 || inGroups.size === 0;
   noindex={source === 'seed'}
 >
   <CompetitionSampleNotice source={source} />
-  <PageHero
-    tone="dark"
-    eyebrow={t.name}
-    title={e.title}
-    lead={`${e.formatText} · ${tournamentWhen(t)}`}
-    crumbs={[{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, { name: t.name, href: t.path }, { name: e.title }]}
-  >
+  <TournamentHead t={t} title={e.title} note={e.formatText}>
     {registration && (
       <a class="ps-btn ps-btn-volt ps-btn-lg" href={registration.path} data-registration-link>
         <ClipboardPen size={20} aria-hidden="true" />Register for this event
@@ -99,7 +93,7 @@ const showResults = results.length > 0 || inGroups.size === 0;
       <CalendarDays size={20} aria-hidden="true" />All matches of {t.name}
     </a>
     <ShareBar text={shareText} source="competition-event" />
-  </PageHero>
+  </TournamentHead>
   <TournamentTabs tournament={t} current="draws" within />
   <TournamentStatusNotice status={t.status} />
   {e.rulesetWords && (

@@ -2,21 +2,23 @@
 // Every match of a tournament by day (tournament platform phase 1, the /competitions/<slug>/matches/ page). Server-rendered list;
 // a small script (below) adds filters for day, event, round, court, player name and to play / in progress / finished. Without JavaScript every match is
 // listed and the filter form stays hidden, so nothing depends on the script.
-// - One row per match: time and court, the event (a link to its page), round and match number, both sides, and either the score
-//   (confirmed results only, winner marked with a tick and the word "won") or the status as text. A static page never says "Live":
-//   a match in progress reads "In progress".
+// - D-166: a strip of days on top; within a day the matches stand court by court. The list shows one court under the other, the grid
+//   (a switch, script only) puts the courts side by side: the same markup, laid out by CSS.
+// - One row per match: number and time, the event (a link to its page) and round, both sides with one partner per line and the seed, a dot
+//   and the word "won" for the winner, and either every game (confirmed results only) or the status as text. A static page never says
+//   "Live": a match in progress reads "In progress".
 // - Surfaces use the shared ps-card class (white card, dark text, in light and dark mode alike).
 // - The filter script lives in ./interactive/MatchFilterScript.astro (this folder's building blocks are markup only).
 // - Names through ./helpers.ts only ("Protected player" unless the model marks a player `protected: false`, D-012). The player
 //   filter searches the names as shown, so a protected player can never be found by name.
-import Check from '@lucide/astro/icons/check';
-import Clock from '@lucide/astro/icons/clock';
-import MapPin from '@lucide/astro/icons/map-pin';
+import LayoutGrid from '@lucide/astro/icons/layout-grid';
+import List from '@lucide/astro/icons/list';
 import StatusBadge from './StatusBadge.astro';
 import VideoLink from './VideoLink.astro';
 import MatchFilterScript from './interactive/MatchFilterScript.astro';
-import { courtText, gamesText, matchNumberText, matchStatusTone, playRoundRank, roundLabel, sideName, statusText, formatTimeIst, TIME_TBC_LABEL, type MatchVideo, type PlayerRef } from './helpers';
-import type { MatchDay } from '../../lib/competition/public/overview';
+import { courtText, displayGames, matchNumberText, matchStatusTone, playRoundRank, roundLabel, seedText, sideName, statusText, formatTimeIst, TIME_TBC_LABEL, type MatchVideo, type PlayerRef } from './helpers';
+import { courtGroups, type MatchDay } from '../../lib/competition/public/overview';
+import { dateBadge } from '../../lib/dates';
 import type { GameScore, MatchStatus, Side } from '../../lib/competition/types';
 
 interface Item {
@@ -37,6 +39,7 @@ interface Item {
   winner: Side | null;
   games: readonly GameScore[];
   confirmed: boolean;
+  seeds?: { a: number | null; b: number | null };
 }
 
 interface Props {
@@ -48,7 +51,7 @@ interface Props {
 const { days, events, label } = Astro.props;
 const total = days.reduce((n, d) => n + d.items.length, 0);
 const courts = [...new Set(days.flatMap((d) => d.items.map((m) => courtText(m.court))))].sort((x, y) => x.localeCompare(y, 'en-IN', { numeric: true }));
-const time = (m: Item): string => (m.startsAt ? formatTimeIst(m.startsAt) : null) || TIME_TBC_LABEL;
+const time = (m: Item): string => (m.startsAt ? formatTimeIst(m.startsAt)?.replace(/ IST$/, '') : null) || TIME_TBC_LABEL; // the page says once that times are India time
 const finished = (m: Item): boolean => m.confirmed || ['completed', 'walkover', 'retired', 'abandoned', 'cancelled'].includes(m.status);
 const state = (m: Item): string => (finished(m) ? 'done' : m.status === 'live' || m.status === 'paused' ? 'playing' : 'toplay');
 const roundText = (m: Item): string => (m.round === 'group' && m.group ? `Group ${m.group}` : roundLabel(m.round));
@@ -59,56 +62,74 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
   .map(([text]) => text);
 ---
 <div class="ps-matches" data-match-list>
-  <form class="ps-card ps-matches-filters" data-print-hide aria-label="Filter the matches" data-match-filters hidden>
-    <div class="ps-matches-field ps-matches-field-wide">
-      <label for="mf-name">Find a player</label>
-      <input id="mf-name" type="search" name="name" autocomplete="off" placeholder="Type part of a name" />
-    </div>
+  <form class="ps-matches-form" data-print-hide aria-label="Choose the matches" data-match-filters hidden>
     {days.length > 1 && (
-      <div class="ps-matches-field">
-        <label for="mf-day">Day</label>
-        <select id="mf-day" name="day">
-          <option value="">All days</option>
-          {days.map((d) => <option value={d.dateIso ?? 'none'}>{d.title}</option>)}
-        </select>
-      </div>
+      <fieldset class="ps-matches-days">
+        <legend class="sr-only">Day</legend>
+        <label class="ps-matches-dayopt"><input type="radio" name="day" value="" checked /><span class="ps-matches-dayall">All days</span></label>
+        {days.map((d) => {
+          const w = d.dateIso ? dateBadge(d.dateIso) : null;
+          return (
+            <label class="ps-matches-dayopt">
+              <input type="radio" name="day" value={d.dateIso ?? 'none'} aria-label={d.title} />
+              {w ? <span class="ps-num" aria-hidden="true"><small>{w.weekday}</small><b>{w.days}</b><small>{w.month.split(' ')[0]}</small></span> : <span class="ps-matches-dayall" aria-hidden="true">No date</span>}
+            </label>
+          );
+        })}
+      </fieldset>
     )}
-    {events.length > 1 && (
-      <div class="ps-matches-field">
-        <label for="mf-event">Event</label>
-        <select id="mf-event" name="event">
-          <option value="">All events</option>
-          {events.map((e) => <option value={e.code}>{e.title}</option>)}
-        </select>
+    <div class="ps-matches-tools">
+      <div class="ps-matches-search">
+        <label for="mf-name" class="sr-only">Find a player</label>
+        <input id="mf-name" type="search" name="name" autocomplete="off" placeholder="Search for a player" />
       </div>
-    )}
-    {rounds.length > 1 && (
-      <div class="ps-matches-field">
-        <label for="mf-round">Round</label>
-        <select id="mf-round" name="round">
-          <option value="">All rounds</option>
-          {rounds.map((r) => <option value={r}>{r}</option>)}
-        </select>
-      </div>
-    )}
-    {courts.length > 1 && (
-      <div class="ps-matches-field">
-        <label for="mf-court">Court</label>
-        <select id="mf-court" name="court">
-          <option value="">All courts</option>
-          {courts.map((c) => <option value={c}>{c}</option>)}
-        </select>
-      </div>
-    )}
-    <div class="ps-matches-field">
-      <label for="mf-state">Show</label>
-      <select id="mf-state" name="state">
-        <option value="">All matches</option>
-        <option value="toplay">Still to play</option>
-        <option value="playing">In progress</option>
-        <option value="done">Finished</option>
-      </select>
+      <fieldset class="ps-matches-view">
+        <legend class="sr-only">View</legend>
+        <label><input type="radio" name="view" value="list" checked /><span><List size={16} aria-hidden="true" />List view</span></label>
+        <label><input type="radio" name="view" value="grid" /><span><LayoutGrid size={16} aria-hidden="true" />Grid view</span></label>
+      </fieldset>
     </div>
+    <details class="ps-matches-more">
+      <summary>More filters</summary>
+      <div class="ps-matches-filters">
+        {events.length > 1 && (
+          <div class="ps-matches-field">
+            <label for="mf-event">Event</label>
+            <select id="mf-event" name="event">
+              <option value="">All events</option>
+              {events.map((e) => <option value={e.code}>{e.title}</option>)}
+            </select>
+          </div>
+        )}
+        {rounds.length > 1 && (
+          <div class="ps-matches-field">
+            <label for="mf-round">Round</label>
+            <select id="mf-round" name="round">
+              <option value="">All rounds</option>
+              {rounds.map((r) => <option value={r}>{r}</option>)}
+            </select>
+          </div>
+        )}
+        {courts.length > 1 && (
+          <div class="ps-matches-field">
+            <label for="mf-court">Court</label>
+            <select id="mf-court" name="court">
+              <option value="">All courts</option>
+              {courts.map((c) => <option value={c}>{c}</option>)}
+            </select>
+          </div>
+        )}
+        <div class="ps-matches-field">
+          <label for="mf-state">Show</label>
+          <select id="mf-state" name="state">
+            <option value="">All matches</option>
+            <option value="toplay">Still to play</option>
+            <option value="playing">In progress</option>
+            <option value="done">Finished</option>
+          </select>
+        </div>
+      </div>
+    </details>
     <p class="ps-matches-count ps-num" role="status" aria-live="polite" data-match-count>{total} {total === 1 ? 'match' : 'matches'}</p>
   </form>
 
@@ -117,50 +138,62 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
   {days.map((d, i) => (
     <section class="ps-matches-day" aria-labelledby={`day-${i}`} data-match-day={d.dateIso ?? 'none'}>
       <h2 id={`day-${i}`} class="ps-matches-dayhead">{d.title} <span class="ps-num">({d.items.length})</span></h2>
-      <ol class="ps-matches-rows" aria-label={`${label}, ${d.title}`}>
-        {d.items.map((m) => {
-          const a = sideName(m.a);
-          const b = sideName(m.b);
-          const winA = m.confirmed && m.winner === 'A';
-          const winB = m.confirmed && m.winner === 'B';
-          const score = m.confirmed ? gamesText(m.games) : '';
-          return (
-            <li
-              class="ps-card ps-matches-row"
-              data-match={m.id}
-              data-match-db-id={m.dbId}
-              data-event={m.eventCode}
-              data-court={courtText(m.court)}
-              data-round={roundText(m)}
-              data-state={state(m)}
-              data-names={`${a} ${b}`.toLowerCase()}
-            >
-              <div class="ps-matches-when">
-                <span class="ps-matches-time ps-num"><Clock size={15} aria-hidden="true" />{time(m)}</span>
-                <span class="ps-matches-court"><MapPin size={15} aria-hidden="true" />{courtText(m.court)}</span>
-              </div>
-              <div class="ps-matches-body">
-                <p class="ps-matches-context">
-                  <a href={m.eventPath}>{m.eventTitle}</a>
-                  {roundText(m) && <span> · {roundText(m)}</span>}
-                  {matchNumberText(m.matchNumber) && <span class="ps-num"> · Match {matchNumberText(m.matchNumber)}</span>}
-                </p>
-                <p class:list={['ps-matches-side', { 'ps-matches-win': winA }]}>
-                  {winA && <Check size={16} stroke-width={3} aria-hidden="true" />}<span>{a}</span>{winA && <span class="sr-only"> (won)</span>}
-                </p>
-                <p class:list={['ps-matches-side', { 'ps-matches-win': winB }]}>
-                  {winB && <Check size={16} stroke-width={3} aria-hidden="true" />}<span>{b}</span>{winB && <span class="sr-only"> (won)</span>}
-                </p>
-              </div>
-              {m.video && <div class="ps-matches-video"><VideoLink href={m.video.href} match={`${a} versus ${b}`} /></div>}
-              <div class="ps-matches-end">
-                {score ? <span class="ps-matches-score ps-num">{score}</span> : <StatusBadge text={statusText(m.status)} tone={matchStatusTone(m.status)} />}
-                {score && m.status !== 'completed' && <span class="ps-matches-note">{statusText(m.status)}</span>}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <div class="ps-matches-courts">
+        {courtGroups(d.items).map((c, ci) => (
+          <section class="ps-card ps-matches-courtbox" aria-labelledby={`day-${i}-court-${ci}`} data-match-court>
+            <h3 id={`day-${i}-court-${ci}`} class="ps-matches-courthead">{c.title}</h3>
+            <ol class="ps-matches-rows" aria-label={`${label}, ${d.title}, ${c.title}`}>
+              {c.items.map((m, n) => {
+                const names = { a: sideName(m.a), b: sideName(m.b) };
+                const won = { a: m.confirmed && m.winner === 'A', b: m.confirmed && m.winner === 'B' };
+                const games = m.confirmed ? displayGames(m.games) : [];
+                return (
+                  <li
+                    class="ps-matches-row"
+                    data-match={m.id}
+                    data-match-db-id={m.dbId}
+                    data-event={m.eventCode}
+                    data-court={courtText(m.court)}
+                    data-round={roundText(m)}
+                    data-state={state(m)}
+                    data-names={`${names.a} ${names.b}`.toLowerCase()}
+                  >
+                    <p class="ps-matches-time ps-num">{n + 1}. {time(m)}</p>
+                    <div class="ps-matches-line">
+                      <p class="ps-matches-event">
+                        <a href={m.eventPath}>{m.eventTitle}</a>
+                        <span>{roundText(m)}{matchNumberText(m.matchNumber) && <span class="ps-num">{roundText(m) && ' · '}Match&nbsp;{matchNumberText(m.matchNumber)}</span>}</span>
+                      </p>
+                      {(['a', 'b'] as const).map((side) => (
+                        <p class:list={['ps-matches-side', `ps-matches-side-${side}`, { 'ps-matches-win': won[side], 'ps-matches-tbd': m[side].length === 0 }]}>
+                          <span class="ps-matches-names">
+                            {names[side].split(' / ').map((p, x, all) => (
+                              <span class="ps-matches-name">{p}{x === 0 && seedText(m.seeds?.[side]) && <span class="ps-matches-seed">&nbsp;{seedText(m.seeds?.[side])}</span>}{x < all.length - 1 && <span class="sr-only"> / </span>}</span>
+                            ))}
+                          </span>
+                          {won[side] && <><svg class="ps-matches-dot" viewBox="0 0 8 8" width="9" height="9" aria-hidden="true"><circle cx="4" cy="4" r="4" /></svg><span class="sr-only"> (won)</span></>}
+                        </p>
+                      ))}
+                      <span class="ps-matches-vs" aria-hidden="true">-</span>
+                      <div class="ps-matches-end">
+                        {games.length > 0 ? (
+                          <p class="ps-matches-score ps-num">
+                            {games.map((g, x) => <span>{x > 0 && <span class="sr-only">, </span>}<span class:list={{ 'ps-matches-gw': g.a > g.b }}>{g.a}</span>-<span class:list={{ 'ps-matches-gw': g.b > g.a }}>{g.b}</span></span>)}
+                          </p>
+                        ) : (
+                          <StatusBadge text={statusText(m.status)} tone={matchStatusTone(m.status)} />
+                        )}
+                        {games.length > 0 && m.status !== 'completed' && <span class="ps-matches-note">{statusText(m.status)}</span>}
+                        {m.video && <VideoLink href={m.video.href} match={`${names.a} versus ${names.b}`} />}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
     </section>
   ))}
 </div>
@@ -168,18 +201,150 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
 <MatchFilterScript />
 
 <style>
-  .ps-matches {
-    max-width: 56rem;
+  .ps-matches-form {
+    display: grid;
+    gap: 1.25rem;
+  }
+  .ps-matches-form[hidden] {
+    display: none;
+  }
+  .ps-matches-form fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  /* the strip of days: scrolls inside itself on a phone, centred when it fits */
+  .ps-matches-days {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .ps-matches-dayopt {
+    position: relative;
+    flex: none;
+    cursor: pointer;
+  }
+  .ps-matches-dayopt:first-of-type {
+    margin-left: auto;
+  }
+  .ps-matches-dayopt:last-of-type {
+    margin-right: auto;
+  }
+  .ps-matches-dayopt input,
+  .ps-matches-view input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .ps-matches-dayopt > span {
+    display: flex;
+    min-width: 3.75rem;
+    min-height: 4.25rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.375rem 0.75rem;
+    border-block: 1px solid var(--ps-line-strong);
+    background: rgb(255 255 255 / 0.06);
+    line-height: 1.2;
+    color: var(--ps-fg);
+  }
+  .ps-matches-dayopt:first-of-type > span {
+    border-left: 1px solid var(--ps-line-strong);
+    border-radius: var(--ps-radius-sm) 0 0 var(--ps-radius-sm);
+  }
+  .ps-matches-dayopt:last-of-type > span {
+    border-right: 1px solid var(--ps-line-strong);
+    border-radius: 0 var(--ps-radius-sm) var(--ps-radius-sm) 0;
+  }
+  .ps-matches-dayopt small {
+    font-size: var(--ps-text-caption);
+    text-transform: uppercase;
+  }
+  .ps-matches-dayopt b {
+    font-size: 1.125rem;
+    color: var(--ps-volt);
+  }
+  .ps-matches-dayall {
+    font-size: var(--ps-text-small);
+    font-weight: 700;
+  }
+  .ps-matches-dayopt input:checked + span,
+  .ps-matches-view input:checked + span {
+    border-color: var(--ps-volt);
+    background: var(--ps-volt);
+    color: var(--ps-ink);
+  }
+  .ps-matches-dayopt input:checked + span b {
+    color: var(--ps-ink);
+  }
+  .ps-matches-dayopt input:focus-visible + span,
+  .ps-matches-view input:focus-visible + span {
+    outline: 3px solid var(--ps-white);
+    outline-offset: -4px;
+  }
+  .ps-matches-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+  }
+  .ps-matches-search {
+    flex: 0 1 20rem;
+    min-width: min(100%, 14rem);
+  }
+  .ps-matches-search input {
+    width: 100%;
+    border-radius: var(--ps-radius-pill);
+    padding-inline: 1.125rem;
+  }
+  .ps-matches-view {
+    display: flex;
+  }
+  .ps-matches-view label {
+    position: relative;
+  }
+  .ps-matches-view label > span {
+    display: inline-flex;
+    min-height: var(--ps-tap);
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--ps-line-strong);
+    border-radius: var(--ps-radius-sm) 0 0 var(--ps-radius-sm);
+    font-size: var(--ps-text-small);
+    font-weight: 700;
+  }
+  .ps-matches-view label + label > span {
+    border-radius: 0 var(--ps-radius-sm) var(--ps-radius-sm) 0;
+  }
+  @media (forced-colors: active) {
+    .ps-matches-dayopt input:checked + span,
+    .ps-matches-view input:checked + span {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+  .ps-matches-more summary {
+    display: inline-flex;
+    min-height: var(--ps-tap);
+    align-items: center;
+    font-size: var(--ps-text-small);
+    font-weight: 700;
+    color: var(--ps-link);
+    cursor: pointer;
   }
   .ps-matches-filters {
     display: grid;
     gap: 0.75rem;
-    align-items: end;
-    padding: 1rem;
-    border-radius: var(--ps-radius-lg);
-  }
-  .ps-matches-filters[hidden] {
-    display: none;
+    padding-top: 0.5rem;
   }
   @media (min-width: 48rem) {
     .ps-matches-filters {
@@ -196,18 +361,19 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
     font-weight: 700;
     color: var(--ps-heading);
   }
-  .ps-matches-field input,
-  .ps-matches-field select {
+  .ps-matches-field select,
+  .ps-matches-search input {
     min-height: var(--ps-tap);
-    padding: 0.5rem 0.75rem;
     border: 1px solid var(--ps-line-strong);
-    border-radius: var(--ps-radius-md);
-    background: var(--ps-bg);
+    background: var(--ps-ink);
     color: var(--ps-fg);
     font: inherit;
   }
+  .ps-matches-field select {
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--ps-radius-md);
+  }
   .ps-matches-count {
-    grid-column: 1 / -1;
     font-size: var(--ps-text-small);
     font-weight: 600;
     color: var(--ps-fg-muted);
@@ -217,17 +383,14 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
     color: var(--ps-fg-muted);
   }
   .ps-matches-day {
-    margin-top: 2.5rem;
+    margin-top: 2rem;
   }
-  .ps-matches-day[hidden] {
+  .ps-matches-day[hidden],
+  .ps-matches-courtbox[hidden],
+  .ps-matches-row[hidden] {
     display: none;
   }
   .ps-matches-dayhead {
-    position: sticky;
-    top: calc(var(--ps-header-h) - 0.5rem);
-    z-index: 1;
-    padding-block: 0.5rem;
-    background: var(--ps-bg);
     font-size: var(--ps-text-h4);
     line-height: var(--ps-lh-h4);
   }
@@ -235,91 +398,105 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
     font-weight: 600;
     color: var(--ps-fg-muted);
   }
-  .ps-matches-rows {
+  .ps-matches-courts {
     display: grid;
-    gap: 0.625rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
     margin-top: 0.75rem;
   }
+  .ps-matches-courtbox {
+    min-width: 0;
+    padding: 1rem;
+    container-type: inline-size;
+  }
+  .ps-matches-courthead {
+    text-align: center;
+    font-size: 1.0625rem;
+    line-height: 1.3;
+  }
   .ps-matches-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem 1rem;
-    padding: 0.875rem 1rem;
-    border-radius: var(--ps-radius-md);
-    box-shadow: none;
+    padding-block: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--ps-line);
   }
-  .ps-matches-row[hidden] {
-    display: none;
-  }
-  @media (min-width: 40rem) {
-    .ps-matches-row {
-      grid-template-columns: 8.5rem 1fr auto;
-      align-items: center;
-    }
-  }
-  .ps-matches-when {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    font-size: var(--ps-text-small);
-    color: var(--ps-fg-muted);
-  }
-  @media (min-width: 40rem) {
-    .ps-matches-when {
-      grid-column: auto;
-      flex-direction: column;
-    }
-  }
-  .ps-matches-time,
-  .ps-matches-court {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
+  .ps-matches-row:last-child {
+    border-bottom: 0;
   }
   .ps-matches-time {
-    font-weight: 700;
-    color: var(--ps-heading);
-  }
-  .ps-matches-context {
+    margin-bottom: 0.375rem;
+    text-align: center;
     font-size: var(--ps-text-small);
     color: var(--ps-fg-muted);
   }
-  .ps-matches-context a {
+  /* narrow (a phone, a court in the grid): the event on top, one side under the other, the games below */
+  .ps-matches-line {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .ps-matches-event {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5rem;
+    background: rgb(255 255 255 / 0.07);
+    font-size: var(--ps-text-small);
+    color: var(--ps-fg-muted);
+  }
+  .ps-matches-event a {
     font-weight: 700;
-    color: var(--ps-link);
   }
   .ps-matches-side {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
-    margin-top: 0.125rem;
-    font-weight: 600;
+    gap: 0.625rem;
+    padding-inline: 0.75rem;
     color: var(--ps-fg);
+  }
+  .ps-matches-side + .ps-matches-side {
+    padding-top: 0.375rem;
+    border-top: 1px dashed var(--ps-line);
+  }
+  .ps-matches-names {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ps-matches-name {
+    display: block;
+    line-height: 1.4;
   }
   .ps-matches-win {
     font-weight: 800;
     color: var(--ps-heading);
   }
-  .ps-matches-win svg {
-    color: var(--ps-link);
+  .ps-matches-tbd,
+  .ps-matches-seed {
+    font-weight: 400;
+    color: var(--ps-fg-muted);
+  }
+  .ps-matches-dot {
+    flex: none;
+    fill: var(--ps-volt);
+  }
+  .ps-matches-vs {
+    display: none;
   }
   .ps-matches-end {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.25rem;
-    text-align: right;
-  }
-  .ps-matches-video {
-    grid-column: 1 / -1;
-    order: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    padding: 0.125rem 0.75rem 0;
   }
   .ps-matches-score {
-    font-family: var(--ps-font-score);
-    font-size: 1.125rem;
-    font-weight: 700;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 0.875rem;
     white-space: nowrap;
+    color: var(--ps-fg-muted);
+  }
+  .ps-matches-gw {
+    font-weight: 800;
     color: var(--ps-heading);
   }
   .ps-matches-note {
@@ -328,5 +505,70 @@ const rounds = [...new Map(days.flatMap((d) => d.items).map((m) => [roundText(m)
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--ps-fg-muted);
+  }
+  /* wide: event | side - side | games, the two sides meeting in the middle */
+  @container (min-width: 44rem) {
+    .ps-matches-line {
+      grid-template-columns: 11rem minmax(0, 1fr) 1rem minmax(0, 1fr) 13.5rem;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .ps-matches-event {
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    .ps-matches-side,
+    .ps-matches-side + .ps-matches-side {
+      grid-row: 1;
+      padding: 0;
+      border: 0;
+    }
+    .ps-matches-side-a {
+      grid-column: 2;
+      flex-direction: row-reverse;
+      text-align: right;
+    }
+    .ps-matches-side-b {
+      grid-column: 4;
+    }
+    .ps-matches-vs {
+      display: block;
+      grid-row: 1;
+      grid-column: 3;
+      text-align: center;
+      color: var(--ps-fg-muted);
+    }
+    .ps-matches-end {
+      grid-row: 1;
+      grid-column: 5;
+      justify-content: flex-end;
+      padding: 0;
+    }
+    .ps-matches-score {
+      justify-content: flex-end;
+    }
+  }
+  /* the grid: courts side by side; many courts scroll inside the day, never the page */
+  .ps-matches[data-view='grid'] .ps-matches-courts {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(17rem, 1fr);
+    grid-auto-flow: column;
+    align-items: start;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+  }
+  @media print {
+    .ps-matches-dayhead,
+    .ps-matches-courthead {
+      break-after: avoid;
+    }
+    .ps-matches[data-view='grid'] .ps-matches-courts {
+      grid-auto-flow: row;
+      grid-template-columns: minmax(0, 1fr);
+      overflow: visible;
+    }
+    .ps-matches-dot {
+      fill: #000;
+    }
   }
 </style>

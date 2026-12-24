@@ -1,0 +1,96 @@
+---
+// Every draw of a tournament in one table (D-166): draw, size, type, stage and where it stands, in words as of the page's snapshot.
+// No names. On a phone type and stage stand under the name of the draw, so the table never scrolls sideways.
+import { drawRows } from '../../lib/competition/public/draw-list';
+import type { CompetitionEventPage } from '../../lib/competition/public/model';
+
+interface Props {
+  events: readonly CompetitionEventPage[];
+}
+const rows = drawRows(Astro.props.events);
+---
+<div class="ps-card ps-draws">
+  <table data-draws-table>
+    <caption class="sr-only">Draws</caption>
+    <thead>
+      <tr>
+        <th scope="col">Draw</th>
+        <th scope="col">Size</th>
+        <th scope="col" class="ps-draws-wide">Type</th>
+        <th scope="col" class="ps-draws-wide">Stage</th>
+        <th scope="col">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr data-draw={r.key}>
+          <th scope="row">
+            <a href={r.href}>{r.name}</a>
+            <span class="ps-draws-narrow">{r.type} · {r.stage}</span>
+          </th>
+          <td class="ps-num">{r.size || '–'}</td>
+          <td class="ps-draws-wide">{r.type}</td>
+          <td class="ps-draws-wide">{r.stage}</td>
+          <td class="ps-num">{r.status}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .ps-draws {
+    padding: 0.25rem 0;
+  }
+  .ps-draws table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .ps-draws th,
+  .ps-draws td {
+    padding: 0.75rem;
+    border-top: 1px solid var(--ps-line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .ps-draws th:first-child {
+    padding-left: 1.25rem;
+  }
+  .ps-draws th:last-child,
+  .ps-draws td:last-child {
+    padding-right: 1.25rem;
+  }
+  .ps-draws thead th {
+    border-top: 0;
+    font-size: var(--ps-text-small);
+    font-weight: 700;
+    color: var(--ps-fg-muted);
+  }
+  .ps-draws tbody th {
+    font-weight: 700;
+  }
+  .ps-draws tbody th a {
+    display: inline-block;
+    padding-block: 0.125rem;
+  }
+  .ps-draws tbody tr:hover {
+    background: rgb(255 255 255 / 0.04);
+  }
+  .ps-draws-narrow {
+    display: block;
+    font-size: var(--ps-text-small);
+    font-weight: 400;
+    color: var(--ps-fg-muted);
+  }
+  .ps-draws-wide {
+    display: none;
+  }
+  @media (min-width: 48rem) {
+    .ps-draws-wide {
+      display: table-cell;
+    }
+    .ps-draws-narrow {
+      display: none;
+    }
+  }
+</style>

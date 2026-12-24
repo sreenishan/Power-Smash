@@ -15,9 +15,11 @@
     const none = root.querySelector<HTMLElement>('[data-no-matches]');
     const value = (name: string): string => {
       const el = form.elements.namedItem(name);
-      return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value.trim() : '';
+      return el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof RadioNodeList ? el.value.trim() : '';
     };
+    const courts = Array.from(root.querySelectorAll<HTMLElement>('[data-match-court]'));
     const apply = (): void => {
+      root.dataset['view'] = value('view') || 'list';
       const name = value('name').toLowerCase().replace(/\s+/g, ' ');
       const day = value('day');
       const event = value('event');
@@ -36,6 +38,7 @@
         row.hidden = !ok;
         if (ok) shown += 1;
       }
+      for (const box of courts) box.hidden = !box.querySelector('[data-match]:not([hidden])');
       for (const day of daySections) day.hidden = !day.querySelector('[data-match]:not([hidden])');
       if (count) count.textContent = shown === rows.length ? `${rows.length} ${rows.length === 1 ? 'match' : 'matches'}` : `Showing ${shown} of ${rows.length} matches`;
       if (none) none.hidden = shown !== 0;
@@ -43,6 +46,12 @@
     form.addEventListener('input', apply);
     form.addEventListener('change', apply);
     form.addEventListener('submit', (e) => e.preventDefault());
+    // open on today (India date) when the tournament plays today; otherwise on all days
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const now = form.querySelector<HTMLInputElement>(`input[name="day"][value="${today}"]`);
+    if (now) now.checked = true;
+    apply();
+    form.querySelector('input[name="day"]:checked')?.parentElement?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
   for (const root of document.querySelectorAll<HTMLElement>('[data-match-list]')) setUp(root);
 </script>

@@ -1,0 +1,111 @@
+---
+// The Seeded entries tab of a tournament (D-166): the seeds of every event with a published draw, seed 1 first. Built only when there are
+// seeds (hasSeedsTab, like its tab). Names only through entryRows ("Protected player", D-012); a junior event is left out.
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Section from '../../../components/ui/Section.astro';
+import { entryRows } from '../../../components/competition/helpers';
+import { seededEvents } from '../../../lib/competition/public/draw-list';
+import { competitionSeedsPath } from '../../../lib/competition/public/paths';
+import { playerHref } from '../../../lib/competition/public/player-link';
+import { hasSeedsTab } from '../../../lib/competition/public/tabs';
+import TournamentHead from '../../../components/competition/TournamentHead.astro';
+import TournamentTabs from '../../../components/competition/TournamentTabs.astro';
+import TournamentStatusNotice from '../../../components/competition/TournamentStatusNotice.astro';
+import CompetitionSampleNotice from '../_parts/CompetitionSampleNotice.astro';
+import { loadCompetitionSite } from '../../../lib/competition/public/load';
+import { updatedText, type CompetitionTournamentPage } from '../../../lib/competition/public/model';
+import type { CompetitionSource } from '../../../lib/competition/public/provider';
+import { titleWithBrand } from '../../../lib/seo';
+
+export const getStaticPaths = (async () => {
+  const site = await loadCompetitionSite();
+  return site.tournaments.filter(hasSeedsTab).map((t) => ({ params: { tournament: t.slug }, props: { t, source: site.source, generatedAt: site.generatedAt } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  t: CompetitionTournamentPage;
+  source: CompetitionSource;
+  generatedAt: string;
+}
+const { t, source, generatedAt } = Astro.props;
+const updated = updatedText(generatedAt);
+const lists = seededEvents(t.events).map(({ event, entries }) => ({ event, rows: entryRows(entries) }));
+---
+<BaseLayout
+  title={titleWithBrand(`Seeded entries: ${t.name}`)}
+  description={`The seeds of every event of ${t.name}.`}
+  canonicalPath={competitionSeedsPath(t.slug)}
+  noindex={source === 'seed'}
+>
+  <CompetitionSampleNotice source={source} />
+  <TournamentHead t={t} page="Seeded entries" />
+  <TournamentTabs tournament={t} current="seeds" />
+  <TournamentStatusNotice status={t.status} />
+
+  <Section labelledBy="seeds-title" compact>
+    <h2 id="seeds-title" class="text-h3">Seeded entries</h2>
+    <div class="ps-seeds" data-seeded-entries>
+      {lists.map(({ event, rows }) => (
+        <section class="ps-card ps-seeds-card" aria-labelledby={`seeds-${event.code}`}>
+          <h3 id={`seeds-${event.code}`} class="ps-seeds-title"><a href={event.path}>{event.title}</a></h3>
+          <ul>
+            {rows.map((r) => (
+              <li>
+                <span class="ps-seeds-n ps-num"><span class="sr-only">Seed </span>{r.seedText.replace(/^\[|\]$/g, '')}</span>
+                <span class="min-w-0">
+                  {r.players.map((p) => {
+                    const href = playerHref(p.slug);
+                    return <span class="block">{href ? <a href={href}>{p.name}</a> : p.name}</span>;
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+    {updated && <p class="mt-6 text-small text-fg-muted ps-num" data-updated-note>{updated}.</p>}
+  </Section>
+</BaseLayout>
+
+<style>
+  .ps-seeds {
+    display: grid;
+    gap: 1.25rem;
+    align-items: start;
+    margin-top: 1.5rem;
+  }
+  @media (min-width: 40rem) {
+    .ps-seeds {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64rem) {
+    .ps-seeds {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ps-seeds-card {
+    min-width: 0;
+    padding: 1rem 1.25rem;
+  }
+  .ps-seeds-title {
+    padding-bottom: 0.625rem;
+    font-size: 1.0625rem;
+    line-height: 1.3;
+  }
+  .ps-seeds li {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    padding-block: 0.5rem;
+    border-top: 1px solid var(--ps-line);
+    font-weight: 600;
+    color: var(--ps-heading);
+    overflow-wrap: anywhere;
+  }
+  .ps-seeds-n {
+    font-weight: 800;
+    color: var(--ps-fg-muted);
+  }
+</style>

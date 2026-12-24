@@ -1,0 +1,39 @@
+---
+// A titled card of the tournament Overview (D-166). The `action` slot sits beside the title.
+interface Props {
+  id: string;
+  title: string;
+}
+const { id, title } = Astro.props;
+---
+<section class="ps-card ps-panel" aria-labelledby={id}>
+  <div class="ps-panel-head">
+    <h2 id={id}>{title}</h2>
+    <slot name="action" />
+  </div>
+  <div class="ps-panel-body"><slot /></div>
+</section>
+
+<style>
+  .ps-panel {
+    min-width: 0;
+    padding: 0;
+  }
+  .ps-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--ps-line);
+  }
+  .ps-panel-head h2 {
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+  .ps-panel-body {
+    padding: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+</style>
