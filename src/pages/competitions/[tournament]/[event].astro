@@ -96,9 +96,10 @@ const showResults = results.length > 0 || inGroups.size === 0;
   </TournamentHead>
   <TournamentTabs tournament={t} current="draws" within />
   <TournamentStatusNotice status={t.status} />
-  {e.rulesetWords && (
-    <div class="ps-container pt-6">
-      <p class="max-w-3xl text-fg-muted" data-event-rules><strong class="text-heading">Scoring:</strong> {e.rulesetWords}</p>
+  {(e.rulesetWords || e.feeText) && (
+    <div class="ps-container grid gap-2 pt-6">
+      {e.feeText && <p class="max-w-3xl text-fg-muted ps-num" data-event-fee><strong class="text-heading">Entry fee:</strong> {e.feeText}</p>}
+      {e.rulesetWords && <p class="max-w-3xl text-fg-muted" data-event-rules><strong class="text-heading">Scoring:</strong> {e.rulesetWords}</p>}
     </div>
   )}
 

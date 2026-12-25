@@ -34,6 +34,7 @@ import { absoluteUrl } from '../../urls';
 import { sportsEventJsonLd } from '../../jsonld';
 import { BYE, applyResult, createBracket, type Bracket, type Slot } from '../brackets';
 import { validateRuleset, type Ruleset } from '../scoring';
+import { eventFeeText, validFee } from './fees';
 import { rulesetWords } from '../scoring/presets';
 import type { GameScore, MatchStatus, RoundCode, Side } from '../types';
 import type {
@@ -146,6 +147,9 @@ export interface CompetitionEventPage {
   rulesetWords: string | null;
   /** Entries in the published draw, or the number of confirmed entries before it; null when not known. */
   entryCount: number | null;
+  /** D-170: the event's own entry fee, "₹800 per player" or "₹1,200 per pair", and in paise; null when none is set. */
+  feeText: string | null;
+  feePaise: number | null;
   status: 'open' | 'closed';
   /** Every player in this event is protected (junior or unrecognised event): the page says so once, plainly. */
   junior: boolean;
@@ -729,6 +733,7 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
 
   const rulesOf = tournamentRulesById(raw.tournamentRules);
   const countOf = new Map((raw.entryCounts ?? []).filter((c) => Number.isInteger(c.confirmed_entries) && c.confirmed_entries >= 0).map((c) => [c.event_id, c.confirmed_entries]));
+  const feeOf = new Map((raw.eventFees ?? []).filter((f) => validFee(f.entry_fee_paise)).map((f) => [f.event_id, f.entry_fee_paise]));
   const videos = new Map((raw.matchVideos ?? []).map((v) => [v.match_id, v]));
   const people = new Map((raw.publicPlayers ?? []).map((p) => [`${p.entry_id}|${p.player_position}`, p]));
   const clubs = new Map((raw.entryClubs ?? []).map((c) => [c.entry_id, c]));
@@ -799,6 +804,8 @@ export function buildCompetitionSite(raw: RawCompetitionData, opts: { source: Co
       formatText: FORMAT_TEXT[e.format] ?? e.format,
       rulesetWords: wordsOfRuleset(e.ruleset),
       entryCount: draw !== undefined ? parts.entries.length : (countOf.get(e.id) ?? null),
+      feeText: eventFeeText(e.category, feeOf.get(e.id) ?? null),
+      feePaise: feeOf.get(e.id) ?? null,
       status: e.status,
       junior: eventIsJunior({ category: e.category, ageGroup: e.age_group, isJunior: e.is_junior }),
       drawPublished: draw !== undefined,

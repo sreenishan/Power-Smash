@@ -16,6 +16,7 @@ import Panel from '../../../components/competition/Panel.astro';
 import TournamentHead from '../../../components/competition/TournamentHead.astro';
 import TournamentSummary from '../../../components/competition/TournamentSummary.astro';
 import { sideName } from '../../../components/competition/helpers';
+import { everyEventHasFee } from '../../../lib/competition/public/fees';
 import { levelText, milestones, phaseBadge, registrationOpen, tournamentsByYear } from '../../../lib/competition/public/overview';
 import SectionHeading from '../../../components/ui/SectionHeading.astro';
 import CompetitionSampleNotice from './CompetitionSampleNotice.astro';
@@ -67,6 +68,7 @@ const address = [text(t.city), text(t.district)].filter((x, i, all) => x !== '' 
 const mapUrl = venue ? tournamentMapUrl({ venue, city: text(t.city) || null, district: text(t.district) || null }) : null;
 // the events under their age group, as short codes that link to the event
 const ages = [...new Set(t.events.map((e) => e.ageGroup))].sort((x, y) => Number(x !== null) - Number(y !== null)).map((age) => ({ label: age === null ? 'Open' : (ageGroupLabel(age) ?? age), events: t.events.filter((e) => e.ageGroup === age) }));
+const withFee = t.events.filter((e) => e.feeText !== null);
 const site = await loadCompetitionSite();
 const OTHERS = 12;
 const all = [...site.tournaments, ...site.listOnly];
@@ -127,10 +129,16 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
               ))}
             </dd>
           </div>
+          {withFee.length > 0 && (
+            <div data-tournament-fees>
+              <dt>Entry fee</dt>
+              <dd><ul class="grid gap-1">{withFee.map((e) => <li class="ps-num">{e.title}: {e.feeText}</li>)}</ul></dd>
+            </div>
+          )}
         </dl>
       </Panel>
 
-      {t.details && <OrganizerDetails closed={!canRegister} details={t.details} name={t.name} headingId="organizer-title" />}
+      {t.details && <OrganizerDetails closed={!canRegister} hideFee={everyEventHasFee(t.events)} details={t.details} name={t.name} headingId="organizer-title" />}
 
       {others.length > 0 && (
         <Panel id="others-title" title="Other tournaments on Power Smash">

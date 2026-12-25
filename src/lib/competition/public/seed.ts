@@ -38,7 +38,7 @@ import type {
   PublicCompetitionMatchGame,
   PublicCompetitionRanking,
 } from '../db';
-import type { CompetitionEventRow, CompetitionProvider, CompetitionTournamentRow, EntryClubRow, EntryCountRow, MatchVideoRow, PublicPlayerRow, RawCompetitionData, TournamentRulesRow } from './provider';
+import type { CompetitionEventRow, CompetitionProvider, CompetitionTournamentRow, EntryClubRow, EntryCountRow, EventFeeRow, MatchVideoRow, PublicPlayerRow, RawCompetitionData, TournamentRulesRow } from './provider';
 
 export const SEED_GENERATED_AT = '2026-10-30T06:30:00.000Z';
 
@@ -354,6 +354,14 @@ export const SEED_ENTRY_COUNTS: readonly EntryCountRow[] = [
   { event_id: 'ce-nmd', confirmed_entries: 4 },
 ];
 
+/** Made-up fees (D-170): different per event, one junior event with a fee, and one event (ce-xd) without. */
+export const SEED_EVENT_FEES: readonly EventFeeRow[] = [
+  { event_id: 'ce-ms', entry_fee_paise: 50_000 },
+  { event_id: 'ce-bs', entry_fee_paise: 30_000 },
+  { event_id: 'ce-nms', entry_fee_paise: 50_000 },
+  { event_id: 'ce-nmd', entry_fee_paise: 120_000 },
+];
+
 const person = (entry_id: string, player_position: number, player_slug: string, display_name: string, district: string | null, academy: string | null = null, bio: string | null = null): PublicPlayerRow => ({ entry_id, player_position, player_slug, display_name, district, academy, bio });
 /** Players with a page (D-159). The last two rows are deliberately leaky (a junior event, a masked pair); the page model must drop them. */
 export const SEED_PUBLIC_PLAYERS: readonly PublicPlayerRow[] = [
@@ -382,6 +390,7 @@ export function seedCompetitionData(): RawCompetitionData {
     tournamentRules: SEED_TOURNAMENT_RULES,
     entryCounts: SEED_ENTRY_COUNTS,
     publicPlayers: SEED_PUBLIC_PLAYERS,
+    eventFees: SEED_EVENT_FEES,
     generatedAt: SEED_GENERATED_AT,
   };
 }

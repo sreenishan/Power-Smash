@@ -78,6 +78,8 @@ export interface RawCompetitionData {
   tournamentRules?: readonly TournamentRulesRow[];
   /** D-159: how many confirmed entries an event has, a number only (api.public_competition_entry_counts, 0037). */
   entryCounts?: readonly EntryCountRow[];
+  /** D-170: the entry fee of an event (api.public_competition_event_fees, 0039); no row = no fee is shown. */
+  eventFees?: readonly EventFeeRow[];
   /** D-159: players with a public page (api.public_competition_players, 0037); no row while the owner's switch is off. */
   publicPlayers?: readonly PublicPlayerRow[];
   /** Instant (ISO 8601) the snapshot was taken. Injected, never read from a clock inside the model. */
@@ -129,6 +131,14 @@ export interface EntryCountRow {
   confirmed_entries: number;
 }
 export const ENTRY_COUNT_COLUMNS = ['event_id', 'confirmed_entries'] as const satisfies readonly (keyof EntryCountRow)[];
+
+/** One row of api.public_competition_event_fees (0039, D-170). */
+export interface EventFeeRow {
+  event_id: string;
+  /** Integer paise, for one entry (a player, or a pair). */
+  entry_fee_paise: number;
+}
+export const EVENT_FEE_COLUMNS = ['event_id', 'entry_fee_paise'] as const satisfies readonly (keyof EventFeeRow)[];
 
 /** One row of api.public_competition_players (0037): one named player of one entry in a published draw. */
 export interface PublicPlayerRow {
