@@ -2,6 +2,7 @@
 // injected fetch and clock, so it is testable. Returns null when the backend is not configured: the route then answers 503 and
 // nothing is ever served from a guess.
 import { createJwksKeySource } from './auth';
+import { OWNER_CODE_REQUIRED } from './policy';
 import { organizerAccountsEnabled } from './accounts/access';
 import { createSupabaseRoleLookup, createSupabaseScopeDeps } from './accounts/supabase-backend';
 import { createGoTrueAdmin } from './gotrue';
@@ -142,6 +143,7 @@ export function buildAdminDeps(
       },
       roles,
       editorsEnabled: env.ADMIN_EDITORS_ENABLED === 'true',
+      ownerPasswordOnly: !OWNER_CODE_REQUIRED,
       organizerAccountsEnabled: organizersOn,
     },
     scope: organizersOn ? createSupabaseScopeDeps({ select }) : null,

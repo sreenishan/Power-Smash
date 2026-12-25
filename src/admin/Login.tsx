@@ -1,4 +1,4 @@
-// Sign-in: email + password, then the authenticator code (TOTP). Until a verified factor exists the owner enrols one first.
+// Sign-in: email + password, then the authenticator code (TOTP) unless the server says the password is enough (D-169). Until a verified factor exists the owner enrols one first.
 // The owner enrols TWO factors (phone plus a second device, D-006): after the first, the screen offers a second.
 import { useState, type ReactElement } from 'react';
 import { qrMatrix } from '../lib/qr';
@@ -9,6 +9,8 @@ export interface LoginApi {
   signIn(email: string, password: string): Promise<{ ok: true; session: AuthSession } | { ok: false; message: string }>;
   verify(session: AuthSession, factorId: string, code: string): Promise<{ ok: true; session: AuthSession } | { ok: false; message: string }>;
   enrol(session: AuthSession, name: string): Promise<{ ok: true; enrolment: Enrolment } | { ok: false; message: string }>;
+  /** D-169: asks the server whether this password-only session may already work (the owner, while the code is switched off). */
+  passwordIsEnough(session: AuthSession): Promise<boolean>;
   factorsOf(session: AuthSession): { id: string }[];
 }
 
@@ -58,6 +60,7 @@ export function Login({ api, onSignedIn }: { api: LoginApi; onSignedIn: (s: Auth
       if (!r.ok) return setMessage(r.message);
       setSession(r.session);
       setPassword('');
+      if (await api.passwordIsEnough(r.session)) return onSignedIn(r.session);
       const first = api.factorsOf(r.session)[0];
       if (first) {
         setFactorId(first.id);

@@ -44,7 +44,7 @@ If a table row and the live site ever disagree, the live site is right: tell Cla
 You use three things on your phone.
 
 1. **Telegram.** A private alert arrives when someone sends a form. The alert is deliberately bare: the kind of enquiry, a reference such as `PS-2026-...`, the first name or initial, the page it came from, and a pointer to the lead (D-045). It has **no phone number**. That is on purpose; do not switch it on without the lawyer (see "What never to do"). **NOT LIVE YET.**
-2. **The admin console** at `/admin/`. Bottom bar: Home, Enquiries, Videos, Players, More. More lists Tournaments, Sponsors, Prices, Posters, Settings (D-091). Sign-in is your email, your password and a code from your authenticator app (D-086). Reloading the page signs you out on purpose; nothing is stored in the browser. **NOT LIVE YET** (today it shows made-up data).
+2. **The admin console** at `/admin/`. Bottom bar: Home, Enquiries, Videos, Players, More. More lists Tournaments, Sponsors, Prices, Posters, Settings (D-091). Sign-in is your email and your password. The code from your authenticator app is switched off for now, at your request (D-169); it can be switched on again with one setting. Reloading the page signs you out on purpose; nothing is stored in the browser. **NOT LIVE YET** (today it shows made-up data).
 3. **WhatsApp Business.** Where customers talk to you.
 
 ![Admin Home screen on a phone, made-up data](guide/admin-dashboard.png)

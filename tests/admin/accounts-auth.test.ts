@@ -7,6 +7,7 @@ import {
   authorizeEnrolCheck,
   authorizeEnrolCheckPlatform,
   authorizePlatform,
+  authorizeSessionRole,
   isPlatformActionAllowed,
   type PlatformAuthDeps,
 } from '../../src/lib/admin/auth';
@@ -118,6 +119,41 @@ describe('authorizePlatform', () => {
     const legacy = authDeps(k, { roles: async (id) => (rows[id]?.role === 'owner' ? 'owner' : null) });
     expect(await authorizeAdmin(req(await signToken(k, { sub: ORG_ID })), 'competition.event', legacy)).toEqual({ ok: false, status: 403, code: 'forbidden' });
     expect(await authorizeEnrolCheck(req(await signToken(k, { sub: ORG_ID, aal: 'aal1' })), legacy)).toEqual({ ok: false, status: 403, code: 'forbidden' });
+  });
+});
+
+describe('the owner without the authenticator code (D-169)', () => {
+  const off = { ownerPasswordOnly: true, editorsEnabled: true };
+  const no = { ok: false, status: 403, code: 'forbidden' };
+  it('switched off: the owner works with the password only; every other role still needs the code', async () => {
+    const k = await makeKeys();
+    const at = async (sub: string) => req(await signToken(k, { sub, aal: 'aal1' }));
+    const owner = { ok: true, actor: { userId: OWNER_ID, role: 'owner' } };
+    expect(await authorizePlatform(await at(OWNER_ID), 'players.merge', deps(k, off))).toEqual(owner);
+    expect(await authorizeSessionRole(await at(OWNER_ID), deps(k, off))).toEqual(owner);
+    expect(await authorizeAdmin(await at(OWNER_ID), 'dashboard', authDeps(k, off))).toEqual(owner);
+    for (const sub of [EDITOR_ID, ORG_ID, SCO_ID, ENDED_ID, STRANGER_ID]) {
+      expect(await authorizePlatform(await at(sub), 'competition.event', deps(k, off)), sub).toEqual(no);
+      expect(await authorizeSessionRole(await at(sub), deps(k, off)), sub).toEqual(no);
+    }
+    expect(await authorizeAdmin(await at(EDITOR_ID), 'dashboard', authDeps(k, off))).toEqual(no);
+  });
+  it('a bad, expired or missing token is refused all the same, and an unknown level is not a password-only one', async () => {
+    const k = await makeKeys();
+    const other = await makeKeys();
+    const d = deps(k, off);
+    expect(await authorizePlatform(req(null), 'dashboard', d)).toMatchObject({ status: 401 });
+    expect(await authorizePlatform(req(await signToken(other, { aal: 'aal1' })), 'dashboard', d)).toMatchObject({ status: 401 });
+    expect(await authorizePlatform(req(await signToken(k, { aal: 'aal1', expiresInSec: -60 })), 'dashboard', d)).toMatchObject({ status: 401 });
+    expect(await authorizePlatform(req(await signToken(k, { aal: 'aal9' })), 'dashboard', d)).toEqual(no);
+  });
+  it('switched on, or not said: the owner needs the code', async () => {
+    const k = await makeKeys();
+    for (const over of [{}, { ownerPasswordOnly: false }]) {
+      const r = req(await signToken(k, { aal: 'aal1' }));
+      expect(await authorizePlatform(r, 'dashboard', deps(k, over))).toEqual(no);
+      expect(await authorizeSessionRole(r, deps(k, over))).toEqual(no);
+    }
   });
 });
 

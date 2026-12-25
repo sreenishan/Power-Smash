@@ -1,7 +1,8 @@
 // Admin auth guard (D-006, D-007), pure and injectable: no Worker globals, no network of its own.
 //   1. Bearer JWT verified with `jose` against an injected key source (the project's JWKS in production, a local key in tests):
 //      signature, `iss`, `aud`, `exp` (and `nbf`), asymmetric algorithms only (no HS256: the project secret is never a verifier).
-//   2. `aal` claim must be exactly `aal2` for EVERY privileged route (D-006).
+//   2. `aal` claim must be exactly `aal2` for EVERY privileged route (D-006). One exception, and only while the owner's switch
+//      OWNER_CODE_REQUIRED (policy.ts, D-169) is off: the owner may work at `aal1` (password only). Every other role still needs aal2.
 //   3. Role comes ONLY from the `profiles` lookup (injected), never from JWT metadata. Editors are disabled by D-007.
 //   4. Failures return generic bodies: 401 `unauthorized`, 403 `forbidden`; the reason is never revealed to the caller.
 import { importJWK, jwtVerify, type JWK, type JWTVerifyGetKey, type CryptoKey, type KeyObject } from 'jose';
@@ -29,6 +30,8 @@ export interface AuthDeps {
   jwt: JwtConfig;
   roles: RoleLookup;
   editorsEnabled: boolean;
+  /** D-169: true lets the OWNER in without the authenticator code. Absent = the code is required, as for everyone else. */
+  ownerPasswordOnly?: boolean;
 }
 
 export type JwtFailure = 'missing' | 'invalid' | 'expired' | 'wrong_issuer' | 'wrong_audience' | 'bad_claims' | 'not_aal2';
@@ -77,19 +80,23 @@ export async function verifyAdminJwt(token: string | null, cfg: JwtConfig): Prom
   }
 }
 
+/** Refused before the role lookup: no code, and nobody may skip it (or the claim is not a level we know). */
+const levelRefused = (aal: string, deps: { ownerPasswordOnly?: boolean }): boolean => aal !== 'aal2' && !(aal === 'aal1' && deps.ownerPasswordOnly === true);
+
 export type AuthDecision = { ok: true; actor: Actor } | { ok: false; status: 401 | 403 | 503; code: 'unauthorized' | 'forbidden' | 'unavailable' };
 
 /** The whole guard for one privileged action. Order: token, aal2, role lookup, policy. Fails closed. */
 export async function authorizeAdmin(request: Request, action: AdminActionName, deps: AuthDeps): Promise<AuthDecision> {
   const verified = await verifyAdminJwt(bearerToken(request), deps.jwt);
   if (!verified.ok) return { ok: false, status: 401, code: 'unauthorized' };
-  if (verified.aal !== 'aal2') return { ok: false, status: 403, code: 'forbidden' };
+  if (levelRefused(verified.aal, deps)) return { ok: false, status: 403, code: 'forbidden' };
   let role: AdminRole | null;
   try {
     role = await deps.roles(verified.userId);
   } catch {
     return { ok: false, status: 503, code: 'unavailable' };
   }
+  if (verified.aal !== 'aal2' && role !== 'owner') return { ok: false, status: 403, code: 'forbidden' };
   if (role !== 'owner' && role !== 'editor') return { ok: false, status: 403, code: 'forbidden' };
   if (!isActionAllowed(role, action, { editorsEnabled: deps.editorsEnabled })) return { ok: false, status: 403, code: 'forbidden' };
   return { ok: true, actor: { userId: verified.userId, role } };
@@ -166,6 +173,8 @@ export interface PlatformAuthDeps {
   /** profiles.role, null for no row, an unknown role or an ended account (accounts/access.ts roleFromProfileRow). */
   roles: PlatformRoleLookup;
   editorsEnabled: boolean;
+  /** D-169: as in AuthDeps; never applies to an editor, organizer or scorer. */
+  ownerPasswordOnly?: boolean;
   /** ORGANIZER_ACCOUNTS_ENABLED exactly 'true' (runtime-env). false = organizers and scorers are refused everywhere, at aal1 too. */
   organizerAccountsEnabled: boolean;
 }
@@ -184,13 +193,14 @@ export function isPlatformActionAllowed(role: PlatformRole | null, action: strin
 export async function authorizePlatform(request: Request, action: string, deps: PlatformAuthDeps): Promise<PlatformAuthDecision> {
   const verified = await verifyAdminJwt(bearerToken(request), deps.jwt);
   if (!verified.ok) return { ok: false, status: 401, code: 'unauthorized' };
-  if (verified.aal !== 'aal2') return { ok: false, status: 403, code: 'forbidden' };
+  if (levelRefused(verified.aal, deps)) return { ok: false, status: 403, code: 'forbidden' };
   let role: PlatformRole | null;
   try {
     role = await deps.roles(verified.userId);
   } catch {
     return { ok: false, status: 503, code: 'unavailable' };
   }
+  if (verified.aal !== 'aal2' && role !== 'owner') return { ok: false, status: 403, code: 'forbidden' };
   if (!isPlatformActionAllowed(role, action, { editorsEnabled: deps.editorsEnabled, organizerAccountsEnabled: deps.organizerAccountsEnabled })) {
     return { ok: false, status: 403, code: 'forbidden' };
   }
@@ -222,13 +232,14 @@ export async function authorizeEnrolCheckPlatform(request: Request, deps: Platfo
 export async function authorizeSessionRole(request: Request, deps: PlatformAuthDeps): Promise<PlatformAuthDecision> {
   const verified = await verifyAdminJwt(bearerToken(request), deps.jwt);
   if (!verified.ok) return { ok: false, status: 401, code: 'unauthorized' };
-  if (verified.aal !== 'aal2') return { ok: false, status: 403, code: 'forbidden' };
+  if (levelRefused(verified.aal, deps)) return { ok: false, status: 403, code: 'forbidden' };
   let role: PlatformRole | null;
   try {
     role = await deps.roles(verified.userId);
   } catch {
     return { ok: false, status: 503, code: 'unavailable' };
   }
+  if (verified.aal !== 'aal2' && role !== 'owner') return { ok: false, status: 403, code: 'forbidden' };
   const usable = role === 'owner' || (role === 'editor' && deps.editorsEnabled) || (isScopedRole(role) && deps.organizerAccountsEnabled);
   if (!usable || role === null) return { ok: false, status: 403, code: 'forbidden' };
   return { ok: true, actor: { userId: verified.userId, role } };

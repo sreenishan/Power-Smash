@@ -41,7 +41,7 @@ export async function canEnrolTotp(opts: { baseUrl?: string; token: string; fetc
 }
 
 /**
- * D-108: which role this (aal2) session has, so the app shows the right areas. null = no usable role (or no answer): the app then signs
+ * D-108: which role this session has (aal2, or the owner's password-only session while D-169 allows it), so the app shows the right areas. null = no usable role (or no answer): the app then signs
  * out. The server decides every action again; this only chooses what to show.
  */
 export async function sessionRole(opts: { baseUrl?: string; token: string; fetch: typeof fetch }): Promise<'owner' | 'editor' | 'organizer' | 'scorer' | null> {
