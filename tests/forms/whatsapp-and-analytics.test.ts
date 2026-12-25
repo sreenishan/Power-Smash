@@ -59,13 +59,33 @@ describe('fallback text (when sending failed): no personal data beyond the visit
     }
   });
 
-  it('includes the event and the typed message so the owner can pick it up', () => {
+  it('includes the event, the coverage needs and the typed message so the owner can pick it up', () => {
     const form = forms.coverage!;
     const text = decoded(fallbackLink(NUMBER, 'coverage', fallbackSummary(form, fullValues.coverage!)));
-    expect(text).toContain('Tournament name: Sample Open 2027');
-    expect(text).toContain('First day of the tournament: 10 February 2027');
-    expect(text).toContain('Package: Essential');
-    expect(text).toContain('My message: Please call after 6 pm.');
+    expect(text.split('\n')).toEqual([
+      'Hi Power Smash, I tried to send a coverage enquiry on your website but it did not go through.',
+      'Tournament or event name: Sample Open 2027',
+      'Tournament location: Sample Indoor Stadium, Sampletown',
+      'First day: 10 February 2027',
+      'Last day (if more than one day): 11 February 2027',
+      'Expected coverage days: 2',
+      'Required coverage: Finals, Highlights',
+      'My message: Please call after 6 pm.',
+    ]);
+  });
+
+  it('a tick-box group lists the NAMES of the ticked options only, never a value the page did not offer', () => {
+    const summary = fallbackSummary(forms.coverage!, { ...fullValues.coverage!, serviceKeys: ['reels', 'call me on 9876543210', 'other'] });
+    expect(summary.choices).toContain('Required coverage: Reels and Shorts, Other');
+    expect(fallbackSummary(forms.coverage!, { ...fullValues.coverage!, serviceKeys: [] }).choices.join(' ')).not.toContain('Required coverage');
+  });
+
+  it('the coverage texts say "enquiry", never "booking"', () => {
+    expect(KIND_LABEL.coverage).toBe('coverage enquiry');
+    expect(confirmationText('coverage', 'PS-2027-7K3QDM')).toBe('Hi Power Smash, I just sent a coverage enquiry on your website. My reference is PS-2027-7K3QDM.');
+    for (const text of [confirmationText('coverage', 'PS-2027-7K3QDM'), fallbackText('coverage', { choices: [] }), askText('coverage')]) {
+      expect(text).not.toMatch(/booking/i);
+    }
   });
 
   it('no summary field in any form is personal data (name, phone, email, organisation, company, organizer, link)', () => {

@@ -1,0 +1,42 @@
+---
+// The closing call to action (D-173): a cinematic gold-lit band with the owner's brief wording by default, a gold button and WhatsApp.
+import { ROUTES } from '../../lib/urls';
+import CtaLink from './CtaLink.astro';
+import WhatsAppButton from '../site/WhatsAppButton.astro';
+
+interface Props {
+  id?: string;
+  title?: string;
+  text?: string;
+  buttonLabel?: string;
+  buttonHref?: string;
+  whatsappText?: string;
+  source?: string;
+}
+const {
+  id = 'closing-cta-title',
+  title = 'Planning a badminton tournament?',
+  text = 'Let Power Smash capture the action and help more people discover your academy, court, and players.',
+  buttonLabel = 'Contact Power Smash',
+  buttonHref = ROUTES.contact,
+  whatsappText = 'Hi Power Smash, I am planning a badminton tournament and would like to talk about coverage.',
+  source = 'closing-cta',
+} = Astro.props;
+---
+<section aria-labelledby={id} class="ps-band ps-band-tight">
+  <div class="ps-container">
+    <div class="ps-cta-band ps-reveal">
+      <div class="ps-cta-band-grid">
+        <div>
+          <p class="ps-kicker">Tournament coverage</p>
+          <h2 id={id} class="mt-4">{title}</h2>
+          <p>{text}</p>
+        </div>
+        <div class="ps-actions">
+          <CtaLink href={buttonHref}>{buttonLabel}</CtaLink>
+          <WhatsAppButton text={whatsappText} label="Chat on WhatsApp" variant="quiet" size="lg" source={source} />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

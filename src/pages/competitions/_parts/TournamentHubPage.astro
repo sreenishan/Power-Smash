@@ -124,7 +124,8 @@ const shareText = `${t.name}: draws and results on Power Smash ${absoluteUrl(t.p
               {ages.map((g) => (
                 <span class="ps-overview-age">
                   <span class="ps-chip">{g.label}</span>
-                  {g.events.map((e) => <a class="ps-overview-code" href={e.path} aria-label={e.title}>{e.category}</a>)}
+                  {/* the visible code starts the accessible name (WCAG 2.5.3 label in name), the full event name follows for screen readers */}
+                  {g.events.map((e) => <a class="ps-overview-code" href={e.path}>{e.category}<span class="sr-only"> ({e.title})</span></a>)}
                 </span>
               ))}
             </dd>

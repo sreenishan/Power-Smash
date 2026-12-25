@@ -5,7 +5,7 @@ import { robotsTxt } from '../lib/seo';
 import { robotsSitemapUrl } from '../lib/wiring/robots';
 
 // robots.txt (hard rule 9): Disallow everything unless PUBLIC_ALLOW_INDEXING is exactly "true" at build time.
-// Prerendered, so the text is fixed at build. The sitemap line appears only when indexing is allowed AND features.archivePages is true.
+// Prerendered, so the text is fixed at build. The sitemap line appears whenever indexing is allowed (src/lib/wiring/robots.ts, D-173).
 export const prerender = true;
 
 export const GET: APIRoute = ({ site }) =>

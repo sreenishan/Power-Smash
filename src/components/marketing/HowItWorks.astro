@@ -1,0 +1,21 @@
+---
+// How an enquiry becomes coverage (D-173): three honest steps. No turnaround time is promised (the owner has not confirmed one), and
+// the booking is confirmed only after the conversation (the owner's brief: an enquiry is never a confirmed booking).
+interface Props {
+  compact?: boolean;
+}
+const { compact = false } = Astro.props;
+const steps = [
+  { title: 'Send your details', text: 'Tell us your tournament, location, dates and the coverage you need, on the form or on WhatsApp.' },
+  { title: 'We confirm the estimate', text: 'We talk through the distance, the days and the coverage, then confirm the charges with you.' },
+  { title: 'We film and share', text: 'We cover your event and publish the videos on the Power Smash channels for your players to share.' },
+];
+---
+<ol class:list={['ps-steps', compact && 'ps-steps-compact']}>
+  {steps.map((s) => (
+    <li class="ps-step ps-reveal">
+      <h3>{s.title}</h3>
+      <p>{s.text}</p>
+    </li>
+  ))}
+</ol>

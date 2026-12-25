@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONSENT } from '../../src/content/consent';
 import {
+  COVERAGE_NEEDS,
   FIELD_ERROR_CODES,
   LEAD_ERROR_CODES,
   LEAD_KINDS,
@@ -10,6 +11,7 @@ import {
   type CoverageLeadRequest,
   type TournamentSubmissionLeadRequest,
 } from '../../src/lib/contracts/lead';
+import { payloadOf } from '../../src/lib/leads/store';
 import { coverageBody, NOW, validUuid } from './helpers';
 
 // The start-date window (R-DATE) depends on the clock: every check here uses the fixed test clock.
@@ -208,12 +210,13 @@ describe('normalisation', () => {
   });
 
   it('lists are deduplicated, slugs lower-cased, items checked', () => {
-    const r = validate({ ...bodies.coverage, categories: ['U13 Boys Singles', 'U13 Boys Singles', 'U15 Girls Doubles'], addOns: ['Extra-Court', 'extra-court'], serviceKeys: ['live_stream'] });
+    const r = validate({ ...bodies.coverage, categories: ['U13 Boys Singles', 'U13 Boys Singles', 'U15 Girls Doubles'], addOns: ['Extra-Court', 'extra-court'], serviceKeys: ['finals', 'highlights'] });
     expect(r.ok).toBe(true);
     if (r.ok) {
       const d = r.data as CoverageLeadRequest;
       expect(d.categories).toEqual(['U13 Boys Singles', 'U15 Girls Doubles']);
       expect(d.addOns).toEqual(['extra-court']);
+      expect(d.serviceKeys).toEqual(['finals', 'highlights']);
     }
     expect(errorsOf({ ...bodies.coverage, addOns: ['has space'] })).toEqual({ addOns: 'invalid' });
     expect(errorsOf({ ...bodies.coverage, categories: Array.from({ length: LEAD_LIMITS.listItems.max + 1 }, (_, i) => `c${i}`) })).toEqual({ categories: 'too_long' });
@@ -356,6 +359,52 @@ describe('consent, token, key, honeypot', () => {
   it('the honeypot field passes validation (the handler decides what to do with it)', () => {
     const r = validate({ ...bodies.coverage, website: 'http://spam.example' });
     expect(r.ok && r.data.website).toBe('http://spam.example');
+  });
+});
+
+describe('coverage enquiry (owner brief 2026-12): the coverage needs are an allow-list', () => {
+  it('every COVERAGE_NEEDS value is accepted, alone or all together, in the order sent', () => {
+    expect([...COVERAGE_NEEDS]).toEqual(['full_tournament', 'finals', 'semifinals', 'quarterfinals', 'highlights', 'reels', 'other']);
+    for (const need of COVERAGE_NEEDS) {
+      const r = validate({ ...bodies.coverage, serviceKeys: [need] });
+      expect(r.ok && (r.data as CoverageLeadRequest).serviceKeys, need).toEqual([need]);
+    }
+    const all = validate({ ...bodies.coverage, serviceKeys: [...COVERAGE_NEEDS].reverse() });
+    expect(all.ok && (all.data as CoverageLeadRequest).serviceKeys).toEqual([...COVERAGE_NEEDS].reverse());
+  });
+
+  it('optional for the server: absent or an empty list is fine (stored as absent)', () => {
+    for (const serviceKeys of [undefined, []]) {
+      const r = validate({ ...bodies.coverage, serviceKeys });
+      expect(r.ok).toBe(true);
+      if (r.ok) expect((r.data as CoverageLeadRequest).serviceKeys).toBeUndefined();
+    }
+  });
+
+  it('refuses a value that is not on the list (exact spelling), a value sent twice, more than seven, and anything that is not a list of text', () => {
+    for (const bad of [['live_stream'], ['Finals'], [' finals'], ['finals', 'semi-finals']]) {
+      const e = errorsOf({ ...bodies.coverage, serviceKeys: bad }) ?? {};
+      expect(Object.keys(e), JSON.stringify(bad)).toHaveLength(1);
+      expect(Object.keys(e)[0], JSON.stringify(bad)).toMatch(/^serviceKeys(\.\d+)?$/);
+      expect(Object.values(e)[0], JSON.stringify(bad)).toBe('invalid');
+    }
+    expect(errorsOf({ ...bodies.coverage, serviceKeys: ['finals', 'finals'] })).toEqual({ serviceKeys: 'invalid' });
+    expect(errorsOf({ ...bodies.coverage, serviceKeys: [...COVERAGE_NEEDS, 'finals'] })).toEqual({ serviceKeys: 'too_long' });
+    expect(errorsOf({ ...bodies.coverage, serviceKeys: 'finals' })).toEqual({ serviceKeys: 'invalid' });
+    expect(errorsOf({ ...bodies.coverage, serviceKeys: [1] })).toEqual({ 'serviceKeys.0': 'invalid' });
+  });
+
+  it('what the new form sends passes, and lands in the stored payload with the event details', () => {
+    const r = validate(coverageBody({ district: undefined, venue: 'Sample Indoor Stadium, Sampletown', endDate: '2027-06-16', matchDays: '2', serviceKeys: ['semifinals', 'finals', 'other'], filmingPermission: 'no', notes: 'We also want a drone shot.' }));
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    if (r.ok) expect(payloadOf(r.data)).toEqual({ eventName: 'Chennai District Open 2026', startDate: '2027-06-15', endDate: '2027-06-16', venue: 'Sample Indoor Stadium, Sampletown', matchDays: 2, serviceKeys: ['semifinals', 'finals', 'other'], filmingPermission: 'no', notes: 'We also want a drone shot.' });
+  });
+
+  it('backward compatible: a payload from the older form (package, live stream, add-ons, level, courts, categories, entries, organizer, budget, district) is still accepted', () => {
+    const old = coverageBody({ packageKey: 'essential', liveStream: true, addOns: ['extra-court'], level: 'District', courts: '4', categories: ['U13 Boys Singles'], expectedEntries: 120, organizerName: 'Sample District Association', contactPreference: 'whatsapp', budgetRange: 'Rs 25,000', district: 'Sampledistrict', matchDays: '2', filmingPermission: 'unsure' });
+    const r = validate(old);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    if (r.ok) expect(r.data).toMatchObject({ packageKey: 'essential', liveStream: true, addOns: ['extra-court'], level: 'District', courts: 4, expectedEntries: 120, organizerName: 'Sample District Association', budgetRange: 'Rs 25,000', district: 'Sampledistrict', contactPreference: 'whatsapp' });
   });
 });
 

@@ -215,6 +215,12 @@ export function createHttpAdminStore(opts: HttpStoreOptions): AdminClient {
     // keep-for periods (D-028, 0025)
     retentionSummary: () => post('retention.summary'),
     retentionSave: noActor('retention.save'),
+    // the admin "Website" area (D-173, 0041)
+    getSiteContent: () => post('website.content'),
+    saveSiteContent: noActor('website.saveContent'),
+    getGallery: () => post('website.gallery'),
+    saveGallery: noActor('website.saveGallery'),
+    saveSiteMedia: noActor('website.saveMedia'),
     syncNow: () => post('site.syncNow'),
     publishNow: () => post('site.publishNow'),
   };

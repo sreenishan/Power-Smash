@@ -1,13 +1,13 @@
 // SEO helpers: indexing safety (hard rule 9), robots.txt, titles, canonical and Open Graph defaults. Pure functions.
 
 /**
- * Default Open Graph image (a path under public/). It is an SVG today and WhatsApp, Facebook and X link previews do not
- * render an SVG og:image (docs/BRAND.md, D-041 item 5). When the owner approves a rasteriser, produce og-default.png
- * (1200 x 630) and change ONLY this constant.
+ * Default Open Graph image (a path under public/): the black and gold share card, 1200 x 630 JPEG, built by
+ * scripts/make-og-image.mjs from the owner's logo artwork and the brief's heading (D-173). WhatsApp, Facebook and X link previews
+ * need a raster image (SVG is not shown, docs/BRAND.md, D-041 item 5).
  */
-export const DEFAULT_OG_IMAGE_PATH = '/brand/logo-powersmash.webp';
-export const DEFAULT_OG_IMAGE_ALT = 'Power Smash — Play, Learn, Improve';
-export const OG_IMAGE_SIZE = { width: 1080, height: 1080 } as const;
+export const DEFAULT_OG_IMAGE_PATH = '/brand/og-default.jpg';
+export const DEFAULT_OG_IMAGE_ALT = 'Power Smash badminton tournament video coverage: Your Tournament. Your Players. Their Best Moments. Captured by Power Smash.';
+export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 
 export const SITE_NAME = 'Power Smash';
 
@@ -60,19 +60,24 @@ export function robotsTxt(options: RobotsOptions): string {
 /** Title and description for every page this worker owns (unique, checked by tests/site/seo.test.ts). */
 export const PAGE_META = {
   home: {
-    title: 'Power Smash - Tamil Nadu Badminton Videos & Tournament Coverage',
+    title: 'Power Smash - Badminton Tournament Video Coverage',
     description:
-      'Power Smash is a Tamil Nadu badminton YouTube channel. Book tournament coverage, partner with us, or ask for your match video and highlight reel.',
+      'Badminton tournament coverage by Power Smash: final, semifinal and quarterfinal videos, highlights, and rally Shorts and Reels for your players.',
   },
   services: {
-    title: 'Tournament Coverage & Player Videos',
+    title: 'Tournament Coverage Services',
     description:
-      'Coverage for Tamil Nadu badminton tournaments, plus highlight reels and match files for players. See the packages and ask for a quote.',
+      'Tournament coverage, knockout match videos, match highlights, rally Shorts and Reels, and academy and court promotion by Power Smash.',
+  },
+  videos: {
+    title: 'Badminton Match Videos & Highlights',
+    description:
+      'Watch Power Smash badminton coverage: finals, semifinals, quarterfinals, match highlights and intense rally Shorts from tournaments.',
   },
   pricing: {
-    title: 'Pricing',
+    title: 'Coverage Charges & Pricing',
     description:
-      'Every Power Smash coverage, player-video, promotion and sponsorship product in one place, with the delivery and refund policies.',
+      'Simple, transparent coverage charges: a one-day charge that depends on distance, plus travel and food allowances. Player and sponsor products too.',
   },
   support: {
     title: 'Support the Channel',
@@ -81,7 +86,8 @@ export const PAGE_META = {
   },
   about: {
     title: 'About Power Smash',
-    description: 'Who Power Smash is: a YouTube-first badminton media brand for Tamil Nadu players and tournaments.',
+    description:
+      'Power Smash films badminton tournaments and helps organisers, academies and courts share their events through match videos, highlights and rally clips.',
   },
   tournaments: {
     title: 'Badminton Tournaments',

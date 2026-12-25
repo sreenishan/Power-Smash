@@ -47,6 +47,9 @@ import { createMemoryNoticesBackend } from './notices/memory-backend';
 import type { NoticesAdminStore } from './notices/types';
 import { createMemoryRetentionBackend, createRetentionService } from './retention/service';
 import type { RetentionAdminStore } from './retention/types';
+import { createSiteContentService } from './site-content/service';
+import { createMemorySiteContentBackend, seedSiteContentState, type MemorySiteContentState } from './site-content/memory-backend';
+import type { SiteContentAdminStore } from './site-content/types';
 import {
   failResult,
   okResult,
@@ -143,6 +146,8 @@ export interface MemoryState {
   accounts?: MemoryAccountsState;
   /** Live scoring (D-113): the rally log and the owner's live switch. Absent = nothing scored, switch off. */
   liveScoring?: MemoryLiveState;
+  /** The admin "Website" area (D-173): the saved text parts (null = default wording) and the gallery. Absent = the fictional seed. */
+  siteContent?: MemorySiteContentState;
   audit: AuditEntry[];
   siteDirty: boolean;
   lastDeployStatus: string | null;
@@ -227,6 +232,8 @@ export function createSeedState(): MemoryState {
     parseStatus: 'needs_review',
     ...over,
   });
+  // The tournament fields of the demo organizer listing: its inbox details and its submission preview read the same payload.
+  const demoListing = { tournamentName: 'Demo Shuttle Open 2026', startDate: '2026-12-05', endDate: '2026-12-06', venue: 'Demo Indoor Hall', city: 'Coimbatore', district: 'Coimbatore' };
   return {
     identity: {
       players,
@@ -246,14 +253,29 @@ export function createSeedState(): MemoryState {
       { id: SEED_IDS.t1, name: 'Demo Open Cup', seriesKey: 'demo open cup', editionYear: 2026, matchCount: 2, region: 'tamil_nadu', isPromoted: false, source: 'submitted', visibility: 'hidden', status: 'pending' },
       { id: SEED_IDS.t2, name: 'Demo Far Away Trophy', seriesKey: 'demo far away trophy', editionYear: 2026, matchCount: 5, region: 'other_india', isPromoted: false, source: 'parsed', visibility: 'listed_no_player_pages', status: 'pending' },
     ],
+    // `payload` = what each form stored beyond the contact columns (the inbox card's Details); fictional values only
     leads: [
-      { id: SEED_IDS.l1, refCode: 'PS-2026-DEMK01', type: 'coverage', status: 'new', name: 'Demo Organizer', organization: 'Demo Badminton Club', phone: '910000000000', email: null, whatsappOk: true, valuePaise: null, sourcePath: '/book/', followUpOn: null, notes: null, lostReason: null, createdAt: '2026-10-20T06:00:00.000Z' },
-      { id: SEED_IDS.l2, refCode: 'PS-2026-DEMK02', type: 'sponsorship', status: 'contacted', name: 'Demo Sponsor Person', organization: 'Demo Sports Shop', phone: '910000000000', email: null, whatsappOk: false, valuePaise: null, sourcePath: '/partner/', followUpOn: '2026-10-25', notes: 'Asked for a call on Saturday (demo note).', lostReason: null, createdAt: '2026-10-18T06:00:00.000Z' },
-      { id: SEED_IDS.l3, refCode: 'PS-2026-DEMK03', type: 'video_submission', status: 'new', name: 'Demo Sender', organization: null, phone: '910000000000', email: null, whatsappOk: false, valuePaise: null, sourcePath: '/submit-video/', followUpOn: null, notes: null, lostReason: null, createdAt: '2026-10-19T06:00:00.000Z' },
-      { id: SEED_IDS.l4, refCode: 'PS-2026-DEMK04', type: 'tournament_submission', status: 'new', name: 'Demo Club Secretary', organization: 'Demo Shuttle Association', phone: '910000000000', email: null, whatsappOk: true, valuePaise: null, sourcePath: '/tournaments/submit/', followUpOn: null, notes: null, lostReason: null, createdAt: '2026-10-21T06:00:00.000Z' },
+      {
+        id: SEED_IDS.l1, refCode: 'PS-2026-DEMK01', type: 'coverage', status: 'new', name: 'Demo Organizer', organization: 'Demo Badminton Club', phone: '910000000000', email: null, whatsappOk: true, valuePaise: null, sourcePath: '/book/', followUpOn: null, notes: null, lostReason: null, createdAt: '2026-10-20T06:00:00.000Z',
+        payload: { eventName: 'Demo District Open 2026', venue: 'Demo Indoor Stadium, Demotown', startDate: '2026-12-12', endDate: '2026-12-13', matchDays: 2, serviceKeys: ['finals', 'highlights', 'other'], filmingPermission: 'unsure', notes: 'Demo note: a short highlights reel for each day, please.' },
+        budgetRange: null, contactPreference: null,
+      },
+      {
+        id: SEED_IDS.l2, refCode: 'PS-2026-DEMK02', type: 'sponsorship', status: 'contacted', name: 'Demo Sponsor Person', organization: 'Demo Sports Shop', phone: '910000000000', email: null, whatsappOk: false, valuePaise: null, sourcePath: '/partner/', followUpOn: '2026-10-25', notes: 'Asked for a call on Saturday (demo note).', lostReason: null, createdAt: '2026-10-18T06:00:00.000Z',
+        payload: { company: 'Demo Sports Shop', objectives: 'Reach players in the district (demo).' }, budgetRange: 'To discuss (demo)', contactPreference: 'call',
+      },
+      {
+        id: SEED_IDS.l3, refCode: 'PS-2026-DEMK03', type: 'video_submission', status: 'new', name: 'Demo Sender', organization: null, phone: '910000000000', email: null, whatsappOk: false, valuePaise: null, sourcePath: '/submit-video/', followUpOn: null, notes: null, lostReason: null, createdAt: '2026-10-19T06:00:00.000Z',
+        payload: { role: 'coach', videoUrl: 'https://video.example.test/watch/demo-clip', tournamentName: 'Demo Open Cup', matchDate: '2026-10-10', category: 'MS', round: 'Final', players: 'Demo A vs Demo B', footageSource: 'self', filmingPermission: 'unsure', minorsVisible: 'no', notes: 'Filmed from the stands (demo).' },
+        budgetRange: null, contactPreference: null,
+      },
+      {
+        id: SEED_IDS.l4, refCode: 'PS-2026-DEMK04', type: 'tournament_submission', status: 'new', name: 'Demo Club Secretary', organization: 'Demo Shuttle Association', phone: '910000000000', email: null, whatsappOk: true, valuePaise: null, sourcePath: '/tournaments/submit/', followUpOn: null, notes: null, lostReason: null, createdAt: '2026-10-21T06:00:00.000Z',
+        payload: { ...demoListing }, budgetRange: null, contactPreference: null,
+      },
     ],
     leadPayloads: {
-      [SEED_IDS.l4]: { tournamentName: 'Demo Shuttle Open 2026', startDate: '2026-12-05', endDate: '2026-12-06', venue: 'Demo Indoor Hall', city: 'Coimbatore', district: 'Coimbatore' },
+      [SEED_IDS.l4]: { ...demoListing },
     },
     payments: [],
     submissions: [
@@ -344,7 +366,7 @@ export function previewAs(store: MemoryAdminStore, role: 'organizer' | 'scorer')
 
 // The wave 4 and 5 areas are plain services delegated in the constructor (like the competition methods); this merges their method
 // types into the class.
-export interface MemoryAdminStore extends AccountsStore, LiveScoringAdminStore, RegistrationAdminStore, InternationalAdminStore, NoticesAdminStore, RetentionAdminStore {}
+export interface MemoryAdminStore extends AccountsStore, LiveScoringAdminStore, RegistrationAdminStore, InternationalAdminStore, NoticesAdminStore, RetentionAdminStore, SiteContentAdminStore {}
 
 export class MemoryAdminStore implements AdminClient {
   readonly state: MemoryState;
@@ -480,6 +502,8 @@ export class MemoryAdminStore implements AdminClient {
     define(notices);
     // keep-for periods (D-028, 0025): both start empty, as in the database
     define(createRetentionService(createMemoryRetentionBackend({ now: () => this.now() })));
+    // the admin "Website" area (D-173): the text parts start as the default wording; the gallery holds four made-up videos
+    define(createSiteContentService(createMemorySiteContentBackend({ state: () => (this.state.siteContent ??= seedSiteContentState()), audit, markDirty: () => this.markDirty() })));
   }
 
   // competitions (D-108 to D-114): set in the constructor from the shared service over the memory backend

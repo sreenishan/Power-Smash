@@ -52,6 +52,11 @@ export interface FieldDef {
   optional?: boolean;
   /** Optional in the contract but required by this form (e.g. coverage startDate, D-025). */
   requiredByForm?: boolean;
+  /**
+   * Required by this form only while another field holds a value: a tick-box group has it ticked, or a radio or select has it
+   * chosen. Coverage `notes` is required when "Other" is ticked in `serviceKeys`. Shown as optional; the contract keeps it optional.
+   */
+  requiredWhen?: { field: string; value: string };
   hint?: string;
   placeholder?: string;
   autoComplete?: string;

@@ -33,6 +33,8 @@ The body is one object whose `kind` selects the shape. Unknown keys are stripped
 
 Required beyond the common fields: `phone`, `eventName`.
 
+Since the owner's brief of 2026-12 the /book form sends only `eventName`, `venue`, `startDate`, `endDate`, `matchDays`, `serviceKeys`, `filmingPermission` and `notes` (plus the common fields; the form itself requires `venue`, `startDate`, `matchDays` and one `serviceKeys` value). The other fields below are no longer asked but stay optional, so a payload from an older open tab is still accepted (`docs/m4/enquiry-form-notes.md`).
+
 | Field | Type | Notes |
 |---|---|---|
 | `eventName` | string <=120 | Required. The "what" of D-025. |
@@ -44,7 +46,7 @@ Required beyond the common fields: `phone`, `eventName`.
 | `categories` | string[] (<=12 items, each <=40) | e.g. `["U13 Boys Singles"]` |
 | `expectedEntries` | integer 1-10,000 | |
 | `packageKey` | slug | Key of a package card (lowercase letters, digits, `_`, `-`; <=48). No price is ever sent or trusted. |
-| `serviceKeys` | slug[] (<=12) | |
+| `serviceKeys` | `COVERAGE_NEEDS` value[] (<=7, each once) | "Required coverage" (2026-12): `full_tournament`, `finals`, `semifinals`, `quarterfinals`, `highlights`, `reels`, `other` only (`lead-constants.ts`); any other value, or one sent twice, is `invalid`. Optional for the server; the form requires at least one, and `notes` when `other` is ticked. |
 | `liveStream` | boolean | yes/no; leave out when unanswered. |
 | `matchDays` | integer 1-30 | |
 | `addOns` | slug[] (<=12) | |

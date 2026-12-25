@@ -27,6 +27,8 @@ function useCompView(): CompView {
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', on);
+    // the address may have changed between the first render and this listener (a quick tap, or a test navigating at once)
+    setV(parseCompHash(location.hash));
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return v;

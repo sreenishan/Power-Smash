@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 // The choice controls: a native select (best mobile picker, free keyboard support), a radio group, one tick box, and a group of
-// tick boxes (add-ons). Loaded on its own (React.lazy in FieldRenderer.tsx) because no form shows one of these on its first
+// tick boxes (the coverage needs on /book, the alert topics). Loaded on its own (React.lazy in FieldRenderer.tsx) because no form shows one of these on its first
 // step, so they are not part of the JavaScript that loads with the page (review C-1); the first touch of the form fetches
 // this file before the visitor reaches the step that needs it. The label, hint and error pieces come from FieldRenderer.
 // Accessibility and rules are the same as for the text boxes: labelled, errors linked with aria-describedby, 44 px targets, and
@@ -110,6 +110,9 @@ export default function ChoiceField({ field: f, id, value, error, onChange, opti
       aria-describedby={describedBy}
       aria-required={radio && !f.optional ? true : undefined}
       aria-invalid={radio && error ? true : undefined}
+      // A tick-box group the form requires ("Required coverage": at least one box). The legend has no "(optional)" tag and the hint
+      // says what to tick; the attribute lets the browser tests find such groups.
+      data-required={!radio && (!f.optional || f.requiredByForm) ? 'true' : undefined}
     >
       <legend className={`${labelClass} mb-1 p-0`}>
         {f.label}
@@ -125,8 +128,8 @@ export default function ChoiceField({ field: f, id, value, error, onChange, opti
               id={optionId}
               name={`${f.name}[]`}
               checked={ticked.includes(o.value)}
-              onChange={(on) => set(on ? [...ticked, o.value] : ticked.filter((v) => v !== o.value))}
-              invalid={false}
+              onChange={(on) => set(on ? [...ticked.filter((v) => v !== o.value), o.value] : ticked.filter((v) => v !== o.value))}
+              invalid={Boolean(error)}
             >
               {o.label}
             </Tick>

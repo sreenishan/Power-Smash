@@ -21,7 +21,7 @@ import { AdminContext, Button, cx, Icon, type AdminCtx, type IconName } from './
 const TAB_ICON: Record<AdminRoute, IconName> = {
   dashboard: 'home', inbox: 'inbox', videos: 'video', players: 'users', more: 'menu', tournaments: 'calendar', competitions: 'trophy', scoring: 'activity',
   registrations: 'clipboard', international: 'globe', notices: 'bell', submissions: 'video', live: 'activity', posters: 'externalLink', sponsors: 'tag', prices: 'tag',
-  accounts: 'key', settings: 'sliders',
+  accounts: 'key', settings: 'sliders', website: 'pencil',
 };
 /** Screens of lists and boards use the full width of a computer screen; forms keep a readable column. */
 const WIDE: readonly AdminRoute[] = ['dashboard', 'competitions', 'scoring', 'players', 'inbox', 'tournaments', 'more'];
@@ -38,6 +38,7 @@ const SCREENS: Record<AdminRoute, ComponentType> = {
   prices: lazy(() => import('./screens/Prices').then((m) => ({ default: m.Prices }))),
   posters: lazy(() => import('./screens/Posters').then((m) => ({ default: m.Posters }))),
   live: lazy(() => import('./screens/Live').then((m) => ({ default: m.Live }))),
+  website: lazy(() => import('./screens/Website').then((m) => ({ default: m.Website }))),
   competitions: lazy(() => import('./screens/Competitions').then((m) => ({ default: m.Competitions }))),
   scoring: lazy(() => import('./screens/ScoringArea').then((m) => ({ default: m.Scoring }))),
   registrations: lazy(() => import('./screens/RegistrationsArea').then((m) => ({ default: m.Registrations }))),
@@ -71,6 +72,7 @@ function useRoute(): AdminRoute {
   useEffect(() => {
     const on = () => setRoute(parseHash(location.hash));
     window.addEventListener('hashchange', on);
+    on(); // catch an address change made before this listener existed
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return route;

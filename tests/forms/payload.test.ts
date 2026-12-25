@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CONSENT } from '../../src/content/consent';
 import { readAttribution } from '../../src/lib/forms/attribution';
-import { initialValues } from '../../src/lib/forms/definitions';
+import { finishForm, initialValues } from '../../src/lib/forms/definitions';
 import { ELAPSED_MS_MAX } from '../../src/lib/contracts/lead-constants';
 import { buildPayload, clampElapsed, splitList } from '../../src/lib/forms/payload';
 import { validateLeadRequest } from '../../src/lib/contracts/lead';
-import { META, forms, fullValues, pinClock } from './helpers';
+import { META, NOW, forms, fullValues, pinClock } from './helpers';
 
 pinClock();
 
@@ -21,21 +21,42 @@ describe('payload', () => {
     expect(p.lang).toBe('en');
   });
 
-  it('turns lists, yes/no, slugs and blanks into the shapes the contract wants', () => {
+  it('the coverage enquiry sends the ticked coverage needs as a list, and leaves blanks out', () => {
     const p = buildPayload(forms.coverage!, fullValues.coverage!, META);
-    expect(p.categories).toEqual(['U13 boys singles', 'Open doubles']);
-    expect(p.liveStream).toBe(true);
-    expect(p.addOns).toEqual(['extra-court']);
-    expect(p.matchDays).toBe('2');
+    expect(p).toMatchObject({ eventName: 'Sample Open 2027', venue: 'Sample Indoor Stadium, Sampletown', startDate: '2027-02-10', endDate: '2027-02-11', matchDays: '2', serviceKeys: ['finals', 'highlights'], filmingPermission: 'unsure', notes: 'Please call after 6 pm.' });
+    // what the older form sent is never sent now
+    for (const key of ['packageKey', 'liveStream', 'addOns', 'level', 'courts', 'categories', 'expectedEntries', 'organizerName', 'budgetRange', 'district', 'contactPreference']) {
+      expect(p, key).not.toHaveProperty(key);
+    }
     const bare = buildPayload(forms.coverage!, initialValues(forms.coverage!), META);
-    for (const key of ['categories', 'liveStream', 'addOns', 'venue', 'email', 'packageKey', 'filmingPermission', 'budgetRange']) {
+    for (const key of ['serviceKeys', 'venue', 'email', 'endDate', 'matchDays', 'filmingPermission', 'notes', 'organization']) {
       expect(bare, key).not.toHaveProperty(key);
     }
+    expect(validateLeadRequest(p, { now: NOW })).toMatchObject({ ok: true, data: { serviceKeys: ['finals', 'highlights'], matchDays: 2 } });
   });
 
-  it('"No" for live stream is sent as false, not dropped', () => {
-    const p = buildPayload(forms.coverage!, { ...fullValues.coverage!, liveStream: 'no' }, META);
-    expect(p.liveStream).toBe(false);
+  it('turns lists and yes/no into the shapes the contract wants (a sample form, since no live form asks yes/no now)', () => {
+    const sample = finishForm({
+      kind: 'coverage',
+      steps: [
+        {
+          id: 'x',
+          title: 'Sample',
+          fields: [
+            { name: 'liveStream', label: 'Live stream?', type: 'radio', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }], optional: true, as: 'yesno' },
+            { name: 'categories', label: 'Categories', type: 'text', optional: true, as: 'list' },
+          ],
+        },
+      ],
+      submitLabel: 'Send',
+      noun: 'sample',
+    });
+    expect(buildPayload(sample, { liveStream: 'yes', categories: 'U13 boys singles, Open doubles' }, META)).toMatchObject({ liveStream: true, categories: ['U13 boys singles', 'Open doubles'] });
+    // "No" is sent as false, not dropped; nothing chosen and an empty list are left out
+    expect(buildPayload(sample, { liveStream: 'no', categories: '' }, META)).toMatchObject({ liveStream: false });
+    const blank = buildPayload(sample, { liveStream: '', categories: ' , ' }, META);
+    expect(blank).not.toHaveProperty('liveStream');
+    expect(blank).not.toHaveProperty('categories');
   });
 
   it('the tournament public-contact consent is always on record and false unless ticked', () => {
@@ -56,9 +77,11 @@ describe('payload', () => {
   });
 
   it('whatsappOk follows the visitor\'s choice of WhatsApp, never assumed', () => {
-    expect(buildPayload(forms.coverage!, { ...fullValues.coverage!, contactPreference: 'whatsapp' }, META).whatsappOk).toBe(true);
-    expect(buildPayload(forms.coverage!, { ...fullValues.coverage!, contactPreference: 'call' }, META).whatsappOk).toBe(false);
+    expect(buildPayload(forms.sponsorship!, { ...fullValues.sponsorship!, contactPreference: 'whatsapp' }, META).whatsappOk).toBe(true);
+    expect(buildPayload(forms.sponsorship!, { ...fullValues.sponsorship!, contactPreference: 'call' }, META).whatsappOk).toBe(false);
     expect(buildPayload(forms.general!, fullValues.general!, META).whatsappOk).toBe(false);
+    // the coverage enquiry no longer asks how to reach the visitor ("Phone or WhatsApp number" is the label): never assumed either
+    expect(buildPayload(forms.coverage!, fullValues.coverage!, META).whatsappOk).toBe(false);
   });
 
   it('splitList handles commas and new lines and drops blanks', () => {

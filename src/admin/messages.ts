@@ -50,7 +50,7 @@ export const MODE_LABEL = {
 
 // ----------------------------------------------------------------------------- hash router
 
-export const ROUTES_ADMIN = ['dashboard', 'inbox', 'videos', 'players', 'tournaments', 'submissions', 'sponsors', 'prices', 'posters', 'live', 'competitions', 'scoring', 'registrations', 'international', 'notices', 'accounts', 'settings', 'more'] as const;
+export const ROUTES_ADMIN = ['dashboard', 'inbox', 'videos', 'players', 'tournaments', 'submissions', 'sponsors', 'prices', 'posters', 'live', 'website', 'competitions', 'scoring', 'registrations', 'international', 'notices', 'accounts', 'settings', 'more'] as const;
 export type AdminRoute = (typeof ROUTES_ADMIN)[number];
 
 export const ROUTE_TITLE: Record<AdminRoute, string> = {
@@ -64,6 +64,7 @@ export const ROUTE_TITLE: Record<AdminRoute, string> = {
   prices: 'Prices',
   posters: 'QR posters',
   live: 'Live page',
+  website: 'Website',
   competitions: 'Competitions',
   scoring: 'Live scoring',
   registrations: 'Registrations',
@@ -85,6 +86,7 @@ export const ROUTE_NOTE: Record<AdminRoute, string> = {
   prices: 'Type or change a price.',
   posters: 'Get the QR link for a printed poster.',
   live: 'Pin the stream on the Live page and list past streams.',
+  website: 'Change the video gallery, the services and charges, the contact links and the Home page photo.',
   competitions: 'Events, entries, draws, order of play, results and local rankings.',
   scoring: 'Score a match point by point from your phone, and choose whether the website shows live scores.',
   registrations: 'People who registered for events on the website: check payments, add them as entries.',
@@ -101,11 +103,11 @@ export const TAB_ROUTES: readonly AdminRoute[] = ['dashboard', 'competitions', '
 export const NAV_GROUPS: readonly { title: string; routes: readonly AdminRoute[] }[] = [
   { title: 'Overview', routes: ['dashboard', 'inbox'] },
   { title: 'Tournaments', routes: ['tournaments', 'competitions', 'scoring', 'players', 'registrations', 'international'] },
-  { title: 'Videos and pages', routes: ['videos', 'submissions', 'live', 'posters', 'notices'] },
+  { title: 'Videos and pages', routes: ['website', 'videos', 'submissions', 'live', 'posters', 'notices'] },
   { title: 'Business', routes: ['sponsors', 'prices'] },
   { title: 'Admin', routes: ['accounts', 'settings'] },
 ];
-export const TAB_LABEL: Record<AdminRoute, string> = { dashboard: 'Home', inbox: 'Enquiries', videos: 'Videos', players: 'Players', more: 'More', tournaments: 'Tournaments', submissions: 'Submissions', sponsors: 'Sponsors', prices: 'Prices', posters: 'Posters', live: 'Live', competitions: 'Competitions', scoring: 'Scoring', registrations: 'Registrations', international: 'International', notices: 'Notices', accounts: 'Accounts', settings: 'Settings' };
+export const TAB_LABEL: Record<AdminRoute, string> = { dashboard: 'Home', inbox: 'Enquiries', videos: 'Videos', players: 'Players', more: 'More', tournaments: 'Tournaments', submissions: 'Submissions', sponsors: 'Sponsors', prices: 'Prices', posters: 'Posters', live: 'Live', website: 'Website', competitions: 'Competitions', scoring: 'Scoring', registrations: 'Registrations', international: 'International', notices: 'Notices', accounts: 'Accounts', settings: 'Settings' };
 /** Which tab to highlight for a route. */
 export const tabFor = (r: AdminRoute): AdminRoute => (TAB_ROUTES.includes(r) ? r : 'more');
 

@@ -41,10 +41,21 @@ export interface InboxLead {
   lostReason: string | null;
   /** ISO instant (UTC). */
   createdAt: string;
+  /**
+   * PRIVATE: what the visitor filled in beyond the contact fields (the `payload` jsonb: event name, location, dates, coverage needs,
+   * permission answer, notes, message...). Shown on the inbox card and in the CSV export through ./details.ts. {} when there is none.
+   */
+  payload: Readonly<Record<string, unknown>>;
+  /** The visitor's budget text (its own column; older coverage forms and the partner form). */
+  budgetRange: string | null;
+  /** whatsapp | call | email, when the form asked. */
+  contactPreference: string | null;
 }
 
 type Row = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+/** A JSON object (not an array, not null): the only shape the payload column holds. Anything else reads as {}. */
+const record = (v: unknown): Readonly<Record<string, unknown>> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 export const isLeadType = (value: unknown): value is LeadType => typeof value === 'string' && (LEAD_TYPES as readonly string[]).includes(value);
 
@@ -72,8 +83,11 @@ export function toInboxLead(row: Row): InboxLead | null {
     notes: str(row.notes),
     lostReason: str(row.lost_reason),
     createdAt: created,
+    payload: record(row.payload),
+    budgetRange: str(row.budget_range),
+    contactPreference: str(row.contact_preference),
   };
 }
 
-/** The explicit column list for the admin's select (no `select *`). */
-export const INBOX_COLUMNS = 'id,ref_code,type,status,name,organization,phone,email,whatsapp_ok,value_paise,source_path,follow_up_on,notes,lost_reason,created_at';
+/** The explicit column list for the admin's select (no `select *`). `payload` holds the enquiry's own answers (owner-only). */
+export const INBOX_COLUMNS = 'id,ref_code,type,status,name,organization,phone,email,whatsapp_ok,value_paise,source_path,follow_up_on,notes,lost_reason,created_at,payload,budget_range,contact_preference';

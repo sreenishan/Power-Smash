@@ -1,32 +1,38 @@
 ---
-// Book coverage (spec 7.10, D-019, D-025): a three-step enquiry form, kind "coverage". Creates a lead through
-// POST /api/lead. Package choices come from src/content/products.ts; no price is shown or sent. The form definition is built here
-// at build time and handed to the one generic island (LeadForm), which hydrates when it scrolls into view (client:visible);
-// Cloudflare Turnstile loads only on the first touch of the form (D-010).
+// Book Tournament Coverage (spec 7.10, D-019, D-025, D-173): the coverage enquiry form, kind "coverage", which creates a lead through
+// POST /api/lead. It is an ENQUIRY (the owner's brief): nothing here says a booking is confirmed; the coverage and the charges are
+// confirmed only after a direct conversation. The form definition is built here at build time and handed to the one generic island
+// (LeadForm), which hydrates when it scrolls into view (client:visible). Beside it: how it works, the simple charges and WhatsApp.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/ui/PageHero.astro';
 import FormSection from '../components/forms/FormSection.astro';
 import LeadForm from '../components/forms/LeadForm';
 import { coverageForm } from '../lib/forms/defs/coverage';
 import { formPageConfig, plainForm } from '../lib/forms/page-config';
+import { loadSiteContent } from '../lib/site-content/source';
+import { dayChargeRange } from '../lib/site-content/format';
 import { titleWithBrand } from '../lib/seo';
 import { ROUTES } from '../lib/urls';
 
 const cfg = formPageConfig();
 const form = plainForm(coverageForm({ packages: cfg.coveragePackages, addOns: cfg.coverageAddOns }));
+const { content } = await loadSiteContent();
+const pricing = content.pricing;
+const range = dayChargeRange(pricing);
 ---
 <BaseLayout
   title={titleWithBrand('Book Tournament Coverage')}
-  description="Tell us about your Tamil Nadu badminton tournament in three short steps. This is an enquiry: you pay nothing on this page."
+  description="Send a badminton tournament coverage enquiry to Power Smash in three short steps. We confirm the coverage and the charges with you directly."
 >
   <PageHero
     tone="dark"
-    title="Book coverage for your tournament"
-    lead="Three short steps. This is an enquiry, so you pay nothing on this page."
+    eyebrow="Tournament coverage enquiry"
+    title="Book Tournament Coverage"
+    lead="Tell us about your tournament in three short steps. This is an enquiry: we confirm the coverage and the charges with you before anything is booked, and you pay nothing on this page."
     crumbs={[{ name: 'Services', href: ROUTES.services }, { name: 'Book coverage' }]}
   />
 
-  <FormSection id="enquiry" title="Coverage booking form" route={ROUTES.book} blocked={cfg.turnstileMode === 'blocked'}>
+  <FormSection id="enquiry" title="Coverage enquiry form" route={ROUTES.book} blocked={cfg.turnstileMode === 'blocked'}>
     <LeadForm
       client:visible
       form={form}
@@ -38,17 +44,25 @@ const form = plainForm(coverageForm({ packages: cfg.coveragePackages, addOns: cf
       replyPromise={cfg.replyPromise}
     />
     <Fragment slot="aside">
-      <h2 class="text-h3 normal-case">Good to know</h2>
+      <h2 class="text-h3 normal-case">What happens next</h2>
+      <ol class="ps-mini-steps">
+        <li><strong>We read your enquiry</strong> and contact you on the number you give.</li>
+        <li><strong>We confirm the estimate</strong> after talking through the location, dates, days and coverage.</li>
+        <li><strong>Your coverage is booked</strong> only when you say yes to that estimate.</li>
+      </ol>
+      <div class="ps-aside-price">
+        <p class="ps-price-label">One-day coverage charge</p>
+        <p class="ps-mini-price ps-gold-text">{range}</p>
+        <p class="text-small text-fg-muted">{pricing.dayChargeBasis}, plus travel and food allowances charged separately. <a href={ROUTES.pricing}>How the charges work</a></p>
+      </div>
       <ul class="ps-ticks">
-        <li>Step 1 asks only for the basics: the tournament name, the first day, your name and your phone number.</li>
-        <li>You can pick a package, or just tell us what you need and we will help you choose.</li>
         <li>
           We ask whether you have written permission or agreement from the organizer or association for us to film the matches,
           publish them and earn money from them. A WhatsApp message or an email counts, and we can help you ask.
         </li>
         <li>No payment is taken here.</li>
       </ul>
-      <p class="text-small text-fg-muted">Not ready? See the <a href={ROUTES.services}>services and packages</a> first.</p>
+      <p class="text-small text-fg-muted">Not ready? See the <a href={ROUTES.services}>coverage services</a> or <a href={ROUTES.videos}>watch our videos</a> first.</p>
     </Fragment>
   </FormSection>
 </BaseLayout>

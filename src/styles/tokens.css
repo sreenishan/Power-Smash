@@ -24,7 +24,7 @@
   --ps-court: #0b6e4f; /* primary: buttons, links, key headings */
   --ps-court-deep: #064532; /* hover states, dark sections */
   --ps-ink: #0b1416; /* body text; broadcast dark backgrounds */
-  --ps-volt: #c6f432; /* accent; primary CTA fill with ink text */
+  --ps-volt: #ffc21a; /* accent: brand gold (D-173, was volt #c6f432); primary CTA fill with ink text */
   --ps-feather: #ecfdf5; /* light surface bg — used only inside .ps-surface-light */
   --ps-white: #ffffff; /* cards, court-line motifs, text on dark */
   --ps-slate: #5b6b70; /* secondary text (on light surfaces only) */
@@ -39,7 +39,7 @@
   /* NEW: dark charcoal page background (dark-first athletic redesign). */
   --ps-charcoal: #1e2b35;
   --ps-border-on-dark: #2a3d41; /* decorative divider on ink sections */
-  --ps-volt-hover: #daf87a; /* volt button hover (ink text 16:1) */
+  --ps-volt-hover: #ffd45e; /* gold button hover (ink text 13.9:1) */
   --ps-ink-raised: #1b3138; /* hovered card inside an ink section */
 
   /* DERIVED for dark mode (not in spec 5.3). Used only by the dark-mode block below; contrast pairs in docs/BRAND.md. */
@@ -75,11 +75,12 @@
   --ps-link-hover: var(--ps-volt-hover);
   --ps-focus: var(--ps-volt);
 
-  /* Type scale. Fluid between a 360 px and a 1200 px viewport (spec 5.4: H1 about 2.25rem to 4rem). */
-  --ps-text-h1: clamp(2.25rem, 1.5rem + 3.3333vw, 4rem); /* 36 to 64 px */
-  --ps-text-h2: clamp(1.75rem, 1.3214rem + 1.9048vw, 2.75rem); /* 28 to 44 px */
-  --ps-text-h3: clamp(1.375rem, 1.1607rem + 0.9524vw, 1.875rem); /* 22 to 30 px */
-  --ps-text-h4: clamp(1.125rem, 1.0179rem + 0.4762vw, 1.375rem); /* 18 to 22 px */
+  /* Type scale. Fluid between a 360 px and a 1200 px viewport. Barlow Condensed is narrow, so the heading steps sit a little above
+     spec 5.4's 2.25rem to 4rem H1 (D-173): the same visual weight, more words per line. */
+  --ps-text-h1: clamp(2.5rem, 1.6429rem + 3.8095vw, 4.5rem); /* 40 to 72 px */
+  --ps-text-h2: clamp(2rem, 1.5rem + 2.2222vw, 3.25rem); /* 32 to 52 px */
+  --ps-text-h3: clamp(1.5rem, 1.2857rem + 0.9524vw, 2rem); /* 24 to 32 px */
+  --ps-text-h4: clamp(1.25rem, 1.1429rem + 0.4762vw, 1.5rem); /* 20 to 24 px */
   --ps-text-lead: clamp(1.0625rem, 0.9821rem + 0.3571vw, 1.25rem); /* 17 to 20 px */
   --ps-text-body: 1rem; /* 16 px, never smaller (also stops iOS zoom on inputs) */
   --ps-text-small: 0.875rem; /* 14 px */
@@ -379,9 +380,9 @@
   transition-timing-function: var(--ps-ease);
 }
 
-/* Heading emphasis: Sora has no italic cut; oblique synthesis gives a controlled forward lean. */
+/* Heading emphasis: Barlow Condensed's real 800 italic, the slant of the POWER SMASH logo. */
 @utility ps-italic {
-  font-style: oblique 10deg;
+  font-style: italic;
   font-weight: 800;
 }
 
@@ -488,23 +489,25 @@
     line-height: var(--ps-lh-h1);
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.005em;
+    letter-spacing: 0.01em;
   }
   h2 {
     font-size: var(--ps-text-h2);
     line-height: var(--ps-lh-h2);
     font-weight: 800;
-    letter-spacing: -0.01em;
+    letter-spacing: 0.005em;
   }
   h3 {
     font-size: var(--ps-text-h3);
     line-height: var(--ps-lh-h3);
     font-weight: 700;
+    letter-spacing: 0.01em;
   }
   h4 {
     font-size: var(--ps-text-h4);
     line-height: var(--ps-lh-h4);
     font-weight: 700;
+    letter-spacing: 0.01em;
   }
 
   /* Plain links in running text (components style their own). Court on light, volt on dark: both pass AA. */

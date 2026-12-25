@@ -1,27 +1,39 @@
 ---
-// Home (lite, M1). Spec 7.1 without the parts that need the archive: NO search box and NO latest matches yet (M2).
-// Hero with the three audience routes (D-024, D-025), the owner-stated channel figures with their as-of note, a services
-// teaser, upcoming tournaments when there are any, the partners strip when real partners exist, and the community links.
-import Trophy from '@lucide/astro/icons/trophy';
+// Home (D-173, the owner's website brief). In order: the cinematic hero with the brief's heading and its two buttons, the ticker of
+// what we film, the live region (only while a match is scored), the four key services, the simple coverage charges, recent videos and
+// the social channels, who we work with, how an enquiry works, then the platform parts that existed before (testimonials when real
+// ones exist, latest results, upcoming tournaments, partners, the sponsor slot) and the closing call to action.
+// Everything the owner edits without code (services, charges, gallery, contact links, the Home photo) comes from loadSiteContent().
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import Play from '@lucide/astro/icons/play';
+import Medal from '@lucide/astro/icons/medal';
+import Smartphone from '@lucide/astro/icons/smartphone';
+import CirclePlay from '@lucide/astro/icons/circle-play';
+import Camera from '@lucide/astro/icons/camera';
+import Users from '@lucide/astro/icons/users';
+import Megaphone from '@lucide/astro/icons/megaphone';
 import Handshake from '@lucide/astro/icons/handshake';
 import Video from '@lucide/astro/icons/video';
-import ArrowRight from '@lucide/astro/icons/arrow-right';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Section from '../components/ui/Section.astro';
-import SectionHeading from '../components/ui/SectionHeading.astro';
 import Button from '../components/ui/Button.astro';
-import StatCounter from '../components/ui/StatCounter.astro';
-import PackageCard from '../components/ui/PackageCard.astro';
-import { cardGridClass } from '../components/ui/card-grid';
 import SponsorStrip from '../components/site/SponsorStrip.astro';
 import PlacementSlot from '../components/site/PlacementSlot.astro';
 import TournamentCard from '../components/site/TournamentCard.astro';
 import OwnerSection from '../components/site/OwnerSection.astro';
-import YouTubeVideos from '../components/site/YouTubeVideos.astro';
 import TestimonialsSection from '../components/site/TestimonialsSection.astro';
-import { site, OWNER_CONTACT } from '../content/site';
-import { products, enquiryTarget } from '../content/products';
-import { sponsorPackages } from '../content/sponsor-packages';
+import SectionHead from '../components/marketing/SectionHead.astro';
+import CtaLink from '../components/marketing/CtaLink.astro';
+import PricingPanel from '../components/marketing/PricingPanel.astro';
+import VideoGallery from '../components/marketing/VideoGallery.astro';
+import AudienceGrid from '../components/marketing/AudienceGrid.astro';
+import HowItWorks from '../components/marketing/HowItWorks.astro';
+import CtaBand from '../components/marketing/CtaBand.astro';
+import Ticker from '../components/marketing/Ticker.astro';
+import ServiceArt from '../components/marketing/ServiceArt.astro';
+import { SERVICE_ANCHORS, SERVICE_ICONS } from '../components/marketing/service-icons';
+import { site } from '../content/site';
+import { loadSiteContent } from '../lib/site-content/source';
+import { dayChargeRange } from '../lib/site-content/format';
 import { tournaments, assertValidTournaments, splitTournaments } from '../content/tournaments';
 import { todayIst } from '../lib/dates';
 import { PAGE_META } from '../lib/seo';
@@ -34,6 +46,18 @@ import { loadCompetitionSite } from '../lib/competition/public/load';
 import { latestResults } from '../lib/competition/public/model';
 import { detailsLookup, hrefLookup, listedTournaments, posterLookup } from '../lib/competition/public/listing';
 
+const { content } = await loadSiteContent();
+const links = content.contact;
+const homeServices = content.services.filter((s) => s.key !== 'promotion');
+const featured = content.gallery.filter((v) => v.featured);
+const homeVideos = (featured.length > 0 ? featured : content.gallery).slice(0, 11);
+// true once the owner has picked videos in the admin; until then the section shows the channel's latest uploads and says so
+const curated = homeVideos.length > 0;
+const heroPhoto = content.media?.heroImage ?? null;
+
+const pricing = content.pricing;
+const dayRange = dayChargeRange(pricing);
+
 assertValidTournaments();
 // The owner's list plus the tournaments approved in the admin (listing.ts): each card links to its own page or to its draws.
 const competition = await loadCompetitionSite();
@@ -45,167 +69,253 @@ const today = todayIst();
 const { upcoming } = splitTournaments(listed.map((x) => x.tournament), today);
 const teaserTournaments = upcoming.slice(0, 3);
 
-// D-024 suggests leading with tournament promotion, finals-day coverage (Essential) and the sponsor starter (Rally Partner).
-// The owner confirms the lead products under OT-20; until then these are the `suggestedLead` ones.
-const teaser = [
-  ...products.filter((p) => p.suggestedLead),
-  ...sponsorPackages.filter((p) => p.suggestedLead),
-].slice(0, 3);
-
 // "On court now" (D-131): the live region of /scores/, hidden until a match is being scored; Realtime opens only once one is (lazy).
 const showLive = liveScoresInBuild();
-// "Latest results": the newest confirmed results of the competition pages (one snapshot per build, like /competitions/). Hidden
-// until there is one. Seed data carries the sample notice (and its release-gate Todo), exactly as on the competition pages.
+// "Latest results": the newest confirmed results of the competition pages (one snapshot per build). Hidden until there is one.
+// Seed data carries the sample notice (and its release-gate Todo), exactly as on the competition pages.
 const latest = latestResults(competition, 6);
 const resultsNow = new Date(competition.generatedAt);
 
-const h1 = site.tagline ?? 'Tamil Nadu badminton, on camera.';
 const meta = PAGE_META.home;
-
-const routes = [
-  {
-    icon: Trophy,
-    title: 'I run a tournament',
-    text: 'Get your tournament filmed, shared and listed.',
-    href: ROUTES.services,
-    label: 'See coverage packages',
-  },
-  {
-    icon: Handshake,
-    title: 'I want to sponsor',
-    text: 'Reach the Power Smash badminton audience.',
-    href: ROUTES.partner,
-    label: 'Partner with us',
-  },
-  {
-    icon: Video,
-    title: 'I am a player or parent',
-    text: 'Ask for a highlight reel or an HD match file.',
-    href: PLAYERS_SECTION,
-    label: 'See player products',
-  },
-];
+const instagramHandle = `@${new URL(links.instagramUrl).pathname.replace(/\//g, '')}`;
+const youtubeHandle = new URL(links.youtubeUrl).pathname.replace(/^\//, '').replace(/\/$/, '') || 'Power Smash';
+const tickerItems = ['Tournament coverage', 'Finals', 'Semifinals', 'Quarterfinals', 'Match highlights', 'Rally Shorts', 'Reels', 'Academy promotion'];
 ---
 <BaseLayout title={meta.title} description={meta.description} organization>
-  <section aria-labelledby="home-title" class="ps-surface-dark ps-hero ps-hero-lg ps-hero-home">
-    <div class="ps-container lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-center lg:gap-12">
-      <div class="ps-rise">
-        <h1 id="home-title" class="max-w-4xl">{h1}</h1>
-        <span aria-hidden="true" class="ps-rule"></span>
-        <p class="mt-5 max-w-2xl text-lead text-fg-muted">
-          Power Smash is a YouTube channel for Tamil Nadu badminton players and tournaments. Book tournament coverage,
-          partner with us, or ask for your highlight reel.
+  <section aria-labelledby="home-title" class="ps-home-hero">
+    <div class="ps-hero-art" aria-hidden="true">
+      <span class="ps-hero-beam ps-hero-beam-1"></span>
+      <span class="ps-hero-beam ps-hero-beam-2"></span>
+      <span class="ps-hero-beam ps-hero-beam-3"></span>
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" focusable="false">
+        <defs>
+          <linearGradient id="hero-court" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff" stop-opacity="0" />
+            <stop offset="1" stop-color="#ffffff" stop-opacity="0.16" />
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#hero-court)" stroke-width="1.5">
+          <path d="M420 900 L640 520 H1180 L1400 900" />
+          <path d="M910 520 V900 M560 660 H1260 M600 590 H1220 M480 800 H1340" />
+          <path d="M490 900 L680 560 M1330 900 L1140 560" />
+        </g>
+        <path d="M600 590 H1220" stroke="#ffc21a" stroke-opacity="0.14" stroke-width="1.5" />
+      </svg>
+    </div>
+
+    <div class="ps-container ps-home-hero-grid">
+      <div>
+        <p class="ps-kicker ps-enter">Badminton tournament video coverage</p>
+        <h1 id="home-title" class="ps-home-title ps-enter ps-enter-2">
+          <span>Your Tournament.</span>
+          <span>Your Players.</span>
+          <span>Their Best Moments.</span>
+          <span class="ps-home-title-accent ps-gold-text">Captured by Power Smash.</span>
+        </h1>
+        <p class="ps-home-lede ps-enter ps-enter-3">
+          From intense rallies to finals and match highlights, Power Smash helps badminton academies, clubs, and tournament organisers
+          showcase their events through engaging video coverage and social-media content.
         </p>
-        <div class="ps-actions mt-8">
-          <Button href={ROUTES.book} variant="volt" size="lg">Book coverage</Button>
-          <Button href={ROUTES.partner} variant="quiet" size="lg">Partner with us</Button>
+        <div class="ps-actions ps-home-actions ps-enter ps-enter-4">
+          <CtaLink href={ROUTES.book}>Book Tournament Coverage</CtaLink>
+          <Button href={ROUTES.videos} variant="quiet" size="lg" class="ps-btn-ghost-play"><span class="ps-play-dot"><Play size={14} fill="currentColor" aria-hidden="true" /></span>Watch Our Videos</Button>
+        </div>
+        <div class="ps-trust ps-enter ps-enter-4">
+          <span class="ps-trust-item"><strong>{site.channel.subscribers}</strong> YouTube subscribers</span>
+          <span class="ps-trust-item"><strong>{site.channel.videos}</strong> videos published</span>
+          <span class="ps-trust-item">Shared on YouTube, Instagram and Facebook</span>
+          <span class="ps-trust-note">About {site.channel.subscribers} subscribers and {site.channel.videos} videos on the Power Smash YouTube channel (rounded), as of {site.channel.asOf}.</span>
         </div>
       </div>
 
-      <div class="ps-hero-stats mt-12 sm:mt-16 lg:mt-0">
-        <img
-          src="/brand/logo-powersmash.webp"
-          alt="Power Smash — Play, Learn, Improve"
-          width="480"
-          height="480"
-          class="mx-auto w-full max-w-xs sm:max-w-sm rounded-xl"
-          loading="eager"
-          decoding="async"
-        />
-        <div class="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
-          <StatCounter value={site.channel.subscribers} label="Subscribers" />
-          <StatCounter value={site.channel.videos} label="Videos" />
+      <div class="ps-hero-media ps-enter ps-enter-3">
+        <div class="ps-frame">
+          <div class="ps-hero-screen">
+            {heroPhoto ? (
+              <img src={heroPhoto.url} alt={heroPhoto.alt} width="960" height="960" loading="eager" fetchpriority="high" decoding="async" />
+            ) : (
+              <img
+                src="/brand/power-smash-art-720.webp"
+                srcset="/brand/power-smash-art-480.webp 480w, /brand/power-smash-art-720.webp 720w, /brand/power-smash-art-960.webp 960w"
+                sizes="(min-width: 64rem) 32rem, (min-width: 40rem) 30rem, 90vw"
+                alt="The Power Smash logo: a badminton player leaping for a smash"
+                width="720"
+                height="720"
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+              />
+            )}
+          </div>
         </div>
-        <p class="ps-hero-stats-note">About {site.channel.subscribers} subscribers and {site.channel.videos} videos on the Power Smash YouTube channel (rounded), as of {site.channel.asOf}.</p>
+        <div class="ps-float-card ps-float-card-a" aria-hidden="true">
+          <span class="ps-float-icon"><Medal size={18} /></span>
+          <span><small>Knockout videos</small>Final · Semis · Quarters</span>
+        </div>
+        <div class="ps-float-card ps-float-card-b" aria-hidden="true">
+          <span class="ps-float-icon"><Smartphone size={18} /></span>
+          <span><small>Rally clips</small>Shorts and Reels</span>
+        </div>
       </div>
     </div>
   </section>
 
+  <Ticker items={tickerItems} />
+
   {showLive && <LiveScoresRegion eventId="all" heading="On court now" lazyRealtime />}
 
-  <Section labelledBy="routes-title">
-    <SectionHeading id="routes-title" title="How can we help?" />
-    <ul class={`mt-8 ${cardGridClass(routes.length)}`}>
-      {routes.map((route) => (
-        <li class="ps-card ps-card-accent ps-card-hover flex h-full flex-col gap-3 p-5 sm:p-6">
-          <span class="ps-icon-tile"><route.icon size={24} aria-hidden="true" /></span>
-          <h3 class="text-h3">{route.title}</h3>
-          <p class="text-fg-muted">{route.text}</p>
-          <a href={route.href} class="mt-auto inline-flex min-h-tap items-center gap-2 font-bold text-link after:absolute after:inset-0">
-            {route.label}<ArrowRight size={18} aria-hidden="true" />
-          </a>
-        </li>
-      ))}
-    </ul>
-  </Section>
+  <section aria-labelledby="services-title" class="ps-band">
+    <div class="ps-container">
+      <SectionHead id="services-title" kicker="What we deliver" title="Every Rally Deserves to Be Seen." align="split" lede="Long-form match videos, edited highlights and short rally clips: coverage made for your players, their families and the wider badminton audience.">
+        <Fragment slot="aside"><CtaLink href={ROUTES.services} variant="secondary" size="md">All services</CtaLink></Fragment>
+      </SectionHead>
+      <ul class="ps-service-grid ps-service-grid-4" role="list">
+        {homeServices.map((s, i) => {
+          const Icon = SERVICE_ICONS[s.key];
+          return (
+            <li class:list={['ps-service-card ps-reveal', i === 0 && 'ps-service-card-hero', i === 3 && 'ps-service-card-wide']}>
+              <div class="ps-service-top">
+                <span class="ps-service-no">{String(i + 1).padStart(2, '0')}</span>
+                <span class="ps-service-icon"><Icon size={22} aria-hidden="true" /></span>
+              </div>
+              {(i === 0 || i === 3) && <div class="ps-service-art"><ServiceArt service={s.key} /></div>}
+              <h3 class="ps-service-title">{s.title}</h3>
+              <p class="ps-service-text">{s.summary}</p>
+              <a class="ps-service-link" href={`${path(ROUTES.services)}#${SERVICE_ANCHORS[s.key]}`}>What you receive<span class="sr-only">: {s.title}</span><ArrowRight size={18} aria-hidden="true" /></a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </section>
 
-  <Section tone="surface" labelledBy="teaser-title">
-    <div class="ps-section-split">
-    <SectionHeading id="teaser-title" title="Ways to work with Power Smash" lead="Pick a package, send your details, and we reply with a quote." />
-    <ul class={`ps-section-split-body mt-8 ${cardGridClass(teaser.length)}`}>
-      {teaser.map((product) => {
-        const target = enquiryTarget(product);
-        return (
-          <li>
-            <PackageCard product={product} href={target.href} ctaLabel={target.label} showInclusions={false} source="home-teaser" />
-          </li>
-        );
-      })}
-    </ul>
-    <div class="ps-actions ps-section-split-aside mt-8">
-      <Button href={ROUTES.services} variant="secondary">All services</Button>
-      <Button href={ROUTES.pricing} variant="secondary">Pricing</Button>
+  <section aria-labelledby="pricing-title" class="ps-band ps-band-raised">
+    <div class="ps-container ps-price-wrap">
+      <div class="ps-reveal">
+        <p class="ps-kicker">Simple and transparent charges</p>
+        <h2 id="pricing-title" class="ps-h2 mt-5">Professional Coverage. <span class="ps-gold-text">Simple Charges.</span></h2>
+        <p class="ps-lede mt-6">
+          Travel allowance + food allowance + one-day charge of {dayRange}, {pricing.dayChargeBasis}. Contact us to discuss your event
+          and confirm the estimate.
+        </p>
+        <ul class="ps-ticks mt-8">
+          <li>Tell us your tournament location and schedule, and we work out the estimate with you.</li>
+          <li>Travel and food allowances are charged separately, as agreed for your event.</li>
+          <li>Your coverage is confirmed only after we talk. An enquiry is never a booking on its own.</li>
+        </ul>
+        <p class="mt-8"><a href={path(ROUTES.pricing)} class="ps-service-link">See all pricing<ArrowRight size={18} aria-hidden="true" /></a></p>
+      </div>
+      <div class="ps-reveal">
+        <PricingPanel pricing={pricing} source="home-pricing" />
+      </div>
     </div>
+  </section>
+
+  <section aria-labelledby="videos-title" class="ps-band">
+    <div class="ps-container">
+      <SectionHead id="videos-title" kicker={curated ? 'Selected coverage' : 'Latest uploads'} title="Watch the Action." align="split" lede={curated ? 'Finals, knockout matches, highlights and rally clips from the tournaments we cover.' : 'The newest videos from the Power Smash YouTube channel: matches, knockout rounds and rally clips.'}>
+        <Fragment slot="aside"><CtaLink href={ROUTES.videos} variant="secondary" size="md">Watch our videos</CtaLink></Fragment>
+      </SectionHead>
+      <VideoGallery videos={homeVideos} feature limit={5} shortsLimit={6} id="home-gallery" />
+
+      <div class="mt-14">
+        <p class="ps-kicker">Follow the coverage</p>
+        <ul class="ps-platforms mt-5" role="list">
+          <li><a class="ps-platform" href={links.youtubeUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><CirclePlay size={18} aria-hidden="true" />YouTube</span><span class="ps-platform-handle">{youtubeHandle}</span><span class="text-small text-fg-muted">Full matches, finals and highlights</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+          <li><a class="ps-platform" href={links.instagramUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><Camera size={18} aria-hidden="true" />Instagram</span><span class="ps-platform-handle">{instagramHandle}</span><span class="text-small text-fg-muted">Rally Reels and match moments</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+          <li><a class="ps-platform" href={links.facebookUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><Users size={18} aria-hidden="true" />Facebook</span><span class="ps-platform-handle">Power Smash</span><span class="text-small text-fg-muted">Reels and tournament updates</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        </ul>
+        <OwnerSection when={links.whatsappCommunityUrl} name="home-whatsapp-channel">
+          <p class="mt-5"><a class="ps-service-link" href={links.whatsappCommunityUrl ?? '#'} target="_blank" rel="noopener"><Megaphone size={18} aria-hidden="true" />Join the Power Smash WhatsApp community<span class="sr-only"> (opens in a new tab)</span></a></p>
+        </OwnerSection>
+      </div>
     </div>
-  </Section>
+  </section>
+
+  <section aria-labelledby="audience-title" class="ps-band ps-band-black">
+    <div class="ps-container">
+      <SectionHead id="audience-title" kicker="Who we work with" title="Made for the Badminton Community." align="center" lede="Academies, clubs, tournament organisers and court owners use Power Smash coverage to share their events with more players." />
+      <AudienceGrid />
+    </div>
+  </section>
+
+  <section aria-labelledby="how-title" class="ps-band">
+    <div class="ps-container">
+      <SectionHead id="how-title" kicker="How it works" title="From Enquiry to Coverage." align="split" lede="A short conversation before the event, so the coverage fits your tournament and the charges are clear.">
+        <Fragment slot="aside"><CtaLink href={ROUTES.book} size="md">Send an enquiry</CtaLink></Fragment>
+      </SectionHead>
+      <HowItWorks />
+    </div>
+  </section>
 
   <TestimonialsSection name="home-testimonials" limit={3} />
 
   {latest.length > 0 && (
-    <Section tone="surface" labelledBy="results-title">
-      <CompetitionSampleNotice source={competition.source} />
-      <SectionHeading id="results-title" title="Latest results" lead="Confirmed results from tournaments that publish their draws on Power Smash." />
-      <ul class="mt-8 grid gap-6 lg:grid-cols-2" role="list">
-        {latest.map((x) => (
-          <li class="flex flex-col gap-2">
-            <p class="text-small font-semibold text-fg-muted">
-              <a href={path(x.eventPath)}>{x.tournamentName}: {x.eventTitle}</a>
-            </p>
-            <MatchScoreboard a={x.result.a} b={x.result.b} status={x.result.status} games={x.result.games} winner={x.result.winner} round={x.result.round} court={x.result.court} now={resultsNow} />
-          </li>
-        ))}
-      </ul>
-      <div class="mt-8">
-        <Button href={COMPETITION_ROUTES.index} variant="primary">See all draws and results</Button>
+    <section aria-labelledby="results-title" class="ps-band ps-band-raised">
+      <div class="ps-container">
+        <CompetitionSampleNotice source={competition.source} />
+        <SectionHead id="results-title" kicker="Draws and results" title="Latest Results." lede="Confirmed results from tournaments that publish their draws on Power Smash." />
+        <ul class="grid gap-6 lg:grid-cols-2" role="list">
+          {latest.map((x) => (
+            <li class="flex flex-col gap-2">
+              <p class="text-small font-semibold text-fg-muted">
+                <a href={path(x.eventPath)}>{x.tournamentName}: {x.eventTitle}</a>
+              </p>
+              <MatchScoreboard a={x.result.a} b={x.result.b} status={x.result.status} games={x.result.games} winner={x.result.winner} round={x.result.round} court={x.result.court} now={resultsNow} />
+            </li>
+          ))}
+        </ul>
+        <div class="mt-8">
+          <Button href={COMPETITION_ROUTES.index} variant="secondary">See all draws and results</Button>
+        </div>
       </div>
-    </Section>
+    </section>
   )}
 
-  <Section labelledBy="tournaments-title">
-    {teaserTournaments.length > 0 ? (
-      <>
-        <SectionHeading id="tournaments-title" title="Upcoming tournaments" />
-        <ul class="mt-8 grid gap-5">
-          {teaserTournaments.map((t) => <li><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} today={today} /></li>)}
-        </ul>
-        <div class="ps-actions mt-8">
-          <Button href={ROUTES.submitTournament} variant="primary">List your tournament - free</Button>
-          <Button href={ROUTES.book} variant="secondary">Book coverage</Button>
-          <Button href={ROUTES.tournaments} variant="secondary">All tournaments</Button>
-        </div>
-      </>
-    ) : (
-      <div class="ps-card ps-cta-panel">
-        <SectionHeading id="tournaments-title" title="Running a tournament?" lead="List it on Power Smash for free, or book coverage for it." />
-        <div class="ps-actions">
-          <Button href={ROUTES.submitTournament} variant="primary" size="lg">List your tournament - free</Button>
-          <Button href={ROUTES.book} variant="secondary" size="lg">Book coverage</Button>
-        </div>
-      </div>
-    )}
-  </Section>
+  <section aria-labelledby="tournaments-title" class="ps-band">
+    <div class="ps-container">
+      {teaserTournaments.length > 0 && (
+        <>
+          <SectionHead id="tournaments-title" kicker="On the calendar" title="Upcoming Tournaments." align="split">
+            <Fragment slot="aside"><CtaLink href={ROUTES.tournaments} variant="secondary" size="md">All tournaments</CtaLink></Fragment>
+          </SectionHead>
+          <ul class="grid gap-5" role="list">
+            {teaserTournaments.map((t) => <li><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} today={today} /></li>)}
+          </ul>
+          <div class="ps-actions mt-8">
+            <Button href={ROUTES.submitTournament} variant="secondary">List your tournament - free</Button>
+            <Button href={ROUTES.book} variant="quiet">Book coverage</Button>
+          </div>
+        </>
+      )}
 
-  <YouTubeVideos />
+      <ul class:list={['ps-more-grid', teaserTournaments.length > 0 ? 'mt-10' : 'ps-more-grid-3']} role="list">
+        {teaserTournaments.length === 0 && (
+          <li class="ps-more-card">
+            <span class="ps-audience-icon"><Video size={22} aria-hidden="true" /></span>
+            <h2 id="tournaments-title" class="ps-more-title">Running a tournament?</h2>
+            <p class="text-fg-muted">List it on Power Smash for free, or book coverage for it.</p>
+            <div class="ps-actions mt-auto">
+              <Button href={ROUTES.submitTournament} variant="secondary">List your tournament - free</Button>
+              <Button href={ROUTES.book} variant="quiet">Book coverage</Button>
+            </div>
+          </li>
+        )}
+        <li class="ps-more-card">
+          <span class="ps-audience-icon"><Handshake size={22} aria-hidden="true" /></span>
+          <h3 class="ps-more-title">Sponsors and brands</h3>
+          <p class="text-fg-muted">Reach the Power Smash badminton audience next to the coverage.</p>
+          <a class="ps-service-link mt-auto" href={path(ROUTES.partner)}>Partner with us<ArrowRight size={18} aria-hidden="true" /></a>
+        </li>
+        <li class="ps-more-card">
+          <span class="ps-audience-icon"><Medal size={22} aria-hidden="true" /></span>
+          <h3 class="ps-more-title">Players and parents</h3>
+          <p class="text-fg-muted">Ask for a highlight reel or the match file from a tournament we covered.</p>
+          <a class="ps-service-link mt-auto" href={path(PLAYERS_SECTION)}>See player videos<ArrowRight size={18} aria-hidden="true" /></a>
+        </li>
+      </ul>
+    </div>
+  </section>
 
   <SponsorStrip name="home-partners-strip" />
   {/* The admin's "Home partner strip" (More, Sponsors): drawn from /api/placements on each visit, no deploy; collapses when empty. */}
@@ -213,28 +323,5 @@ const routes = [
     <PlacementSlot slot="home_partner_strip" page={{ kind: 'home', isProtected: false, hasIndependentContent: true }} />
   </div>
 
-  <Section tone="court" pattern labelledBy="community-title">
-    <SectionHeading id="community-title" title="Follow Power Smash" />
-    <ul class="ps-actions mt-6">
-      <li><Button href={site.youtubeUrl} variant="volt" external>Watch on YouTube</Button></li>
-      <li><Button href={site.youtubeJoinUrl} variant="quiet" external>Join the channel</Button></li>
-      <li><Button href={site.instagramUrl} variant="quiet" external>Instagram</Button></li>
-      <li><Button href={site.facebookUrl} variant="quiet" external>Facebook</Button></li>
-      <OwnerSection when={site.whatsappChannelUrl} name="home-whatsapp-channel">
-        <li><Button href={site.whatsappChannelUrl ?? '#'} variant="quiet" external>WhatsApp Channel</Button></li>
-      </OwnerSection>
-    </ul>
-    <div class="mt-8 flex flex-wrap gap-6 text-sm text-fg-muted">
-      {OWNER_CONTACT.phone && (
-        <a href={`tel:${OWNER_CONTACT.phone.replace(/\s/g, '')}`} class="inline-flex items-center gap-2 font-medium text-fg hover:text-link transition-colors">
-          <span aria-hidden="true">📞</span>{OWNER_CONTACT.phone}
-        </a>
-      )}
-      {OWNER_CONTACT.publicEmail && (
-        <a href={`mailto:${OWNER_CONTACT.publicEmail}`} class="inline-flex items-center gap-2 font-medium text-fg hover:text-link transition-colors">
-          <span aria-hidden="true">✉️</span>{OWNER_CONTACT.publicEmail}
-        </a>
-      )}
-    </div>
-  </Section>
+  <CtaBand source="home-closing" />
 </BaseLayout>

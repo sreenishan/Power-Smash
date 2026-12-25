@@ -32,12 +32,12 @@ describe('live settings', () => {
 
 import { readFileSync } from 'node:fs';
 describe('the /live page respects the legal switch', () => {
-  it('renders the player only when features.youtubeEmbeds is true, and the switch is still off', async () => {
+  it('renders the player only when features.youtubeEmbeds is true (switched on with the video gallery, D-173)', async () => {
     const page = readFileSync('src/pages/live.astro', 'utf8');
     expect(page).toMatch(/features\.youtubeEmbeds === true/);
     expect(page).toMatch(/pinned && embedsOn \? embedUrl/);
     const { features } = await import('../../src/content/legal/status');
-    expect(features.youtubeEmbeds).toBe(false);
+    expect(features.youtubeEmbeds).toBe(true);
   });
 });
 

@@ -19,6 +19,8 @@ interface Props {
   class?: string;
   /** Override the number (tests, previews). Defaults to the site's number. */
   number?: string | null;
+  /** Classes for the visible label, e.g. "max-sm:sr-only" for an icon-only button on phones (the label stays the accessible name). */
+  labelClass?: string;
 }
 const {
   text,
@@ -28,11 +30,12 @@ const {
   source = 'page',
   class: className,
   number = site.whatsappNumber,
+  labelClass,
 } = Astro.props;
 const href = waLink(number, text);
 ---
 {href && (
   <Button href={href} variant={variant} size={size} external class={className} data-wa-click data-wa-source={source}>
-    <MessageCircle size={size === 'sm' ? 18 : 20} aria-hidden="true" />{label}
+    <MessageCircle size={size === 'sm' ? 18 : 20} aria-hidden="true" />{labelClass ? <span class={labelClass}>{label}</span> : label}
   </Button>
 )}

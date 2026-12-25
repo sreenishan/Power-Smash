@@ -9,6 +9,7 @@ import { REGISTRATION_ACTION_KINDS } from './registration/schemas';
 import { INTERNATIONAL_ACTION_KINDS } from './international/schemas';
 import { NOTICES_ACTION_KINDS } from './notices/schemas';
 import { RETENTION_ACTION_KINDS } from '../retention/schemas';
+import { SITE_CONTENT_ACTION_KINDS } from './site-content/schemas';
 
 // ----------------------------------------------------------------------------- actions
 
@@ -155,6 +156,8 @@ export const ADMIN_ACTIONS = {
   ...kinds(NOTICES_ACTION_KINDS, (k) => (k.kind === 'read' ? ownerRead : ownerWrite)),
   // keep-for periods of registrations and email sign-ups (D-028, 0025): owner only; the clean-up itself runs only from the workflow
   ...kinds(RETENTION_ACTION_KINDS, (k) => (k === 'read' ? ownerRead : ownerWrite)),
+  // the admin "Website" area (D-173, 0041): services, charges, contact links, video gallery, Home page photo; owner only
+  ...kinds(SITE_CONTENT_ACTION_KINDS, (k) => (k === 'read' ? ownerRead : ownerWrite)),
 } as const satisfies Record<string, ActionPolicy>;
 
 export type AdminActionName = keyof typeof ADMIN_ACTIONS;
@@ -246,6 +249,9 @@ export const RLS_MATRIX = {
   // 0023_notifications.sql (D-114): published public notices in their window; the email sign-up switch
   'api.public_site_notices': { private: false, grants: PUBLIC_VIEW },
   'api.public_notify_settings': { private: false, grants: PUBLIC_VIEW },
+  // 0041_site_content.sql (D-173): the owner's website wording, links, gallery and photo, explicit columns
+  'api.public_site_content': { private: false, grants: PUBLIC_VIEW },
+  'api.public_gallery_videos': { private: false, grants: PUBLIC_VIEW },
   // archive base tables: owner reads, writes only via RPC
   'videos': { private: true, grants: OWNER_READ_RPC_WRITE },
   'video_title_history': { private: true, grants: OWNER_READ },
@@ -323,6 +329,9 @@ export const RLS_MATRIX = {
   'competition_entry_payments': { private: true, grants: OWNER_READ_RPC_WRITE },
   'tournament_rules': { private: true, grants: OWNER_READ_RPC_WRITE },
   'notify_unsubscribe_hashes': { private: true, grants: NONE },
+  // 0041_site_content.sql (D-173): written only by admin_save_site_content, admin_save_site_media and admin_save_gallery
+  'site_content': { private: true, grants: OWNER_READ_RPC_WRITE },
+  'gallery_videos': { private: true, grants: OWNER_READ_RPC_WRITE },
   // Worker-only plumbing: no admin access at all
   'events': { private: true, grants: NONE },
   'outbound_clicks': { private: true, grants: NONE },

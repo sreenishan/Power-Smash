@@ -38,7 +38,8 @@ describe('Draws & results and Live scores links follow the pages in the build (D
   it('on: both links after Tournaments in the header, and after Tournaments under Players & parents in the footer', () => {
     const on = { archivePages: false, competitionPages: true, liveScores: true };
     const h = headerNavFor(on).map((l) => l.href);
-    expect(h.slice(-3)).toEqual(['/tournaments/', '/competitions/', '/scores/']);
+    expect(h.slice(h.indexOf('/tournaments/'), h.indexOf('/tournaments/') + 3)).toEqual(['/tournaments/', '/competitions/', '/scores/']);
+    expect(h.slice(-2)).toEqual(['/about/', '/contact/']);
     const g = footerGroupsFor(on).find((x) => x.title === 'Players & parents');
     const f = (g?.links ?? []).map((l) => l.href);
     expect(f.slice(f.indexOf('/tournaments/'), f.indexOf('/tournaments/') + 3)).toEqual(['/tournaments/', '/competitions/', '/scores/']);
@@ -49,7 +50,7 @@ describe('Draws & results and Live scores links follow the pages in the build (D
     expect(headerNavFor({ archivePages: false, competitionPages: true }).map((l) => l.href)).not.toContain('/scores/');
     expect(headerNavFor({ archivePages: false, liveScores: true }).map((l) => l.href)).not.toContain('/competitions/');
     const all = headerNavFor({ archivePages: true, competitionPages: true, liveScores: true }).map((l) => l.href);
-    expect(all).toEqual(['/services/', '/partner/', '/services/#players', '/matches/', '/players/', '/tournaments/', '/competitions/', '/scores/']);
+    expect(all).toEqual(['/services/', '/videos/', '/pricing/', '/tournaments/', '/matches/', '/players/', '/competitions/', '/scores/', '/about/', '/contact/']);
   });
   it('the shipped build links both (competitionPages and liveScores are on)', () => {
     const shipped = shippedNavFlags();
@@ -61,9 +62,9 @@ describe('Draws & results and Live scores links follow the pages in the build (D
 
 describe('robots sitemap line', () => {
   const site = 'https://example.test';
-  it('only when indexing is allowed AND archive pages are on', () => {
+  it('whenever indexing is allowed (the index leaves the archive sitemaps out while the archive is off, D-173)', () => {
     expect(robotsSitemapUrl({ allowIndexing: true, archivePages: true, site })).toBe('https://example.test/sitemap-index.xml');
-    expect(robotsSitemapUrl({ allowIndexing: true, archivePages: false, site })).toBeNull();
+    expect(robotsSitemapUrl({ allowIndexing: true, archivePages: false, site })).toBe('https://example.test/sitemap-index.xml');
     expect(robotsSitemapUrl({ allowIndexing: false, archivePages: true, site })).toBeNull();
     expect(robotsSitemapUrl({ allowIndexing: true, archivePages: true, site: undefined })).toBeNull();
   });

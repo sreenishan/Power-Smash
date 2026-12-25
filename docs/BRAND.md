@@ -1,6 +1,6 @@
 # Brand kit (M0 draft)
 
-Status: **draft for the owner's approval (OT-23)**; the live site now uses the liquid glass look (next section after "What exists"). Built in M0 from spec sections 5 and 19 and D-002.
+Status: **draft for the owner's approval (OT-23)**; the site now uses the black and gold look (next section after "What exists", D-173). Built in M0 from spec sections 5 and 19 and D-002.
 Everything here is original work. There is no photo of a player and no broadcast, federation or third-party mark.
 Preview it on a phone: open `docs/brand-preview.html` (one file, no network needed).
 
@@ -30,22 +30,19 @@ Candidate routes, none tried: a one-off Node script with an approved package (fo
 the Microsoft Edge that ships with Windows 10 run headless (`msedge --headless --screenshot`), which needs no install but
 needs the lead's okay under rule 3. The SVGs are the masters; the rasters are derived.
 
-## Current look: liquid glass (live since 2026-12-19, D-142)
+## Current look: black and gold (live with D-173, 2026-12-25)
 
-**Read this first.** The live site and the admin use the liquid glass look, not the light M0 palette described in the rest of this file. `src/styles/glass.css` is loaded LAST by `global.css` and re-skins everything; edit it first. The older sections below stay as the record of the layer underneath (the tokens still exist in `src/styles/tokens.css`), and the contrast table further down was measured for that light palette, not for glass.
+**Read this first.** The site and the admin use the black and gold look of the owner's website brief. `src/styles/glass.css` sets the colours and the recipes (loaded after components.css); `src/styles/marketing.css` (loaded last, scoped to `.ps-site`, the public body class) holds the public sections. The older sections below stay as the record of the layer underneath (the tokens still exist in `src/styles/tokens.css`).
 
-- **Page:** near-black `--ps-charcoal` `#0B1013`, with a soft body gradient. One dark look for everyone (`color-scheme: dark`); the light and dark theme selectors all give the same colours.
-- **Surfaces:** every former white surface (cards, notes, light bands, light heroes) is dark see-through glass: `--ps-glass-tint` `rgb(18 26 30 / 0.62)` with a faint white gradient, a thin white edge and a soft inner shine. Solid fallback `--ps-glass-solid` `#141C20` when blur or transparency is off (including the phone's "reduce transparency" setting).
-- **Blur:** only on floating layers (header, phone menu, bottom bar, dialogs, toasts): 18px, 10px on phone-size screens. Cards and bands have no blur, so low-end phones stay fast.
-- **Text:** body `--ps-fog` `#E8EEEC`, secondary `--ps-mist` `#A7B6BA`, headings white.
-- **Accent:** electric lime `--ps-volt` `#C6F432` for links, focus rings and the main button (ink `#0B1416` text on it); hover `--ps-volt-hover` `#DAF87A`.
-- **Status colours:** green text `--ps-court-bright` `#5FD3A5`, amber `--ps-amber` `#F5B942` (waiting, check this), red text `--ps-live-bright` `#FF9B91`; each has a see-through tint for its background. LIVE badge fills stay `--ps-live` `#C62A1F`.
-- **Control edges:** inputs and outline buttons use `--ps-steel` `#6F8489` (3:1 or better).
-- **Kept white on purpose:** printable posters, the OBS score overlay and the authenticator QR code.
+- **Page:** near-black `--ps-charcoal` `#0A0A0B` with a soft warm gold light top right. Cards are deep charcoal plates (`--ps-glass-tint` `rgb(21 21 24 / 0.8)`, solid fallback `#141416`) with a faint top light and a thin white edge.
+- **Accent:** the gold of the logo's SMASH, `#FFC21A` (hover `#FFD45E`, deep `#E8A300`, champagne text `#F6DC9B`), and a gold gradient for big figures (`--ps-gold-text`). The token keeps its old name `--ps-volt`, so every component follows. Text on gold is always ink `#0B0B0C`.
+- **Text:** body `--ps-fog` `#EEECE8`, secondary `--ps-mist` `#AAA69F`, headings white. Control edges `--ps-steel` `#75716B` (3:1 or better).
+- **Status colours:** green text `#5FD3A5` (done), orange `#FF9A3C` (waiting; moved off gold so a warning never reads as the accent), red text `#FF9B91` and the LIVE fill `#C62A1F`.
+- **Type:** headings, figures and eyebrows in Barlow Condensed 700 / 800 (uppercase for page and section titles; the 800 italic for the gold accent line, echoing the slanted logo); body, buttons and nav in Inter; live scores in Rajdhani.
+- **Shapes:** public buttons are pills with the arrow in its own circle; admin buttons keep the 12 px corners of D-172. The camera frame (four gold corner marks) is the coverage motif.
+- **Logo files:** `logo-full-dark.svg` (POWER white, SMASH gold), `logo-symbol-dark.svg`, `favicon.svg`, `social-avatar.svg` and `og-default.svg` carry gold instead of lime. The share card `og-default.jpg` (1200 x 630) and `apple-touch-icon.png` (180) are built by `scripts/make-og-image.mjs`. The owner's own artwork is `logo-powersmash.webp` (web copies `power-smash-art-480/720/960.webp`).
 
-**Contrast** (measured 2026-12-18 on the glass over the page, brightest corner / hovered; AA needs 4.5:1 for text, 3:1 for edges): fog 12.4 / 11.1, mist 7.0 / 6.2, volt 11.4 / 10.2, court-bright 7.9 / 7.0, live-bright 7.2 / 6.4, amber 8.3 / 7.4, white 14.6 / 13.0, steel edge 3.7 / 3.3; ink on the lime button 11.7 to 16.5; court-bright on its tint 6.0, live-bright on its tint 5.8. The source of these figures is the comment at the end of `src/styles/glass.css`.
-
-**Differences from the tables below:** `--ps-feather` is now `#ECFDF5` and `--ps-border` `#BBF7D0` in `tokens.css` (both used only on the few remaining light surfaces); the page is no longer feather. Spec section 5.3 also still describes the earlier palette.
+**Contrast** (computed 2026-12-25 on a plate `#1A1A1E` over the page; AA needs 4.5:1 for text, 3:1 for edges): fog 14.8, mist 7.2, gold 12.2 on the page and 10.8 on a plate, champagne 13.0, white 17.0, steel edge 3.5; ink on the gold button 12.2 to 13.9.
 
 ## Colour tokens
 

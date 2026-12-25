@@ -17,6 +17,7 @@ import { LIVE_SCORING_SCHEMAS } from './live-scoring/schemas';
 import { NOTICES_ACTION_SCHEMAS } from './notices/schemas';
 import { REGISTRATION_ACTION_SCHEMAS } from './registration/schemas';
 import { RETENTION_ACTION_SCHEMAS } from '../retention/schemas';
+import { SITE_CONTENT_ACTION_SCHEMAS } from './site-content/schemas';
 import type { DispatchFn, DispatchKind } from './dispatch';
 import { ADMIN_ACTIONS, ENROL_CHECK_ACTION, isAdminAction, SESSION_ROLE_ACTION, type AdminActionName } from './policy';
 import { PARSED_FIELDS, PROTECTED_MODE_KEYS, type Actor, type AdminErrorCode, type AdminStore, type StoreResult } from './types';
@@ -164,6 +165,8 @@ const SCHEMAS: Record<AdminActionName, z.ZodType> = {
   ...NOTICES_ACTION_SCHEMAS,
   // keep-for periods of registrations and email sign-ups (0025, D-028): owner only
   ...RETENTION_ACTION_SCHEMAS,
+  // the admin "Website" area (D-173, 0041): generous bounds here; the exact rules are in src/lib/site-content/rules.ts
+  ...SITE_CONTENT_ACTION_SCHEMAS,
   'dashboard': empty,
   'review.list': page,
   'review.resolve': z
@@ -631,6 +634,12 @@ async function run(action: AdminActionName, actor: Actor, input: any, deps: Admi
     case 'notify.dispatch': return fromStore(await s.notifyDispatch(actor), cors);
     case 'retention.summary': return fromStore(await s.retentionSummary(actor), cors);
     case 'retention.save': return fromStore(await s.retentionSave(actor, input), cors);
+    // the admin "Website" area (D-173): no automatic website update; the saved content shows after "Update the website"
+    case 'website.content': return fromStore(await s.getSiteContent(), cors);
+    case 'website.saveContent': return fromStore(await s.saveSiteContent(actor, input), cors);
+    case 'website.gallery': return fromStore(await s.getGallery(), cors);
+    case 'website.saveGallery': return fromStore(await s.saveGallery(actor, input), cors);
+    case 'website.saveMedia': return fromStore(await s.saveSiteMedia(actor, input), cors);
     case 'site.syncNow': return dispatchAction('sync', actor, deps, cors);
     case 'site.publishNow': return dispatchAction('publish', actor, deps, cors);
     case 'emergency.hide': {

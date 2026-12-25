@@ -1,0 +1,83 @@
+---
+// Decorative art for a coverage service (D-173): drawn in SVG from the brand's own shapes (court lines, the camera frame, a bracket,
+// a phone frame). No photograph is invented; when the owner adds real photos, they replace these panels.
+import type { ServiceKey } from '../../lib/site-content/types';
+
+interface Props {
+  service: ServiceKey;
+}
+const { service } = Astro.props;
+const uid = `art-${service}`;
+---
+<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id={`${uid}-g`} x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffe9a8" /><stop offset="0.5" stop-color="#ffc21a" /><stop offset="1" stop-color="#f3a10b" />
+    </linearGradient>
+    <radialGradient id={`${uid}-r`} cx="0.7" cy="0.2" r="0.8">
+      <stop stop-color="#ffc21a" stop-opacity="0.35" /><stop offset="1" stop-color="#ffc21a" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="400" height="300" fill={`url(#${uid}-r)`} />
+  {service === 'tournament' && (
+    <g>
+      {/* a court in perspective under two floodlight beams, framed by the camera corners */}
+      <path d="M120 270 L170 120 H230 L280 270 Z" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5" />
+      <path d="M200 120 V270 M140 210 H260 M157 160 H243 M128 245 H272" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.2" />
+      <path d="M150 182 H250" stroke={`url(#${uid}-g)`} stroke-width="3" />
+      <path d="M96 0 L176 120 H224 L304 0" fill="#ffd45e" fill-opacity="0.06" />
+      <path d="M40 40 V20 H60 M340 20 H360 V40 M360 260 V280 H340 M60 280 H40 V260" stroke={`url(#${uid}-g)`} stroke-width="3" fill="none" />
+      <circle cx="318" cy="52" r="5" fill="#ff5a4e" /><text x="330" y="57" fill="#ffffff" fill-opacity="0.8" font-family="Inter Variable, sans-serif" font-size="13" font-weight="700" letter-spacing="2">REC</text>
+    </g>
+  )}
+  {service === 'knockouts' && (
+    <g fill="none" stroke-linecap="round">
+      {/* the knockout bracket: quarterfinals, semifinals, the final */}
+      <path d="M60 50 H120 V100 H60 M60 150 H120 V200 H60 M60 200 H120 M60 250 H120 V200" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2" />
+      <path d="M120 75 H190 V175 H120 M120 225 H190 V175" stroke="#ffffff" stroke-opacity="0.5" stroke-width="2" />
+      <path d="M190 125 H260 V175" stroke="#ffffff" stroke-opacity="0.6" stroke-width="2" />
+      <path d="M190 175 H300" stroke={`url(#${uid}-g)`} stroke-width="4" />
+      <circle cx="320" cy="175" r="22" stroke={`url(#${uid}-g)`} stroke-width="3" />
+      <path d="M311 172 h18 v4 a9 9 0 0 1 -18 0 Z M316 186 h8 M320 182 v4" stroke={`url(#${uid}-g)`} stroke-width="2.5" />
+      <text x="60" y="35" fill="#ffffff" fill-opacity="0.55" font-family="Barlow Condensed, sans-serif" font-size="16" font-weight="800" letter-spacing="2">QF</text>
+      <text x="124" y="60" fill="#ffffff" fill-opacity="0.65" font-family="Barlow Condensed, sans-serif" font-size="16" font-weight="800" letter-spacing="2">SF</text>
+      <text x="262" y="160" fill="#ffc21a" font-family="Barlow Condensed, sans-serif" font-size="18" font-weight="800" letter-spacing="2">FINAL</text>
+    </g>
+  )}
+  {service === 'highlights' && (
+    <g>
+      {/* an editing timeline: clips with the key moments lit in gold */}
+      <rect x="40" y="70" width="320" height="120" rx="12" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.2" />
+      <path d="M60 150 L90 120 L110 140 L140 95 L165 135 L190 110 L215 150 L240 100 L265 128 L290 90 L315 140 L340 118" fill="none" stroke={`url(#${uid}-g)`} stroke-width="3" stroke-linejoin="round" />
+      <g fill="#ffffff" fill-opacity="0.12">
+        <rect x="40" y="220" width="56" height="34" rx="6" /><rect x="104" y="220" width="40" height="34" rx="6" /><rect x="152" y="220" width="70" height="34" rx="6" /><rect x="230" y="220" width="48" height="34" rx="6" /><rect x="286" y="220" width="74" height="34" rx="6" />
+      </g>
+      <rect x="152" y="220" width="70" height="34" rx="6" fill={`url(#${uid}-g)`} fill-opacity="0.85" />
+      <rect x="286" y="220" width="74" height="34" rx="6" fill={`url(#${uid}-g)`} fill-opacity="0.55" />
+      <path d="M187 40 V262" stroke="#ff5a4e" stroke-width="2" /><circle cx="187" cy="40" r="6" fill="#ff5a4e" />
+    </g>
+  )}
+  {service === 'rallies' && (
+    <g>
+      {/* a phone in portrait with a vertical clip and a progress bar */}
+      <rect x="148" y="24" width="104" height="252" rx="20" fill="#0b0b0c" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2" />
+      <rect x="156" y="40" width="88" height="200" rx="10" fill={`url(#${uid}-r)`} stroke="#ffffff" stroke-opacity="0.12" />
+      <path d="M172 210 C190 150 210 120 236 72" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="2" stroke-dasharray="4 6" />
+      <circle cx="236" cy="72" r="7" fill={`url(#${uid}-g)`} />
+      <path d="M190 140 l20 12 -20 12 Z" fill="#ffffff" fill-opacity="0.9" />
+      <rect x="164" y="250" width="72" height="4" rx="2" fill="#ffffff" fill-opacity="0.2" /><rect x="164" y="250" width="44" height="4" rx="2" fill={`url(#${uid}-g)`} />
+      <g fill="none" stroke={`url(#${uid}-g)`} stroke-width="2.5" stroke-opacity="0.7"><path d="M276 100 q14 50 0 100" /><path d="M296 80 q22 70 0 140" /><path d="M124 100 q-14 50 0 100" /><path d="M104 80 q-22 70 0 140" /></g>
+    </g>
+  )}
+  {service === 'promotion' && (
+    <g fill="none">
+      {/* a venue on a map pin, its reach spreading in rings */}
+      <circle cx="200" cy="160" r="110" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2" />
+      <circle cx="200" cy="160" r="78" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2" />
+      <circle cx="200" cy="160" r="46" stroke={`url(#${uid}-g)`} stroke-opacity="0.6" stroke-width="2" />
+      <path d="M200 112 c-24 0 -40 18 -40 38 c0 30 40 66 40 66 s40 -36 40 -66 c0 -20 -16 -38 -40 -38 Z" fill="#0b0b0c" stroke={`url(#${uid}-g)`} stroke-width="3" />
+      <path d="M184 150 h32 v18 h-32 Z M180 150 l20 -14 20 14" stroke="#ffffff" stroke-opacity="0.85" stroke-width="2" stroke-linejoin="round" />
+      <g fill="#ffc21a"><circle cx="92" cy="92" r="5" /><circle cx="318" cy="88" r="4" /><circle cx="330" cy="226" r="5" /><circle cx="78" cy="228" r="4" /></g>
+    </g>
+  )}
+</svg>

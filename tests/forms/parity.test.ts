@@ -140,6 +140,62 @@ describe('client rules agree with the zod contract, field by field', () => {
     }
   });
 
+  it('tick-box groups: every option the forms offer is accepted by the contract, alone and all together', () => {
+    for (const [kind, form] of Object.entries(forms)) {
+      for (const field of allFieldDefs(form)) {
+        if (field.type !== 'checks') continue;
+        const all = (field.options ?? []).map((o) => o.value);
+        for (const ticked of [...all.map((v) => [v]), all]) {
+          const values = { ...fullValues[kind]!, [field.name]: ticked, notes: 'Details for the sample.' };
+          expect(validateLeadRequest(buildPayload(form, values as never, META), { now: NOW }).ok, `${kind}.${field.name}=${ticked.join('+')}`).toBe(true);
+          expect(checkForm(form, values, NOW)[field.name] ?? null, `${kind}.${field.name}=${ticked.join('+')}`).toBeNull();
+        }
+      }
+    }
+  });
+
+  it('coverage serviceKeys ("Required coverage"): client and server agree on every list; only "none ticked" is the form\'s own rule', () => {
+    const form = forms.coverage!;
+    /** The server's code for the list (a bad item is reported as serviceKeys.<index>). */
+    const serverCode = (serviceKeys: unknown): string | null => {
+      const r = validateLeadRequest({ ...buildPayload(form, fullValues.coverage!, META), serviceKeys }, { now: NOW });
+      if (r.ok) return null;
+      const key = Object.keys(r.fieldErrors).find((k) => k === 'serviceKeys' || k.startsWith('serviceKeys.'));
+      return key ? (r.fieldErrors[key] ?? null) : null;
+    };
+    const cases: [unknown[], string | null][] = [
+      [['finals'], null],
+      [['full_tournament', 'reels', 'other'], null],
+      [['live_stream'], 'invalid'],
+      [['Finals'], 'invalid'],
+      [[' finals'], 'invalid'],
+      [['finals', 'finals'], 'invalid'],
+      [['finals', 'semifinals', 'quarterfinals', 'highlights', 'reels', 'other', 'full_tournament', 'finals'], 'too_long'],
+    ];
+    const mismatches: string[] = [];
+    for (const [list, expected] of cases) {
+      const client = checkForm(form, { ...fullValues.coverage!, serviceKeys: list as string[], notes: 'x' }, NOW).serviceKeys ?? null;
+      const server = serverCode(list);
+      if (client !== expected || server !== expected) mismatches.push(`${JSON.stringify(list)}: client=${client} server=${server} expected=${expected}`);
+    }
+    expect(mismatches).toEqual([]);
+    // none ticked: the form asks for one (requiredByForm), the server keeps the list optional (an older form never sent it)
+    expect(checkForm(form, { ...fullValues.coverage!, serviceKeys: [] }, NOW).serviceKeys).toBe('required');
+    expect(serverCode(undefined)).toBeNull();
+    expect(serverCode([])).toBeNull();
+  });
+
+  it('coverage notes: "Other" makes them required on the form only (the contract keeps them optional, like requiredByForm)', () => {
+    const values = { ...fullValues.coverage!, serviceKeys: ['other'], notes: '' };
+    expect(checkForm(forms.coverage!, values, NOW).notes).toBe('required');
+    expect(contractCode('coverage', values, 'notes')).toBeNull();
+    // with words in it, both sides agree on every notes candidate again
+    for (const notes of MULTI.filter((m) => m.trim() !== '')) {
+      const v = { ...values, notes };
+      expect(checkForm(forms.coverage!, v, NOW).notes ?? null, JSON.stringify(notes.slice(0, 20))).toBe(contractCode('coverage', v, 'notes'));
+    }
+  });
+
   it('the contact form: phone or email, in both implementations', () => {
     const base = { ...fullValues.general!, phone: '', email: '' };
     expect(checkForm(forms.general!, base).phone).toBe('contact_required');

@@ -1,33 +1,42 @@
 ---
-// Pricing (spec 7.9): every product with its price, inclusions, GST note, delivery times and links to the refund and
-// delivery policies. Every price is a PriceTag: a real price only when the owner supplied it; otherwise a <Todo> that fails
-// the strict release gate (G1 needs OT-20). No static UPI QR or UPI ID here (D-020 item 4, D-035 row 16).
+// Pricing (spec 7.9, D-173). Tournament coverage is priced the way the owner's brief says, and nothing else is claimed: travel
+// allowance + food allowance + a one-day coverage charge in the owner's range that depends on the distance; NOT an all-inclusive
+// package; the final estimate is confirmed after the location, dates, duration and coverage are discussed. The figures come from the
+// Website content (admin "Website" > Services and charges, or src/content/site-content.ts). Below it: the player products, tournament
+// promotion and sponsorship from src/content/products.ts and sponsor-packages.ts (each a PriceTag: a real price only when supplied),
+// the GST and payment notes and the policies. No static UPI QR or UPI ID here (D-020 item 4, D-035 row 16).
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/ui/PageHero.astro';
-import Section from '../components/ui/Section.astro';
-import SectionHeading from '../components/ui/SectionHeading.astro';
 import PackageCard from '../components/ui/PackageCard.astro';
 import JumpNav from '../components/ui/JumpNav.astro';
 import { cardGridClass } from '../components/ui/card-grid';
-import PriceTag from '../components/ui/PriceTag.astro';
-import CtaBlock from '../components/ui/CtaBlock.astro';
 import Todo from '../components/site/Todo.astro';
+import OwnerSection from '../components/site/OwnerSection.astro';
 import { whatsappTextForPath } from '../components/site/whatsappText';
+import SectionHead from '../components/marketing/SectionHead.astro';
+import PricingPanel from '../components/marketing/PricingPanel.astro';
+import HowItWorks from '../components/marketing/HowItWorks.astro';
+import CtaBand from '../components/marketing/CtaBand.astro';
 import { enquiryTarget, needsInclusionApproval, productGroups, productsInGroup } from '../content/products';
 import { sponsorPackages } from '../content/sponsor-packages';
 import { site } from '../content/site';
+import { loadSiteContent } from '../lib/site-content/source';
+import { dayChargeRange } from '../lib/site-content/format';
 import { PAGE_META, titleWithBrand } from '../lib/seo';
 import { ROUTES } from '../lib/urls';
-import OwnerSection from '../components/site/OwnerSection.astro';
 
 const meta = PAGE_META.pricing;
-const groups = productGroups.filter((g) => g.id !== 'addons').map((g) => ({ ...g, items: productsInGroup(g.id) }));
-const addons = productsInGroup('addons');
-const everything = [...groups.flatMap((g) => g.items), ...addons, ...sponsorPackages];
-const approvalNeeded = needsInclusionApproval(everything);
-const deliveryMissing = everything.some((p) => p.deliveryDays === null);
-// Jump links use the section titles the page already shows (each group id is also the id of its section).
+const { content } = await loadSiteContent();
+const pricing = content.pricing;
+const range = dayChargeRange(pricing);
+
+// Coverage is priced by the panel above, so the organizer packages and add-ons of products.ts are not listed here (D-173).
+const groups = productGroups.filter((g) => g.id === 'players' || g.id === 'promotion').map((g) => ({ ...g, items: productsInGroup(g.id) }));
+const shown = [...groups.flatMap((g) => g.items), ...sponsorPackages];
+const approvalNeeded = needsInclusionApproval(shown);
+const deliveryMissing = shown.some((p) => p.deliveryDays === null);
 const jumpItems = [
+  { label: 'Tournament coverage', href: '#coverage' },
   ...groups.map((g) => ({ label: g.title, href: `#${g.id}` })),
   { label: 'Sponsorship', href: '#sponsorship' },
 ];
@@ -35,85 +44,105 @@ const jumpItems = [
 <BaseLayout title={titleWithBrand(meta.title)} description={meta.description}>
   <PageHero
     tone="dark"
-    title="Pricing"
-    lead="Every Power Smash product in one place. Message us if you are not sure which one fits."
+    eyebrow="Pricing"
+    title="Professional coverage. Simple charges."
+    lead={`Travel allowance + food allowance + one-day charge of ${range}, ${pricing.dayChargeBasis}. Contact us to discuss your event and confirm the estimate.`}
     crumbs={[{ name: 'Pricing' }]}
   >
     <JumpNav slot="jump" items={jumpItems} label="Pricing sections" />
   </PageHero>
 
-  <Section tone="surface" labelledBy="notes-title" compact>
-    <h2 id="notes-title" class="text-h3">Before you read the prices</h2>
-    <ul class="ps-card mt-4 flex max-w-3xl flex-col gap-3 p-5">
-      <li>
-        <strong>GST.</strong>{' '}
-        {site.gstNote ? site.gstNote : <Todo what="GST note: whether the prices include GST (OT-20, confirm with the CA)" />}
-      </li>
-      {deliveryMissing && (
-        <li><strong>Delivery times.</strong> <Todo what="delivery time for each product (OT-20)" /></li>
-      )}
-      {approvalNeeded && (
-        <li><strong>Inclusions.</strong> <Todo what="owner approval of the suggested inclusions (OT-20)" /></li>
-      )}
-      <OwnerSection when={site.paymentNote} name="pricing-payment-note">
-        <li><strong>Payment.</strong> {site.paymentNote}</li>
-      </OwnerSection>
-      <li>
-        Read the <a href={ROUTES.refunds}>cancellation and refund policy</a> and the <a href={ROUTES.delivery}>delivery policy</a>.
-      </li>
-    </ul>
-  </Section>
+  <section id="coverage" aria-labelledby="coverage-title" class="ps-band">
+    <div class="ps-container ps-price-wrap">
+      <div class="ps-reveal">
+        <p class="ps-kicker">Tournament coverage</p>
+        <h2 id="coverage-title" class="ps-h2 mt-5">Simple and <span class="ps-gold-text">transparent</span> charges.</h2>
+        <p class="ps-lede mt-6">
+          We charge a travel allowance, a food allowance, and a one-day coverage charge of {range} {pricing.dayChargeBasis}. Contact us
+          with your tournament location and schedule for confirmation.
+        </p>
+        <ul class="ps-ticks mt-8">
+          <li>The one-day charge depends on the distance to your venue.</li>
+          <li>Travel and food allowances are charged separately; we agree them with you for your event.</li>
+          <li>It is not an all-inclusive package: the final estimate is confirmed after we discuss the location, dates, duration and coverage.</li>
+          <li>For a tournament of more than one day, tell us the number of coverage days and we will include them in the estimate.</li>
+        </ul>
+      </div>
+      <div class="ps-reveal"><PricingPanel pricing={pricing} source="pricing-panel" /></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="estimate-title" class="ps-band ps-band-black">
+    <div class="ps-container">
+      <SectionHead id="estimate-title" kicker="Your estimate" title="How We Confirm Your Estimate." lede="An enquiry is never a booking on its own. Here is what happens after you write to us." />
+      <HowItWorks />
+    </div>
+  </section>
+
+  <section aria-labelledby="notes-title" class="ps-band ps-band-tight">
+    <div class="ps-container">
+      <h2 id="notes-title" class="text-h3 uppercase">Before you read the other prices</h2>
+      <ul class="ps-card mt-5 flex max-w-3xl flex-col gap-3 p-5 sm:p-6">
+        <li>
+          <strong>GST.</strong>{' '}
+          {site.gstNote ? site.gstNote : <Todo what="GST note: whether the prices include GST (OT-20, confirm with the CA)" />}
+        </li>
+        {deliveryMissing && (
+          <li><strong>Delivery times.</strong> <Todo what="delivery time for each product (OT-20)" /></li>
+        )}
+        {approvalNeeded && (
+          <li><strong>Inclusions.</strong> <Todo what="owner approval of the suggested inclusions (OT-20)" /></li>
+        )}
+        <OwnerSection when={site.paymentNote} name="pricing-payment-note">
+          <li><strong>Payment.</strong> {site.paymentNote}</li>
+        </OwnerSection>
+        <li>
+          Read the <a href={ROUTES.refunds}>cancellation and refund policy</a> and the <a href={ROUTES.delivery}>delivery policy</a>.
+        </li>
+      </ul>
+    </div>
+  </section>
 
   {groups.map((group) => (
-    <Section id={group.id} tone={group.id === 'players' ? 'surface' : 'default'} labelledBy={`${group.id}-price-title`}>
-      <SectionHeading id={`${group.id}-price-title`} title={group.title} lead={group.intro} />
-      <ul class={`mt-8 ${cardGridClass(group.items.length)}`}>
-        {group.items.map((product) => {
+    <section id={group.id} aria-labelledby={`${group.id}-price-title`} class:list={['ps-band', group.id === 'players' && 'ps-band-raised']}>
+      <div class="ps-container">
+        <SectionHead id={`${group.id}-price-title`} kicker={group.id === 'players' ? 'For players and parents' : 'Promotion'} title={group.title} lede={group.intro} />
+        <ul class={cardGridClass(group.items.length)}>
+          {group.items.map((product) => {
+            const target = enquiryTarget(product);
+            return (
+              <li>
+                <PackageCard product={product} href={target.href} ctaLabel={target.label} showDelivery source="pricing" wide={group.items.length === 1} />
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  ))}
+
+  <section id="sponsorship" aria-labelledby="sponsorship-price-title" class="ps-band ps-band-black">
+    <div class="ps-container">
+      <SectionHead id="sponsorship-price-title" kicker="For brands" title="Sponsorship" lede="For brands that want to reach the Power Smash audience." />
+      <ul class={cardGridClass(sponsorPackages.length)}>
+        {sponsorPackages.map((product) => {
           const target = enquiryTarget(product);
           return (
             <li>
-              <PackageCard product={product} href={target.href} ctaLabel={target.label} showDelivery source="pricing" wide={group.items.length === 1} />
+              <PackageCard product={product} href={target.href} ctaLabel={target.label} showDelivery source="pricing-sponsor" headingLevel={3} />
             </li>
           );
         })}
       </ul>
-      {group.id === 'organizers' && addons.length > 0 && (
-        <div class="mt-10">
-          <h3>Add-ons</h3>
-          <ul class="mt-4 grid gap-6 md:grid-cols-3">
-            {addons.map((addon) => (
-              <li class="ps-card p-4">
-                <h4>{addon.name}</h4>
-                <p class="mt-1 text-small text-fg-muted">{addon.summary}</p>
-                <PriceTag product={addon} class="mt-2" />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </Section>
-  ))}
+    </div>
+  </section>
 
-  <Section id="sponsorship" tone="dark" labelledBy="sponsorship-price-title">
-    <SectionHeading id="sponsorship-price-title" title="Sponsorship" lead="For brands that want to reach the Power Smash audience." />
-    <ul class={`mt-8 ${cardGridClass(sponsorPackages.length)}`}>
-      {sponsorPackages.map((product) => {
-        const target = enquiryTarget(product);
-        return (
-          <li>
-            <PackageCard product={product} href={target.href} ctaLabel={target.label} showDelivery source="pricing-sponsor" headingLevel={3} />
-          </li>
-        );
-      })}
-    </ul>
-  </Section>
-
-  <CtaBlock
-    id="pricing-cta"
-    title="Not sure which one fits?"
-    text="Tell us about your event and we will suggest a package."
-    primaryHref={ROUTES.book}
-    primaryLabel="Book coverage"
+  <CtaBand
+    id="pricing-cta-title"
+    title="Get your coverage estimate."
+    text="Send your tournament location and schedule. We will talk through the days and the coverage, then confirm the charges."
+    buttonLabel="Book Tournament Coverage"
+    buttonHref={ROUTES.book}
     whatsappText={whatsappTextForPath('/pricing')}
     source="pricing-cta"
   />

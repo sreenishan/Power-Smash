@@ -1,39 +1,72 @@
 /*
- * Power Smash typography system (premium sports-tech, D-002, spec 5.4).
- * Three-family system — all SIL OFL-1.1; self-hosted via Fontsource, no CDN fetch:
+ * Power Smash typography system (black and gold sports-media look, D-173; D-002, spec 5.4).
+ * All SIL OFL-1.1; self-hosted via Fontsource, no CDN fetch:
  *
- *   @fontsource-variable/sora   5.3.x  variable wght 100-800, upright  (headings, nav, buttons, UI)
- *   @fontsource-variable/inter  5.3.0  variable wght 100-900, upright  (body text, forms, tables)
- *   @fontsource/rajdhani        5.3.x  static 600, 700                 (scores, stats, rankings)
- *   @fontsource/noto-sans-tamil 5.3.0  static 400, 600                 (Tamil script + rupee sign ₹)
+ *   @fontsource/barlow-condensed 5.3.1  static 700, 800, 800 italic     (headings, figures, eyebrows: the broadcast voice)
+ *   @fontsource-variable/inter   5.3.x  variable wght 100-900, upright  (body text, buttons, nav, forms, tables)
+ *   @fontsource/rajdhani         5.3.x  static 600, 700                 (live scores, rankings)
+ *   @fontsource/noto-sans-tamil  5.3.x  static 400, 600                 (Tamil script + rupee sign ₹ in body text)
  *
  * Design rationale:
- *   Sora — geometric, rounded sans with strong athletic presence; replaces Barlow Condensed. At
- *   weight 800 with uppercase it gives a premium international sports-platform heading voice.
- *   Inter — the system-UI benchmark for readability at every size; body, forms, captions.
- *   Rajdhani — condensed Devanagari-Latin hybrid originally designed for sports scoreboards; its
- *   wide number apertures and tabular proportions suit live scores and tournament rankings.
+ *   Barlow Condensed — the original brand heading face (spec 5.4, D-002), brought back for the black and gold look: a refined
+ *   condensed grotesk that reads like broadcast graphics in capitals and stays elegant in sentence case. Its real italic echoes the
+ *   slanted POWER SMASH logo.
+ *   Inter — the readability benchmark at every size; body, buttons, nav, forms, captions.
+ *   Rajdhani — scoreboard numerals (live scores, rankings).
  *
  * Rules:
- *  - Latin subsets only for all three; Tamil subset for Noto Sans Tamil.
- *  - woff2 only (universal browser support on the target audience).
- *  - unicode-range on every face: a face downloads only when the page needs it.
- *  - font-display: swap everywhere (spec 5.4).
- *  - Sora has no italic cut: .ps-italic uses oblique synthesis via font-synthesis.
- *  - The rupee sign U+20B9 falls through to Noto Sans Tamil (Sora/Inter latin subsets omit it).
+ *  - Latin subsets; the Barlow rupee face is a separate latin-ext file limited to U+20B9, so it downloads only on a page that shows
+ *    a price in a heading.
+ *  - woff2 only; unicode-range on every face; font-display: swap everywhere (spec 5.4).
+ *  - The rupee sign in body text falls through to Noto Sans Tamil (Inter's latin subset omits it).
  *
  * Imported from global.css AFTER tokens.css (the :lang(ta) re-binding must win).
  */
 
-/* ------------------------------------------------------------------ Sora (variable, latin, upright) */
+/* ------------------------------------------------------------------ Barlow Condensed (static, latin) */
 @font-face {
-  font-family: "Sora Variable";
+  font-family: "Barlow Condensed";
   font-style: normal;
-  font-weight: 100 800;
+  font-weight: 700;
   font-display: swap;
-  src: url("@fontsource-variable/sora/files/sora-latin-wght-normal.woff2") format("woff2-variations");
+  src: url("@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: italic;
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* The rupee sign only (latin-ext file, about 15 KB): prices in headings keep the heading face instead of a mixed glyph. */
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-800-normal.woff2") format("woff2");
+  unicode-range: U+20B9;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+20B9;
 }
 
 /* ------------------------------------------------------------------ Inter (variable, latin, upright) */
@@ -91,8 +124,10 @@
 
 /* ------------------------------------------------------------------ stacks */
 :root {
-  /* Headings, nav, buttons, UI labels: Sora has no Tamil glyphs, so Noto Sans Tamil is second (D-002). */
-  --ps-font-display: "Sora Variable", "Noto Sans Tamil", ui-sans-serif, system-ui, sans-serif;
+  /* Headings, figures and eyebrows: Barlow Condensed has no Tamil glyphs, so Noto Sans Tamil is second (D-002). */
+  --ps-font-display: "Barlow Condensed", "Noto Sans Tamil", "Arial Narrow", "Roboto Condensed", ui-sans-serif, system-ui, sans-serif;
+  /* Buttons, nav and other UI labels: Inter, crisp at small sizes (D-173). */
+  --ps-font-ui: "Inter Variable", "Noto Sans Tamil", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Body and all UI: Inter, then Noto Sans Tamil for Tamil script and the rupee sign ₹. */
   --ps-font-body: "Inter Variable", "Noto Sans Tamil", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Nirmala UI", "Helvetica Neue", Arial, sans-serif;

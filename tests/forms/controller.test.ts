@@ -88,8 +88,8 @@ describe('Next and Send go through the same checks as the reducer', () => {
     const h = harness(book, { step: 0, values: {} });
     advance(h.ctl, NOW);
     expect(h.state().step).toBe(0);
-    expect(Object.keys(h.state().errors).sort()).toEqual(['eventName', 'name', 'phone', 'startDate']);
-    for (const [name, value] of [['eventName', 'Sample Open'], ['startDate', '2027-01-05'], ['name', 'Test Person'], ['phone', '9876543210']] as const) {
+    expect(Object.keys(h.state().errors).sort()).toEqual(['name', 'phone']);
+    for (const [name, value] of [['name', 'Test Person'], ['phone', '9876543210']] as const) {
       h.ctl.apply((s) => applyChange(s, book, name, value)); // typing is applied by the page itself
     }
     advance(h.ctl, NOW);
@@ -116,7 +116,8 @@ describe('Next and Send go through the same checks as the reducer', () => {
   });
 
   it('a date outside the window is refused with the one agreed sentence (R-DATE)', () => {
-    const h = harness(book, { step: 0, values: { ...fullValues.coverage!, startDate: '2001-05-05' } });
+    // the dates are on the second step ("Your event")
+    const h = harness(book, { step: 1, values: { ...fullValues.coverage!, startDate: '2001-05-05' } });
     advance(h.ctl, NOW);
     expect(h.state().errors.startDate).toBe('Please check the date: it should be from yesterday up to three years ahead.');
   });
@@ -240,7 +241,7 @@ describe('B-4 / R-ELAPSED / N-2: the timer is clamped, restarts only after a SUC
   it('N-2: after a field error the visitor fixes one character and presses Enter at once: the retry is NOT "too fast"', async () => {
     const h = harness(book, { startedAt: 1_000_000 });
     advance(h.ctl, NOW);
-    await sendLead(h.ctl, h.deps(async () => json(422, failure('validation', { fieldErrors: { budgetRange: 'invalid' } }))), () => 1_050_000);
+    await sendLead(h.ctl, h.deps(async () => json(422, failure('validation', { fieldErrors: { notes: 'too_long' } }))), () => 1_050_000);
     // the visitor fixes one character 200 ms before pressing Enter
     edit(h, 1_050_800);
     h.widget.token = 'tok-2.abc';

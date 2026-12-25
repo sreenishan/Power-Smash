@@ -7,6 +7,7 @@
 //  - Cells go through the shared CSV writer: formula injection is defused, numbers carry no digit grouping (reports/csv.ts).
 import { paiseToDecimal, toCsv } from '../reports/csv';
 import type { CsvCell } from '../reports/csv';
+import { detailsText } from './details';
 import { istDateOfInstant } from './filters';
 import type { InboxLead } from './lead';
 import { TYPE_LABELS } from './lead';
@@ -36,7 +37,8 @@ export type ExportResult =
   | { ok: true; fileName: string; csv: string; audit: AuditEntry }
   | { ok: false; error: 'forbidden' | 'too_many_rows'; message: string };
 
-export const EXPORT_HEADER = ['Reference', 'Created (IST)', 'Type', 'Status', 'Name', 'Organisation', 'Phone', 'Email', 'WhatsApp OK', 'Value (INR)', 'Source page', 'Follow-up on', 'Lost reason', 'Notes'] as const;
+/** `Details` (last) = the enquiry's own answers, one "Label: value" per line in one cell (./details.ts): event, dates, coverage needed... */
+export const EXPORT_HEADER = ['Reference', 'Created (IST)', 'Type', 'Status', 'Name', 'Organisation', 'Phone', 'Email', 'WhatsApp OK', 'Value (INR)', 'Source page', 'Follow-up on', 'Lost reason', 'Notes', 'Details'] as const;
 
 /** `919876543210` as `91 98765 43210` so a spreadsheet keeps it as text (a bare 12-digit number turns into 9.19877E+11). Other lengths stay as digits. */
 export function phoneForSheet(phone: string | null): string {
@@ -68,6 +70,7 @@ export function leadRow(l: InboxLead): CsvCell[] {
     l.followUpOn ?? '',
     l.lostReason ?? '',
     l.notes ?? '',
+    detailsText(l),
   ];
 }
 

@@ -1,8 +1,10 @@
 // Inbox: move an enquiry through its statuses with notes and a follow-up date (DoD 5). View models come from src/lib/inbox.
-import { lazy, Suspense, useMemo, useState } from 'react';
+// Each card shows the enquiry's own answers (event, location, dates, coverage needed, notes...) under "Details" (lib/inbox/details.ts).
+import { Fragment, lazy, Suspense, useMemo, useState } from 'react';
 import type { InboxLead } from '../../lib/inbox/lead';
 import { TYPE_LABELS } from '../../lib/inbox/lead';
-import { quickActions } from '../../lib/inbox/actions';
+import { leadDetails } from '../../lib/inbox/details';
+import { quickActions, whatsappNote } from '../../lib/inbox/actions';
 import { followUpState, validateFollowUpDate } from '../../lib/inbox/followup';
 import { countByStatus, istDateOfInstant, moveButtons } from '../../lib/inbox/filters';
 import { LEAD_STATUSES, LOST_REASON_PRESETS, STATUS_LABELS, type LeadStatus } from '../../lib/inbox/status';
@@ -57,6 +59,8 @@ function LeadCard({ lead, today }: { lead: InboxLead; today: string }) {
   const [busy, run] = useBusy();
   const actions = quickActions(lead);
   const fu = followUpState(lead, today);
+  const details = useMemo(() => leadDetails(lead), [lead]);
+  const waNote = whatsappNote(lead);
 
   const send = async (input: Omit<LeadUpdateInput, 'id'>, done: string) => {
     setErrors({});
@@ -96,10 +100,23 @@ function LeadCard({ lead, today }: { lead: InboxLead; today: string }) {
       </div>
       <p className="mt-2 break-words text-body font-bold">{lead.name}{lead.organization ? `, ${lead.organization}` : ''}</p>
       <p className="text-small text-fg-muted">{formatShortInstantIst(lead.createdAt)}{lead.followUpOn ? ` · Follow up ${lead.followUpOn}` : ''}</p>
-      {lead.notes ? <p className="mt-1 whitespace-pre-wrap break-words text-small">{lead.notes}</p> : null}
+      {details.length > 0 ? (
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="text-small font-bold">Details</p>
+          <dl className="mt-1 grid grid-cols-1 gap-x-3 text-small sm:grid-cols-[auto_1fr] sm:gap-y-1" aria-label={`Details of enquiry ${lead.refCode}`}>
+            {details.map((d, i) => (
+              <Fragment key={`${i}-${d.label}`}>
+                <dt className="font-semibold text-fg-muted">{d.label}</dt>
+                <dd className="m-0 mb-2 whitespace-pre-wrap break-words sm:mb-0">{d.value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+      {lead.notes ? <p className="mt-1 whitespace-pre-wrap break-words text-small"><span className="font-semibold">Your notes: </span>{lead.notes}</p> : null}
       {lead.lostReason ? <p className="mt-1 text-small text-fg-muted">Lost: {lead.lostReason}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">
-        {actions.whatsapp.href ? <a className={btnCls('quiet', true)} href={actions.whatsapp.href} rel="noopener noreferrer" target="_blank">WhatsApp reply{actions.whatsapp.customerAgreed ? '' : ' (asked for other contact)'}</a> : null}
+        {actions.whatsapp.href ? <a className={btnCls('quiet', true)} href={actions.whatsapp.href} rel="noopener noreferrer" target="_blank">WhatsApp reply{waNote ? ` ${waNote}` : ''}</a> : null}
         {actions.email ? <a className="inline-flex min-h-tap items-center rounded-md border border-line-strong px-4 font-bold no-underline" href={actions.email}>Email reply</a> : null}
         <Button small onClick={() => setOpen(!open)}>{open ? 'Close' : 'Update'}</Button>
         <Button small onClick={() => setPaying(!paying)}>{paying ? 'Close payment' : 'Record payment'}</Button>

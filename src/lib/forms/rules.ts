@@ -128,6 +128,19 @@ export function isRealDate(s: string): boolean {
   return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
 }
 
+/**
+ * A group of tick boxes (`checks`), checked like the contract checks the list it becomes (coverage `serviceKeys`: z.enum of
+ * COVERAGE_NEEDS, at most one of each): every ticked value is one of the field's options and appears once, and there are no more
+ * than there are options. `required` = at least one box ticked (the form's own rule; the contract keeps the list optional).
+ */
+export function checkTicks(raw: unknown, required: boolean, allowed: readonly string[]): FieldErrorCode | null {
+  const ticked: readonly unknown[] = Array.isArray(raw) ? raw : [];
+  if (ticked.length === 0) return required ? 'required' : null;
+  if (ticked.length > allowed.length) return 'too_long';
+  if (ticked.some((v) => typeof v !== 'string' || !allowed.includes(v))) return 'invalid';
+  return new Set(ticked).size === ticked.length ? null : 'invalid';
+}
+
 /** Split "a, b\nc" into items, dropping blanks (same rule as the payload builder). */
 export function splitItems(text: string): string[] {
   return text

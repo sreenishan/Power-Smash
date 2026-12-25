@@ -1,11 +1,12 @@
 ---
-// Mobile-only glass bottom navigation bar (lg+ hidden).
-// Mirrors the top-nav destinations with icons for thumb-reach. The WhatsApp tab renders only when the
-// site number is configured (same guard as WhatsAppButton). Safe-area padding handles iPhone home bar.
+// Mobile-only bottom navigation bar (lg+ hidden), the thumb-reach dock (D-173): Home, Videos, the gold Book tab in the middle,
+// Live scores (while this build carries the page; otherwise Tournaments) and WhatsApp. The WhatsApp tab renders only when the site
+// number is configured (same guard as WhatsAppButton). Safe-area padding handles the iPhone home bar.
 import Activity from '@lucide/astro/icons/activity';
 import House from '@lucide/astro/icons/house';
 import Trophy from '@lucide/astro/icons/trophy';
 import Clapperboard from '@lucide/astro/icons/clapperboard';
+import CirclePlay from '@lucide/astro/icons/circle-play';
 import MessageCircle from '@lucide/astro/icons/message-circle';
 import { isCurrent } from './nav';
 import { waLink } from '../../lib/whatsapp';
@@ -25,11 +26,11 @@ interface Tab {
 }
 
 const tabs: Tab[] = [
-  { href: path('/'),              label: 'Home',        Icon: House },
-  { href: path(ROUTES.tournaments), label: 'Tournaments', Icon: Trophy },
+  { href: path('/'), label: 'Home', Icon: House },
+  { href: path(ROUTES.videos), label: 'Videos', Icon: CirclePlay },
+  { href: path(ROUTES.book), label: 'Book', Icon: Clapperboard, cta: true },
   // spectators reach the scores with one tap; only while this build carries the page
-  ...(liveScoresInBuild() ? [{ href: path(LIVE_COURTS_PATH), label: 'Live', Icon: Activity }] : []),
-  { href: path(ROUTES.book),     label: 'Book',        Icon: Clapperboard, cta: true },
+  liveScoresInBuild() ? { href: path(LIVE_COURTS_PATH), label: 'Live', Icon: Activity } : { href: path(ROUTES.tournaments), label: 'Tournaments', Icon: Trophy },
   ...(waHref ? [{ href: waHref, label: 'WhatsApp', Icon: MessageCircle, external: true }] : []),
 ];
 ---

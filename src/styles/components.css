@@ -111,44 +111,44 @@
     background: var(--ps-court);
     color: var(--ps-white);
     box-shadow:
-      0 4px 8px rgb(11 110 79 / 0.3),
-      0 12px 20px rgb(11 110 79 / 0.2),
+      0 4px 8px rgb(0 0 0 / 0.3),
+      0 12px 20px rgb(0 0 0 / 0.2),
       inset 0 1px 0 rgb(255 255 255 / 0.3),
       inset 0 -2px 0 rgb(0 0 0 / 0.15);
   }
   .ps-btn-primary:hover {
     background: var(--ps-court-deep);
     box-shadow:
-      0 8px 16px rgb(11 110 79 / 0.35),
+      0 8px 16px rgb(0 0 0 / 0.35),
       0 20px 32px rgb(6 69 50 / 0.25),
       inset 0 1px 0 rgb(255 255 255 / 0.25),
       inset 0 -2px 0 rgb(0 0 0 / 0.2);
   }
   .ps-btn-primary:active {
     box-shadow:
-      0 2px 4px rgb(11 110 79 / 0.2),
+      0 2px 4px rgb(0 0 0 / 0.2),
       inset 0 2px 4px rgb(0 0 0 / 0.2);
   }
   .ps-btn-volt {
     background: var(--ps-volt);
     color: var(--ps-ink);
     box-shadow:
-      0 4px 8px rgb(198 244 50 / 0.35),
-      0 12px 20px rgb(198 244 50 / 0.2),
+      0 4px 8px rgb(255 194 26 / 0.35),
+      0 12px 20px rgb(255 194 26 / 0.2),
       inset 0 1px 0 rgb(255 255 255 / 0.65),
       inset 0 -2px 0 rgb(0 0 0 / 0.08);
   }
   .ps-btn-volt:hover {
     background: var(--ps-volt-hover);
     box-shadow:
-      0 8px 16px rgb(198 244 50 / 0.4),
-      0 20px 32px rgb(198 244 50 / 0.22),
+      0 8px 16px rgb(255 194 26 / 0.4),
+      0 20px 32px rgb(255 194 26 / 0.22),
       inset 0 1px 0 rgb(255 255 255 / 0.72),
       inset 0 -2px 0 rgb(0 0 0 / 0.08);
   }
   .ps-btn-volt:active {
     box-shadow:
-      0 2px 4px rgb(198 244 50 / 0.2),
+      0 2px 4px rgb(255 194 26 / 0.2),
       inset 0 2px 4px rgb(0 0 0 / 0.12);
   }
   .ps-btn-secondary {
@@ -156,8 +156,8 @@
     background: var(--ps-surface);
     color: var(--ps-court-text);
     box-shadow:
-      0 4px 8px rgb(11 110 79 / 0.08),
-      0 8px 16px rgb(11 110 79 / 0.06),
+      0 4px 8px rgb(0 0 0 / 0.08),
+      0 8px 16px rgb(0 0 0 / 0.06),
       inset 0 1px 0 rgb(255 255 255 / 0.9);
   }
   .ps-btn-secondary:hover {
@@ -165,8 +165,8 @@
     border-color: var(--ps-court-deep-text);
     color: var(--ps-court-deep-text);
     box-shadow:
-      0 8px 16px rgb(11 110 79 / 0.12),
-      0 16px 28px rgb(11 110 79 / 0.08),
+      0 8px 16px rgb(0 0 0 / 0.12),
+      0 16px 28px rgb(0 0 0 / 0.08),
       inset 0 1px 0 rgb(255 255 255 / 0.95);
   }
   .ps-btn-quiet {
@@ -354,12 +354,12 @@
     background: var(--ps-court-tint);
     color: var(--ps-court-text);
     box-shadow:
-      0 2px 4px rgb(11 110 79 / 0.12),
+      0 2px 4px rgb(0 0 0 / 0.12),
       inset 0 1px 0 rgb(255 255 255 / 0.7); /* clay: inner top glow */
   }
   .ps-surface-dark .ps-icon-tile,
   .ps-surface-court .ps-icon-tile {
-    background: rgb(198 244 50 / 0.12);
+    background: rgb(255 194 26 / 0.12);
     color: var(--ps-volt);
   }
 
@@ -388,7 +388,7 @@
   .ps-chip-court {
     background: var(--ps-court-tint);
     color: var(--ps-court-text);
-    box-shadow: 0 2px 4px rgb(11 110 79 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.8);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.8);
   }
   .ps-chip-ink {
     background: var(--ps-ink);
@@ -432,7 +432,7 @@
   }
   .ps-scoreboard .ps-score {
     color: var(--ps-volt);
-    text-shadow: 0 0 24px rgb(198 244 50 / 0.18);
+    text-shadow: 0 0 24px rgb(255 194 26 / 0.18);
   }
   .ps-scoreboard-label {
     margin-top: 0.5rem;
@@ -457,7 +457,7 @@
     padding-block: clamp(2.5rem, 1.6rem + 4vw, 4.5rem);
     border-radius: 0 0 var(--ps-radius-xl) var(--ps-radius-xl);
     background:
-      radial-gradient(60rem 28rem at 100% 0%, rgb(6 69 50 / 0.85), transparent 70%),
+      radial-gradient(60rem 28rem at 100% 0%, rgb(255 194 26 / 0.1), transparent 70%),
       linear-gradient(180deg, var(--ps-ink), var(--ps-ink));
   }
   .ps-hero-lg {
@@ -527,7 +527,7 @@
     opacity: var(--ps-lines-on-light-opacity);
   }
   .ps-surface-court.ps-pattern {
-    background-image: radial-gradient(44rem 22rem at 0% 100%, rgb(11 110 79 / 0.55), transparent 70%);
+    background-image: radial-gradient(44rem 22rem at 0% 100%, rgb(0 0 0 / 0.55), transparent 70%);
   }
 
   /* ---------------------------------------------------------------- entrance (hero text only) */
@@ -1105,7 +1105,7 @@
     color: var(--ps-volt);
   }
   .ps-bottom-nav-tab.is-current .ps-bottom-nav-icon {
-    filter: drop-shadow(0 0 6px rgb(198 244 50 / 0.5));
+    filter: drop-shadow(0 0 6px rgb(255 194 26 / 0.5));
   }
 
   /* Book-coverage tab: volt CTA pill */
@@ -1116,15 +1116,15 @@
     margin-block: 0.4rem;
     border-radius: var(--ps-radius-lg);
     box-shadow:
-      0 2px 8px rgb(198 244 50 / 0.35),
-      0 6px 16px rgb(198 244 50 / 0.2);
+      0 2px 8px rgb(255 194 26 / 0.35),
+      0 6px 16px rgb(255 194 26 / 0.2);
   }
   .ps-bottom-nav-cta:hover {
     color: var(--ps-ink);
     background: var(--ps-volt-hover);
     box-shadow:
-      0 4px 12px rgb(198 244 50 / 0.45),
-      0 8px 24px rgb(198 244 50 / 0.25);
+      0 4px 12px rgb(255 194 26 / 0.45),
+      0 8px 24px rgb(255 194 26 / 0.25);
   }
   .ps-bottom-nav-cta.is-current {
     color: var(--ps-ink);
