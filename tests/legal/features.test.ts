@@ -50,6 +50,12 @@ const PROBES: Record<FeatureName, RegExp[]> = {
   cloudflareWebAnalytics: [/Cloudflare Web Analytics/, /page-view statistics/i],
 };
 
+/** Phrases two flags legitimately share, written down on purpose: both YouTube flags name the YouTube Terms and the Google Privacy Policy. */
+const OVERLAP: Partial<Record<FeatureName, FeatureName[]>> = {
+  youtubeEmbeds: ['youtubeApiData'],
+  youtubeApiData: ['youtubeEmbeds'],
+};
+
 const textOf = (f: LegalFeatures): string =>
   Object.values(buildLegalDocs(f))
     .flatMap((d) => docWording(d))
@@ -118,13 +124,17 @@ describe('the pages as rendered now follow the flags in status.ts', () => {
   it.each(FEATURE_NAMES)('%s: its words are on the live pages exactly when the flag is true', (n) => {
     for (const re of PROBES[n]) {
       if (features[n]) expect(now, `flag ${n} is on but "${re}" is missing`).toMatch(re);
+      // a phrase an ON flag shares with this one (OVERLAP) may be on the page through that flag
+      else if ((OVERLAP[n] ?? []).some((m) => features[m] && re.test(textOf(only(m))))) continue;
       else expect(now, `flag ${n} is off but "${re}" is on a page`).not.toMatch(re);
     }
   });
 
   // switched on by the owner after the lawyer's check (2026-12-17, D-131): the competition pages and live scores with instant updates
   // playerPages: the owner said on 2026-12-24 that the lawyer had approved the paragraph (D-163)
-  const APPROVED_ON: readonly FeatureName[] = ['competitionPages', 'liveScores', 'liveRealtime', 'playerPages'];
+  // youtubeEmbeds: switched on with the video gallery (D-173, the owner's website brief asks for embedded YouTube videos); the
+  // wording was drafted for exactly this click-to-load player; re-read before G1 (docs/legal/G1_REREAD_CHECKLIST.md)
+  const APPROVED_ON: readonly FeatureName[] = ['competitionPages', 'liveScores', 'liveRealtime', 'playerPages', 'youtubeEmbeds'];
   it('the approved flags are on; every other flag (except the build-driven one) is still off', () => {
     for (const n of APPROVED_ON) expect(features[n], `${n} should be on (owner approval 2026-12-17, playerPages 2026-12-24)`).toBe(true);
     for (const n of FEATURE_NAMES) {
@@ -144,11 +154,7 @@ describe('switching one flag on adds its words and nothing else of the others', 
         // some phrases are legitimately shared (a link text appears under two flags); only flag a phrase no probe of `n` covers
         if (PROBES[n].some((p) => p.source === re.source)) continue;
         if (re.test(t)) {
-          // allowed overlaps, written down on purpose
-          const OVERLAP: Partial<Record<FeatureName, FeatureName[]>> = {
-            youtubeEmbeds: ['youtubeApiData'], // both name the YouTube Terms and the Google Privacy Policy
-            youtubeApiData: ['youtubeEmbeds'],
-          };
+          // allowed overlaps, written down on purpose (OVERLAP, top of this file)
           expect(OVERLAP[n] ?? [], `flag ${n} also brings in the words of ${other}: "${re}"`).toContain(other);
         }
       }

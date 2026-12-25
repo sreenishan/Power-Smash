@@ -1,0 +1,22 @@
+---
+// The premium call-to-action link (D-173): a pill button whose arrow sits in its own circle (button-in-button). Same link rules as
+// Button.astro (internal paths through path(), external links open in a new tab and say so).
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
+import Button from '../ui/Button.astro';
+import type { ButtonSize, ButtonVariant } from '../ui/button';
+
+interface Props {
+  href: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  external?: boolean;
+  class?: string;
+  [key: `data-${string}`]: unknown;
+}
+const { href, variant = 'volt', size = 'lg', external = false, class: className, ...rest } = Astro.props;
+const Icon = external ? ArrowUpRight : ArrowRight;
+---
+<Button href={href} variant={variant} size={size} external={external} class:list={['ps-cta', className]} {...rest}>
+  <slot /><span class:list={['ps-cta-icon', size === 'sm' && 'ps-cta-icon-sm']}><Icon size={size === 'sm' ? 16 : 18} aria-hidden="true" /></span>
+</Button>

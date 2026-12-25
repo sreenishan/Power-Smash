@@ -1,90 +1,167 @@
 ---
-// About (spec 7.15). The factual intro is the spec's own description of the brand (spec section 1). Story, mission, team and
-// districts are owner-supplied: each is hidden until site.about has it (OwnerSection). Nothing is invented here.
+// About (spec 7.15, D-173). The intro is the owner's brief description of the brand; the channel figures are the owner-stated, dated
+// numbers of site.ts. Story, mission, team and districts are owner-supplied: each is hidden until site.about has it (OwnerSection).
+// Nothing is invented here: no client names, testimonials, statistics or awards.
+import CirclePlay from '@lucide/astro/icons/circle-play';
+import Camera from '@lucide/astro/icons/camera';
+import Users from '@lucide/astro/icons/users';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/ui/PageHero.astro';
-import Section from '../components/ui/Section.astro';
-import SectionHeading from '../components/ui/SectionHeading.astro';
 import Button from '../components/ui/Button.astro';
-import StatCounter from '../components/ui/StatCounter.astro';
 import OwnerSection from '../components/site/OwnerSection.astro';
+import SectionHead from '../components/marketing/SectionHead.astro';
+import CtaLink from '../components/marketing/CtaLink.astro';
+import AudienceGrid from '../components/marketing/AudienceGrid.astro';
+import CtaBand from '../components/marketing/CtaBand.astro';
+import { SERVICE_ANCHORS, SERVICE_ICONS } from '../components/marketing/service-icons';
 import { site } from '../content/site';
+import { loadSiteContent } from '../lib/site-content/source';
 import { PAGE_META, titleWithBrand } from '../lib/seo';
-import { ROUTES } from '../lib/urls';
+import { ROUTES, path } from '../lib/urls';
 
 const meta = PAGE_META.about;
+const { content } = await loadSiteContent();
+const links = content.contact;
+const heroPhoto = content.media?.heroImage ?? null;
+const instagramHandle = `@${new URL(links.instagramUrl).pathname.replace(/\//g, '')}`;
 ---
 <BaseLayout title={titleWithBrand(meta.title)} description={meta.description}>
   <PageHero
     tone="dark"
-    title="About Power Smash"
-    lead="A YouTube-first badminton media brand for Tamil Nadu players and tournaments."
+    eyebrow="About Power Smash"
+    title="We bring badminton tournaments to a wider audience."
+    lead="Power Smash focuses on badminton tournament coverage, helping organisers, academies and courts share their events through match videos, highlights and short-form rally content."
     crumbs={[{ name: 'About' }]}
   />
 
-  <Section labelledBy="who-title">
-    <SectionHeading id="who-title" title="Who we are" />
-    <div class="mt-4 flex max-w-3xl flex-col gap-3">
-      <p>
-        Power Smash is dedicated to Tamil Nadu badminton players and tournaments: district, state, South India level and
-        open events. The YouTube channel has memberships, and Power Smash is also on Instagram and Facebook.
-      </p>
-      <OwnerSection when={site.about.story} name="about-story">
-        <p class="whitespace-pre-line">{site.about.story}</p>
-      </OwnerSection>
-    </div>
-  </Section>
-
-  <section aria-labelledby="numbers-title" class="ps-surface-dark py-section">
-    <div class="ps-container">
-      <h2 id="numbers-title" class="text-h3">The channel in numbers</h2>
-      <span aria-hidden="true" class="ps-rule"></span>
-      <div class="mt-6 grid max-w-xl grid-cols-2 gap-4">
-        <StatCounter value={site.channel.subscribers} label="Subscribers" />
-        <StatCounter value={site.channel.videos} label="Videos" />
+  <section aria-labelledby="who-title" class="ps-band">
+    <div class="ps-container ps-price-wrap">
+      <div class="ps-reveal">
+        <SectionHead id="who-title" kicker="Who we are" title="A Badminton Channel That Films Your Tournament." />
+        <div class="flex max-w-2xl flex-col gap-4 text-lead text-fg-muted">
+          <p>
+            Power Smash is a badminton YouTube channel. We film tournaments and share them on YouTube, Instagram and Facebook, so
+            players, families and fans who could not be at the venue can still watch.
+          </p>
+          <p>
+            For each event we cover, we can publish long-form videos of the important knockout matches, edited match highlights and
+            short rally clips made for Shorts and Reels. Organisers, academies and court owners get a simple way to show their
+            tournament, their players and their venue to more people.
+          </p>
+          <OwnerSection when={site.about.story} name="about-story">
+            <p class="whitespace-pre-line">{site.about.story}</p>
+          </OwnerSection>
+        </div>
+        <div class="ps-actions mt-8">
+          <CtaLink href={ROUTES.book}>Book Tournament Coverage</CtaLink>
+          <Button href={ROUTES.videos} variant="quiet" size="lg">Watch our videos</Button>
+        </div>
       </div>
-      <p class="mt-3 text-small text-fg-muted">Rounded figures from the Power Smash YouTube channel, as of {site.channel.asOf}.</p>
+      <div class="ps-reveal">
+        <div class="ps-frame">
+          <div class="ps-hero-screen">
+            {heroPhoto ? (
+              <img src={heroPhoto.url} alt={heroPhoto.alt} width="960" height="960" loading="lazy" decoding="async" />
+            ) : (
+              <img src="/brand/power-smash-art-720.webp" srcset="/brand/power-smash-art-480.webp 480w, /brand/power-smash-art-720.webp 720w, /brand/power-smash-art-960.webp 960w" sizes="(min-width: 64rem) 34rem, 90vw" alt="The Power Smash logo: a badminton player leaping for a smash" width="720" height="720" loading="lazy" decoding="async" />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="numbers-title" class="ps-band ps-band-black">
+    <div class="ps-container">
+      <SectionHead id="numbers-title" kicker="The channel" title="The Channel in Numbers." lede={`Rounded figures from the Power Smash YouTube channel, as of ${site.channel.asOf}.`} />
+      <div class="ps-stats">
+        <div class="ps-stat ps-reveal"><p class="ps-stat-value ps-gold-text">{site.channel.subscribers}</p><p class="ps-stat-label">YouTube subscribers</p></div>
+        <div class="ps-stat ps-reveal"><p class="ps-stat-value ps-gold-text">{site.channel.videos}</p><p class="ps-stat-label">Videos published</p></div>
+        <div class="ps-stat ps-reveal"><p class="ps-stat-value ps-gold-text">3</p><p class="ps-stat-label">Platforms: YouTube, Instagram, Facebook</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="what-title" class="ps-band">
+    <div class="ps-container">
+      <SectionHead id="what-title" kicker="What we do" title="Coverage Made for Badminton." align="split" lede="Five ways we help a tournament, an academy or a court reach more players.">
+        <Fragment slot="aside"><CtaLink href={ROUTES.services} variant="secondary" size="md">All services</CtaLink></Fragment>
+      </SectionHead>
+      <ul class="ps-more-grid lg:grid-cols-3" role="list">
+        {content.services.map((s) => {
+          const Icon = SERVICE_ICONS[s.key];
+          return (
+            <li class="ps-more-card ps-reveal">
+              <span class="ps-service-icon"><Icon size={22} aria-hidden="true" /></span>
+              <h3 class="ps-more-title">{s.title}</h3>
+              <p class="text-fg-muted">{s.summary}</p>
+              <a class="ps-service-link mt-auto" href={`${path(ROUTES.services)}#${SERVICE_ANCHORS[s.key]}`}>What you receive<span class="sr-only">: {s.title}</span></a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="audience-title" class="ps-band ps-band-raised">
+    <div class="ps-container">
+      <SectionHead id="audience-title" kicker="Who we work with" title="Academies, Clubs, Organisers and Courts." align="center" />
+      <AudienceGrid />
     </div>
   </section>
 
   <OwnerSection when={site.about.mission} name="about-mission">
-    <Section labelledBy="mission-title">
-      <SectionHeading id="mission-title" title="Our mission" />
-      <p class="mt-4 max-w-3xl whitespace-pre-line">{site.about.mission}</p>
-    </Section>
+    <section aria-labelledby="mission-title" class="ps-band">
+      <div class="ps-container">
+        <SectionHead id="mission-title" kicker="Our mission" title="Our Mission." />
+        <p class="max-w-3xl whitespace-pre-line text-lead">{site.about.mission}</p>
+      </div>
+    </section>
   </OwnerSection>
 
   <OwnerSection when={site.about.team} name="about-team">
-    <Section tone="surface" labelledBy="team-title">
-      <SectionHeading id="team-title" title="The team" />
-      <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {site.about.team.map((person) => (
-          <li class="ps-card ps-card-accent p-5">
-            <p class="font-bold text-fg">{person.name}</p>
-            <p class="text-fg-muted">{person.role}</p>
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <section aria-labelledby="team-title" class="ps-band">
+      <div class="ps-container">
+        <SectionHead id="team-title" kicker="The team" title="The Team." />
+        <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {site.about.team.map((person) => (
+            <li class="ps-card ps-card-accent p-5">
+              <p class="font-bold text-fg">{person.name}</p>
+              <p class="text-fg-muted">{person.role}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   </OwnerSection>
 
   <OwnerSection when={site.about.districts} name="about-districts">
-    <Section labelledBy="districts-title">
-      <SectionHeading id="districts-title" title="Districts covered" />
-      <ul class="mt-6 flex flex-wrap gap-2">
-        {site.about.districts.map((district) => (
-          <li class="ps-chip ps-chip-court">{district}</li>
-        ))}
-      </ul>
-    </Section>
+    <section aria-labelledby="districts-title" class="ps-band">
+      <div class="ps-container">
+        <SectionHead id="districts-title" kicker="Where we film" title="Districts Covered." />
+        <ul class="flex flex-wrap gap-2">
+          {site.about.districts.map((district) => (
+            <li class="ps-chip ps-chip-neutral">{district}</li>
+          ))}
+        </ul>
+      </div>
+    </section>
   </OwnerSection>
 
-  <Section tone="surface" labelledBy="next-title" compact>
-    <h2 id="next-title" class="text-h3">Work with us</h2>
-    <div class="ps-actions mt-4">
-      <Button href={ROUTES.services} variant="primary">Coverage and services</Button>
-      <Button href={ROUTES.partner} variant="secondary">Partner with us</Button>
-      <Button href={ROUTES.contact} variant="secondary">Contact</Button>
+  <section aria-labelledby="channels-title" class="ps-band ps-band-tight">
+    <div class="ps-container">
+      <SectionHead id="channels-title" kicker="Where your videos go" title="Our Channels." />
+      <ul class="ps-platforms" role="list">
+        <li><a class="ps-platform" href={links.youtubeUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><CirclePlay size={18} aria-hidden="true" />YouTube</span><span class="ps-platform-handle">@PowerSmash</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-platform" href={links.instagramUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><Camera size={18} aria-hidden="true" />Instagram</span><span class="ps-platform-handle">{instagramHandle}</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-platform" href={links.facebookUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><Users size={18} aria-hidden="true" />Facebook</span><span class="ps-platform-handle">Power Smash</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+      </ul>
+      <div class="ps-actions mt-8">
+        <Button href={ROUTES.partner} variant="secondary">Partner with us</Button>
+        <Button href={ROUTES.contact} variant="quiet">Contact</Button>
+      </div>
     </div>
-  </Section>
+  </section>
+
+  <CtaBand id="about-cta-title" source="about-cta" />
 </BaseLayout>

@@ -3,7 +3,7 @@
 // tests/forms/parity.test.ts. The Worker validates again with the contract and is the authority: its `fieldErrors`
 // answer is mapped onto the same field names by mapFieldErrors().
 import { FIELD_ERROR_MESSAGES, type FieldErrorCode } from '../contracts/lead-constants';
-import { checkValue, ruleFor } from './rules';
+import { checkTicks, checkValue, ruleFor } from './rules';
 import { allFieldDefs } from './steps';
 import type { FieldDef, FieldMessages, FormDef, Values } from './types';
 
@@ -52,6 +52,18 @@ function isEndBeforeStart(values: Values, now?: Date): boolean {
 }
 
 /**
+ * Is the field required with the current values? Its own flags (not optional, or requiredByForm), or `requiredWhen`: the other
+ * field has that value ticked (a tick-box group) or chosen (a radio or select).
+ */
+export function isRequiredNow(field: FieldDef, values: Values): boolean {
+  if (!field.optional || field.requiredByForm === true) return true;
+  const when = field.requiredWhen;
+  if (!when) return false;
+  const other = values[when.field];
+  return Array.isArray(other) ? other.includes(when.value) : textOf(other).trim() === when.value;
+}
+
+/**
  * The error CODE (contract vocabulary) for each field that is wrong in the current values. Exported for the parity tests.
  * Every value is checked in the form it is SENT: buildPayload trims it, so a pasted value with a stray line break or an
  * invisible mark at its edge is judged the same way here and by the server (review B-13). `now` is the clock for the date window.
@@ -62,10 +74,11 @@ export function checkForm(form: FormDef, values: Values, now?: Date): Record<str
 
   for (const field of fields) {
     const raw = values[field.name];
-    if (field.type === 'checkbox' || field.type === 'checks') continue;
-    const required = !field.optional || field.requiredByForm === true;
+    if (field.type === 'checkbox') continue;
+    const required = isRequiredNow(field, values);
     const allowed = field.options?.map((o) => o.value);
-    const code = checkValue(ruleFor(field), textOf(raw).trim(), required, allowed, now);
+    // A tick-box group: at least one when required, only offered values, each once (e.g. "Required coverage" on /book).
+    const code = field.type === 'checks' ? checkTicks(raw, required, allowed ?? []) : checkValue(ruleFor(field), textOf(raw).trim(), required, allowed, now);
     if (code) codes[field.name] = code;
   }
 

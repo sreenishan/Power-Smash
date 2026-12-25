@@ -1,0 +1,24 @@
+---
+// "Who we work with" (D-173, the owner's brief): academies, clubs, tournament organisers and badminton courts. Plain statements of what
+// Power Smash does for each; no client names or logos (none are supplied, and none are invented).
+import School from '@lucide/astro/icons/school';
+import Users from '@lucide/astro/icons/users';
+import Trophy from '@lucide/astro/icons/trophy';
+import Landmark from '@lucide/astro/icons/landmark';
+
+const audiences = [
+  { icon: School, title: 'Academies', text: 'Show your players in match play and let parents and new students see the standard of your coaching.' },
+  { icon: Users, title: 'Clubs', text: 'Give your members and your club events videos they can watch again and share with friends.' },
+  { icon: Trophy, title: 'Tournament organisers', text: 'Get your tournament filmed and shared, so players, sponsors and fans can follow every round.' },
+  { icon: Landmark, title: 'Badminton courts', text: 'Put your courts and the events you host in front of players who have never visited your venue.' },
+];
+---
+<ul class="ps-audience-grid" role="list">
+  {audiences.map((a) => (
+    <li class="ps-audience ps-reveal">
+      <span class="ps-audience-icon"><a.icon size={24} aria-hidden="true" /></span>
+      <h3>{a.title}</h3>
+      <p>{a.text}</p>
+    </li>
+  ))}
+</ul>

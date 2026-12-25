@@ -75,7 +75,8 @@ const jsonLdBlocks: object[] = [
     {description && <meta name="description" content={description} />}
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#1e2b35" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0a0a0b" />
     {robotsNoindex && <meta name="robots" content="noindex" />}
 
     <meta property="og:site_name" content={SITE_NAME} />
@@ -96,7 +97,7 @@ const jsonLdBlocks: object[] = [
     {jsonLdBlocks.map((block) => <JsonLd data={block} />)}
     <slot name="head" />
   </head>
-  <body>
+  <body class="ps-site">
     <a class="ps-skip-link" href="#main">Skip to content</a>
     <SiteHeader />
     <SiteNoticeBanner />
@@ -113,7 +114,7 @@ const jsonLdBlocks: object[] = [
 </html>
 
 <style is:global>
-  /* Skip link: off-screen until it receives keyboard focus, then a visible volt-on-ink chip above the header. */
+  /* Skip link: off-screen until it receives keyboard focus, then a visible gold-on-ink chip above the header. */
   .ps-skip-link {
     position: absolute;
     left: 0.5rem;

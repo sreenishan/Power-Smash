@@ -5,8 +5,9 @@
 import { waLink } from '../whatsapp';
 import type { LeadKind } from '../contracts/lead-constants';
 
+// An enquiry is not a booking (owner brief 2026-12): the coverage text never says "booking".
 export const KIND_LABEL: Record<LeadKind, string> = {
-  coverage: 'coverage booking',
+  coverage: 'coverage enquiry',
   sponsorship: 'sponsorship enquiry',
   general: 'enquiry',
   player_product: 'player product enquiry',

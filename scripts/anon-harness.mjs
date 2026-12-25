@@ -138,6 +138,12 @@ export const MANIFEST = [
   { name: 'retention_settings', pk: 'id', pkSample: '0' },
   { name: 'tournament_listing_details', pk: 'tournament_id', pkSample: NIL_UUID },
   { name: 'notify_unsubscribe_hashes', pk: 'email_sha256', pkSample: '__no_such_hash__' },
+  // 0041_site_content.sql (D-173): the website content tables are denied; their two api views allow select only. The content view has
+  // only jsonb columns: '0' is valid JSON, so the write probes reach the permission check instead of a 400 for a bad filter value.
+  { name: 'site_content', pk: 'id', pkSample: '0' },
+  { name: 'gallery_videos', pk: 'video_id', pkSample: '__no_such_video__' },
+  { name: 'public_site_content', pk: 'services', pkSample: '0', schema: 'api', expectSelect: true },
+  { name: 'public_gallery_videos', pk: 'video_id', pkSample: '__no_such_video__', schema: 'api', expectSelect: true },
   // Later milestones add their tables here, for example:
   //   { name: 'players', pk: 'id', pkSample: NIL_UUID }                                  (base table: must be denied)
   //   { name: 'public_players', pk: 'id', pkSample: NIL_UUID, schema: 'api', expectSelect: true }  (api view: select allowed, writes denied)

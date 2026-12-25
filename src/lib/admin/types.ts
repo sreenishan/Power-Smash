@@ -25,6 +25,7 @@ import type { RegistrationAdminStore } from './registration/types';
 import type { InternationalAdminStore } from './international/types';
 import type { NoticesAdminStore } from './notices/types';
 import type { RetentionAdminStore } from './retention/types';
+import type { SiteContentAdminStore } from './site-content/types';
 
 export type { AgeStatus, ProtectedMatchMode };
 
@@ -343,7 +344,9 @@ export interface AdminStore
     RegistrationAdminStore,
     InternationalAdminStore,
     NoticesAdminStore,
-    RetentionAdminStore {
+    RetentionAdminStore,
+    // the admin "Website" area (D-173, 0041): services, charges, contact links, video gallery, Home page photo
+    SiteContentAdminStore {
   getDashboard(): Promise<StoreResult<DashboardData>>;
   listReviewQueue(opts: { limit: number; offset: number }): Promise<StoreResult<ReviewVideo[]>>;
   resolveReview(actor: Actor, input: ReviewResolveInput): Promise<StoreResult<{ videoId: string }>>;

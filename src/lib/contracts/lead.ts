@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { CONSENT } from '../../content/consent';
 import {
   CONTACT_PREFERENCES,
+  COVERAGE_NEEDS,
   ALERT_INTERESTS,
   CONTENT_REMOVAL_TYPE,
   PROFILE_REQUEST_TYPES,
@@ -180,6 +181,21 @@ function textList(rules: TextRules, max = LEAD_LIMITS.listItems.max) {
     });
 }
 
+/**
+ * The coverage needs the visitor ticked (COVERAGE_NEEDS, z.enum): only the listed values, each at most once, so at most one of each.
+ * Optional here (the form asks for at least one; an older form never sent it). Absent or empty = undefined.
+ */
+function coverageNeedList() {
+  return z
+    .array(z.enum(COVERAGE_NEEDS))
+    .max(COVERAGE_NEEDS.length)
+    .optional()
+    .transform((arr, ctx) => {
+      if (!arr || arr.length === 0) return undefined;
+      return new Set(arr).size === arr.length ? arr : fail(ctx, 'invalid', arr);
+    });
+}
+
 /** D-171: the categories with their entry fees; the rule itself is shared with the browser (category-fees.ts). */
 function optCategoryFees() {
   return z
@@ -331,7 +347,12 @@ const endAfterStart = (val: { startDate?: string; endDate?: string }, ctx: Ctx) 
   }
 };
 
-/** Spec 7.10: coverage enquiry (a.k.a. "Book coverage"). */
+/**
+ * Spec 7.10: the coverage ENQUIRY (/book, "Book Tournament Coverage"; an enquiry, never a booking). Since the owner's brief of 2026-12
+ * the form sends the contact fields plus eventName, venue, startDate, endDate, matchDays, serviceKeys, filmingPermission and notes
+ * (it requires venue, startDate, matchDays and at least one coverage need; the contract keeps them optional). The fields marked
+ * "older form" are no longer asked but stay optional, so a payload from a tab opened before the change is still accepted.
+ */
 export const coverageLeadSchema = z
   .object({
     kind: z.literal('coverage'),
@@ -339,25 +360,26 @@ export const coverageLeadSchema = z
     ...phoneRequiredShape,
     // Event
     eventName: reqText(SHORT_RULES),
-    startDate: optDate(), // D-025 step 1 asks for it; the form should require it
+    startDate: optDate(), // D-025: the form requires it
     endDate: optDate(),
-    venue: optText(SHORT_RULES),
-    district: optText({ ...TINY_RULES }),
-    level: optText({ ...TINY_RULES, max: 40 }),
-    courts: optInt(1, 64),
-    categories: textList(LIST_ITEM_RULES),
-    expectedEntries: optInt(1, 10_000),
-    // Services
-    packageKey: optSlug(),
-    serviceKeys: slugList(),
-    liveStream: z.boolean().optional(),
-    matchDays: optInt(1, 30),
-    addOns: slugList(),
-    // Rights groundwork (D-019): organizer or promoting association, and has written permission been agreed?
+    venue: optText(SHORT_RULES), // "Tournament location": the form requires it
+    district: optText({ ...TINY_RULES }), // older form
+    level: optText({ ...TINY_RULES, max: 40 }), // older form
+    courts: optInt(1, 64), // older form
+    categories: textList(LIST_ITEM_RULES), // older form
+    expectedEntries: optInt(1, 10_000), // older form
+    // Coverage
+    packageKey: optSlug(), // older form
+    /** "Required coverage": COVERAGE_NEEDS only, each at most once. */
+    serviceKeys: coverageNeedList(),
+    liveStream: z.boolean().optional(), // older form
+    matchDays: optInt(1, 30), // "Expected coverage days": the form requires it
+    addOns: slugList(), // older form
+    // Rights groundwork (D-019, D-105): has written permission been agreed? (organizerName: older form)
     organizerName: optText(ORG_RULES),
     filmingPermission: z.enum(FILMING_PERMISSION_STATUSES).optional(),
-    // Contact step
-    budgetRange: optText(TINY_RULES),
+    budgetRange: optText(TINY_RULES), // older form
+    /** "Additional details" (the form asks for it when "Other" is ticked). */
     notes: optText(LONG_RULES),
   })
   .superRefine(endAfterStart);

@@ -4,13 +4,14 @@
 const BY_ROUTE: Record<string, string> = {
   '/': 'Hi Power Smash, I have a question.',
   '/services': 'Hi Power Smash, I would like to know more about tournament coverage.',
+  '/videos': 'Hi Power Smash, I saw your videos and would like to know about tournament coverage.',
   '/pricing': 'Hi Power Smash, I have a question about your pricing.',
   '/partner': 'Hi Power Smash, I would like to know more about partnering with you.',
   '/support': 'Hi Power Smash, I have a question about supporting the channel.',
   '/about': 'Hi Power Smash, I have a question.',
   '/tournaments': 'Hi Power Smash, I have a question about a tournament.',
   '/tournaments/submit': 'Hi Power Smash, I would like to list my tournament.',
-  '/book': 'Hi Power Smash, I would like to book coverage for my tournament.',
+  '/book': 'Hi Power Smash, I would like to ask about coverage for my tournament.',
   '/contact': 'Hi Power Smash, I have a question.',
 };
 

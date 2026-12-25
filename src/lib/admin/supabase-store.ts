@@ -43,6 +43,10 @@ import { createNoticesService } from './notices/service';
 import { createSupabaseNoticesBackend, NOTICES_DETAIL_RPCS } from './notices/supabase-backend';
 import { createRetentionService, createSupabaseRetentionBackend } from './retention/service';
 import { RETENTION_RPCS } from '../retention/schemas';
+import { publicPosterUrl } from '../contracts/poster';
+import { createSiteContentService } from './site-content/service';
+import { createSupabaseSiteContentBackend } from './site-content/supabase-backend';
+import { SITE_CONTENT_RPCS } from './site-content/schemas';
 import type { DispatchSummary } from '../notify/outbox/dispatcher';
 import type { PaymentRecord } from '../pricing-admin/mark-paid';
 import { applyLeadUpdate, checkStatusChange, prepareMarkPaid, prepareNewPlacement, prepareProductSave } from './ops';
@@ -119,6 +123,8 @@ const COMPETITION_DETAIL_RPCS = new Set<string>([
   ...NOTICES_DETAIL_RPCS,
   // 0025 keep-for periods (D-028): its owner RPCs raise only our own sentences
   ...RETENTION_RPCS,
+  // 0041 the admin "Website" area (D-173): only our own sentences
+  ...SITE_CONTENT_RPCS,
   // 0028 the owner's tournament setup: only our own sentences ("this event already has entries ...")
   'admin_create_tournament', 'admin_create_player', 'admin_delete_player', 'admin_delete_event',
 ]);
@@ -404,6 +410,10 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
   const international = createInternationalService(createSupabaseInternationalBackend({ select, rpc }));
   const notices = createNoticesService(createSupabaseNoticesBackend({ select, rpc, ...(cfg.notices ?? {}) }), { now });
   const retention = createRetentionService(createSupabaseRetentionBackend({ rpc }));
+  // the admin "Website" area (D-173, 0041): the owner functions, plus the poster copy for the Home page photo (the 0030 buckets)
+  const siteContent = createSiteContentService(
+    createSupabaseSiteContentBackend({ select, rpc, publishUpload: (posterId) => copyPosterToPublic(posterId), viewUrl: (path) => publicPosterUrl(cfg.url, path) }),
+  );
 
   return {
     ...competition,
@@ -413,6 +423,7 @@ export function createSupabaseAdminStore(cfg: SupabaseStoreConfig): AdminStore {
     ...international,
     ...notices,
     ...retention,
+    ...siteContent,
     // ------------------------------------------------------------------ reads
     getDashboard: () =>
       guard(async () => {

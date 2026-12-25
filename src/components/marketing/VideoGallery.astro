@@ -1,0 +1,162 @@
+---
+// The video gallery (D-173): the owner's own list (admin "Website" > Video gallery) rendered on the server, or, while that list is
+// empty, the channel's latest uploads fetched in the browser from /api/youtube-feed. Long-form videos sit in the grid, vertical Shorts
+// and Reels in their own rail. Filters (label, tournament, year), the click-to-load player and the plays-from-YouTube notice come
+// from src/scripts/video-gallery.ts. Every card is a real link to YouTube, so the gallery works without JavaScript.
+// Thumbnails and the player follow the legal switch features.youtubeEmbeds; with it off, cards fall back to plain YouTube links.
+import Play from '@lucide/astro/icons/play';
+import X from '@lucide/astro/icons/x';
+import ExternalLink from '@lucide/astro/icons/external-link';
+import Info from '@lucide/astro/icons/info';
+import { features } from '../../content/legal/status';
+import { GALLERY_LABELS, GALLERY_LABEL_TEXT, type GalleryVideo } from '../../lib/site-content/types';
+import { site } from '../../content/site';
+
+interface Props {
+  /** The owner's videos for this spot, in order (already filtered by the caller). Empty = the latest uploads from the feed. */
+  videos: readonly GalleryVideo[];
+  /** Show the filter bar (Video gallery page). */
+  filters?: boolean;
+  /** Feed mode: how many long-form videos and how many Shorts to show. */
+  limit?: number;
+  shortsLimit?: number;
+  /** Big first card (Home). */
+  feature?: boolean;
+  /** Title of the Shorts rail. */
+  shortsTitle?: string;
+  /** Unique id prefix when two galleries share a page. */
+  id?: string;
+}
+const { videos, filters = false, limit = 12, shortsLimit = 8, feature = false, shortsTitle = 'Rally Shorts and Reels', id = 'gallery' } = Astro.props;
+
+const embedsOn = features.youtubeEmbeds === true;
+const source = videos.length > 0 ? 'curated' : 'feed';
+const long = videos.filter((v) => !v.isShort);
+const shorts = videos.filter((v) => v.isShort);
+// feed mode: every label but "Other" gets a chip, and the script hides the chips with no video
+const labels = GALLERY_LABELS.filter((l) => (source === 'feed' ? l !== 'other' : videos.some((v) => v.label === l)));
+const tournaments = [...new Set(videos.map((v) => v.tournament).filter((t): t is string => !!t))].sort((a, b) => a.localeCompare(b));
+const years = [...new Set(videos.map((v) => v.year).filter((y): y is number => typeof y === 'number'))].sort((a, b) => b - a);
+const watchHref = (v: GalleryVideo) => (v.isShort ? `https://www.youtube.com/shorts/${v.videoId}` : `https://www.youtube.com/watch?v=${v.videoId}`);
+const thumb = (v: GalleryVideo) => `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
+const skeletons = Array.from({ length: Math.min(limit, 6) });
+const shortSkeletons = Array.from({ length: Math.min(shortsLimit, 4) });
+---
+<div class="ps-gallery" data-gallery data-source={source} data-limit={limit} data-shorts-limit={shortsLimit} aria-busy={source === 'feed' ? 'true' : 'false'}>
+  {filters && (
+    <div class="ps-gallery-toolbar" data-gallery-toolbar hidden>
+      <div class="ps-filter ps-filter-scroll" role="group" aria-label="Filter videos by type">
+        <button type="button" class="ps-filter-btn" data-filter-label="all" aria-pressed="true">All <span class="ps-filter-count" data-count></span></button>
+        {labels.map((l) => (
+          <button type="button" class="ps-filter-btn" data-filter-label={l} aria-pressed="false">{GALLERY_LABEL_TEXT[l]} <span class="ps-filter-count" data-count></span></button>
+        ))}
+      </div>
+      {(tournaments.length > 1 || years.length > 1) && (
+        <div class="ps-gallery-selects">
+          {tournaments.length > 1 && (
+            <label class="sr-only" for={`${id}-tournament`}>Tournament</label>
+            <select id={`${id}-tournament`} class="ps-select" data-filter-tournament>
+              <option value="">All tournaments</option>
+              {tournaments.map((t) => <option value={t}>{t}</option>)}
+            </select>
+          )}
+          {years.length > 1 && (
+            <label class="sr-only" for={`${id}-year`}>Year</label>
+            <select id={`${id}-year`} class="ps-select" data-filter-year>
+              <option value="">All years</option>
+              {years.map((y) => <option value={String(y)}>{y}</option>)}
+            </select>
+          )}
+        </div>
+      )}
+    </div>
+  )}
+  <p class="sr-only" aria-live="polite" data-gallery-status></p>
+
+  <div class:list={['ps-video-grid', feature && 'ps-video-grid-feature']} data-gallery-grid>
+    {source === 'curated'
+      ? long.map((v) => (
+          <article class="ps-video-card" data-video-card data-label={v.label} data-tournament={v.tournament ?? ''} data-year={v.year ?? ''}>
+            <a class:list={['ps-video-thumb', !embedsOn && 'ps-video-thumb-empty']} href={watchHref(v)} target="_blank" rel="noopener" data-play={embedsOn ? v.videoId : undefined} data-title={v.title} data-short="false">
+              {embedsOn && <img src={thumb(v)} alt="" width="480" height="360" loading="lazy" decoding="async" />}
+              <span class="ps-video-badges"><span class="ps-video-label" data-label={v.label}>{GALLERY_LABEL_TEXT[v.label]}</span></span>
+              <span class="ps-video-play"><Play size={22} fill="currentColor" aria-hidden="true" /></span>
+              <span class="sr-only">Play: {v.title}</span>
+            </a>
+            <div class="ps-video-body">
+              <h3 class="ps-video-title">{v.title}</h3>
+              <p class="ps-video-meta">
+                {v.tournament && <span>{v.tournament}</span>}
+                {v.year && <span>{v.year}</span>}
+                <a class="ps-video-yt" href={watchHref(v)} target="_blank" rel="noopener">YouTube<span class="sr-only"> (opens {v.title} in a new tab)</span></a>
+              </p>
+            </div>
+          </article>
+        ))
+      : skeletons.map(() => (
+          <div class="ps-video-card ps-video-skeleton" aria-hidden="true">
+            <div class="ps-video-thumb"></div>
+            <div class="ps-video-body"><div class="ps-skel-line"></div><div class="ps-skel-line w-2/3"></div></div>
+          </div>
+        ))}
+  </div>
+
+  <div class="ps-shorts" data-gallery-shorts-wrap hidden={source === 'curated' && shorts.length === 0}>
+    <div class="ps-shorts-head">
+      <h3 class="ps-shorts-title">{shortsTitle}</h3>
+      <p class="ps-shorts-hint">Vertical clips for YouTube Shorts, Instagram Reels and Facebook Reels</p>
+    </div>
+    <div class="ps-shorts-rail" data-gallery-shorts>
+      {source === 'curated'
+        ? shorts.map((v) => (
+            <article class="ps-video-card ps-video-card-short" data-video-card data-label={v.label} data-tournament={v.tournament ?? ''} data-year={v.year ?? ''}>
+              <a class:list={['ps-video-thumb', !embedsOn && 'ps-video-thumb-empty']} href={watchHref(v)} target="_blank" rel="noopener" data-play={embedsOn ? v.videoId : undefined} data-title={v.title} data-short="true">
+                {embedsOn && <img src={thumb(v)} alt="" width="480" height="360" loading="lazy" decoding="async" />}
+                <span class="ps-video-badges"><span class="ps-video-label" data-label={v.label}>{GALLERY_LABEL_TEXT[v.label]}</span></span>
+                <span class="ps-video-play"><Play size={22} fill="currentColor" aria-hidden="true" /></span>
+                <span class="sr-only">Play: {v.title}</span>
+              </a>
+              <div class="ps-video-body">
+                <h3 class="ps-video-title">{v.title}</h3>
+              </div>
+            </article>
+          ))
+        : shortSkeletons.map(() => (
+            <div class="ps-video-card ps-video-card-short ps-video-skeleton" aria-hidden="true">
+              <div class="ps-video-thumb"></div>
+              <div class="ps-video-body"><div class="ps-skel-line"></div></div>
+            </div>
+          ))}
+    </div>
+  </div>
+
+  <p class="ps-gallery-empty" data-gallery-empty hidden>No videos match this filter yet.</p>
+  <div class="ps-gallery-empty" data-gallery-fallback hidden>
+    <p>The latest videos could not be loaded just now.</p>
+    <p class="mt-3"><a href={site.youtubeUrl} target="_blank" rel="noopener" class="ps-video-yt">Watch every video on YouTube<span class="sr-only"> (opens in a new tab)</span></a></p>
+  </div>
+  {source === 'feed' && (
+    <noscript>
+      <p class="ps-gallery-empty mt-4"><a href={site.youtubeUrl} target="_blank" rel="noopener" class="ps-video-yt">Watch the latest Power Smash videos on YouTube</a></p>
+    </noscript>
+  )}
+  <p class="ps-video-note"><Info size={16} aria-hidden="true" />{embedsOn ? 'Videos play from YouTube when you tap them, and YouTube’s own rules apply to the player.' : 'Videos open on YouTube.'}</p>
+</div>
+
+{embedsOn && (
+  <dialog class="ps-player" data-player aria-label="Video player">
+    <div class="ps-player-frame" data-player-frame></div>
+    <div class="ps-player-bar">
+      <p class="ps-player-title" data-player-title></p>
+      <div class="ps-player-actions">
+        <a class="ps-btn ps-btn-quiet ps-btn-sm" data-player-open href={site.youtubeUrl} target="_blank" rel="noopener"><ExternalLink size={16} aria-hidden="true" />Open on YouTube<span class="sr-only"> (opens in a new tab)</span></a>
+        <button type="button" class="ps-btn ps-btn-volt ps-btn-sm" data-player-close aria-label="Close the video"><X size={16} aria-hidden="true" />Close</button>
+      </div>
+    </div>
+  </dialog>
+)}
+
+<script>
+  import { installVideoGalleries } from '../../scripts/video-gallery';
+  installVideoGalleries(document);
+</script>

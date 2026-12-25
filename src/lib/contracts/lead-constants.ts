@@ -164,6 +164,23 @@ export function isStartDateInWindow(date: string, now: Date): boolean {
 
 export const CONTACT_PREFERENCES = ['whatsapp', 'call', 'email'] as const;
 export const FILMING_PERMISSION_STATUSES = ['yes', 'no', 'unsure'] as const; // D-019: written filming and monetisation permission agreed?
+/**
+ * The "Required coverage" tick boxes of the coverage enquiry (/book, owner brief 2026-12). The form offers exactly these, in this
+ * order; the server accepts only these in `serviceKeys`, each at most once (lead.ts). Extend additively: removing a value would
+ * refuse a tab that was opened before the change.
+ */
+export const COVERAGE_NEEDS = ['full_tournament', 'finals', 'semifinals', 'quarterfinals', 'highlights', 'reels', 'other'] as const;
+export type CoverageNeed = (typeof COVERAGE_NEEDS)[number];
+/** The words for each coverage need: the same on the form's tick boxes and in the owner's inbox. */
+export const COVERAGE_NEED_LABELS: Readonly<Record<CoverageNeed, string>> = {
+  full_tournament: 'Full tournament',
+  finals: 'Finals',
+  semifinals: 'Semifinals',
+  quarterfinals: 'Quarterfinals',
+  highlights: 'Highlights',
+  reels: 'Reels and Shorts',
+  other: 'Other',
+};
 // M3 (additive): the "send your video" and alerts sign-up forms.
 /** Spec 7.12: who is sending the video. */
 export const VIDEO_SUBMITTER_ROLES = ['player', 'parent_guardian', 'coach', 'organizer', 'other'] as const;

@@ -1,0 +1,69 @@
+---
+// Video gallery (D-173, the owner's brief): YouTube videos in a responsive gallery, labelled Final, Semifinal, Quarterfinal, Highlights
+// or Rally Shorts, filterable by type, tournament and year, every card linked to its original YouTube post and playing in the
+// click-to-load player. The list is the owner's (admin "Website" > Video gallery); while it is empty, the channel's latest uploads
+// from YouTube's public feed are shown and labelled from their titles. Then the social channels and the booking call to action.
+import CirclePlay from '@lucide/astro/icons/circle-play';
+import Camera from '@lucide/astro/icons/camera';
+import Users from '@lucide/astro/icons/users';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/ui/PageHero.astro';
+import Button from '../components/ui/Button.astro';
+import SectionHead from '../components/marketing/SectionHead.astro';
+import CtaLink from '../components/marketing/CtaLink.astro';
+import VideoGallery from '../components/marketing/VideoGallery.astro';
+import CtaBand from '../components/marketing/CtaBand.astro';
+import { whatsappTextForPath } from '../components/site/whatsappText';
+import { loadSiteContent } from '../lib/site-content/source';
+import { PAGE_META, titleWithBrand } from '../lib/seo';
+import { ROUTES } from '../lib/urls';
+
+const meta = PAGE_META.videos;
+const { content } = await loadSiteContent();
+const links = content.contact;
+const subscribeUrl = `${links.youtubeUrl}?sub_confirmation=1`;
+const instagramHandle = `@${new URL(links.instagramUrl).pathname.replace(/\//g, '')}`;
+---
+<BaseLayout title={titleWithBrand(meta.title)} description={meta.description}>
+  <PageHero
+    tone="dark"
+    eyebrow="Video gallery"
+    title="Watch our coverage."
+    lead="Finals, knockout matches, match highlights and intense rally Shorts from the Power Smash YouTube channel. Tap a video to play it here."
+    crumbs={[{ name: 'Videos' }]}
+  >
+    <CtaLink href={subscribeUrl} external>Subscribe on YouTube</CtaLink>
+    <Button href={ROUTES.book} variant="quiet" size="lg">Book coverage</Button>
+  </PageHero>
+
+  <section aria-labelledby="gallery-title" class="ps-band">
+    <div class="ps-container">
+      <SectionHead id="gallery-title" kicker={content.gallery.length > 0 ? 'Selected by Power Smash' : 'Latest uploads'} title={content.gallery.length > 0 ? 'Selected Coverage.' : 'Latest From the Channel.'} align="split" lede={content.gallery.length > 0 ? 'Pick a type, a tournament or a year. Tap a video to play it here, or open it on YouTube.' : 'The newest videos from the Power Smash YouTube channel. Pick a type, then tap a video to play it here or open it on YouTube.'}>
+        <Fragment slot="aside"><CtaLink href={links.youtubeUrl} variant="secondary" size="md" external>All videos on YouTube</CtaLink></Fragment>
+      </SectionHead>
+      <VideoGallery videos={content.gallery} filters limit={15} shortsLimit={15} id="videos-gallery" />
+    </div>
+  </section>
+
+  <section aria-labelledby="follow-title" class="ps-band ps-band-black">
+    <div class="ps-container">
+      <SectionHead id="follow-title" kicker="Follow Power Smash" title="Never Miss a Rally." align="center" lede="New match videos, highlights and rally clips go up on our channels after every tournament we cover." />
+      <ul class="ps-platforms" role="list">
+        <li><a class="ps-platform" href={links.youtubeUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><CirclePlay size={18} aria-hidden="true" />YouTube</span><span class="ps-platform-handle">@PowerSmash</span><span class="text-small text-fg-muted">Full matches, finals and highlights</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-platform" href={links.instagramUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><Camera size={18} aria-hidden="true" />Instagram</span><span class="ps-platform-handle">{instagramHandle}</span><span class="text-small text-fg-muted">Rally Reels and match moments</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-platform" href={links.facebookUrl} target="_blank" rel="noopener"><span class="ps-platform-name"><Users size={18} aria-hidden="true" />Facebook</span><span class="ps-platform-handle">Power Smash</span><span class="text-small text-fg-muted">Reels and tournament updates</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+      </ul>
+      <p class="mt-6 text-center text-small text-fg-muted">Want a highlight reel of your own match? <a href={`${ROUTES.services}#players`}>See player videos</a>.</p>
+    </div>
+  </section>
+
+  <CtaBand
+    id="videos-cta-title"
+    title="Want your tournament on this page?"
+    text="Power Smash films tournaments and shares the best moments with a wider badminton audience. Tell us about your event."
+    buttonLabel="Book Tournament Coverage"
+    buttonHref={ROUTES.book}
+    whatsappText={whatsappTextForPath('/videos')}
+    source="videos-cta"
+  />
+</BaseLayout>

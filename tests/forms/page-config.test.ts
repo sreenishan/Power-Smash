@@ -13,7 +13,7 @@ import { META, fullValues, pinClock } from './helpers';
 
 pinClock();
 import { LEAD_KINDS } from '../../src/lib/contracts/lead-constants';
-import { nextSteps, replyLine } from '../../src/lib/forms/confirmation-text';
+import { enquiryNote, nextSteps, replyLine } from '../../src/lib/forms/confirmation-text';
 import { presetValue } from '../../src/lib/forms/flow-base';
 
 describe('page config helpers', () => {
@@ -74,10 +74,20 @@ describe('page config helpers', () => {
 
   it('"what happens next" never claims an email was sent, a price, or a deadline', () => {
     for (const kind of LEAD_KINDS) {
-      const text = nextSteps(kind).join(' ');
+      const text = [enquiryNote(kind) ?? '', ...nextSteps(kind)].join(' ');
       expect(nextSteps(kind).length).toBeGreaterThanOrEqual(2);
       expect(text).not.toMatch(/e-?mail(ed)? (you|was)|₹|Rs\b|within \d|hours|days/i);
     }
+  });
+
+  it('owner brief 2026-12: the coverage thank-you screen says it is an enquiry, not a booking, and never "booking confirmed"', () => {
+    expect(enquiryNote('coverage')).toBe('This is an enquiry, not a booking. We will contact you to discuss your dates, location and charges. Your coverage is confirmed only after that.');
+    expect(nextSteps('coverage')).toContain('Nothing is booked until you say yes.');
+    for (const kind of LEAD_KINDS) {
+      expect([enquiryNote(kind) ?? '', ...nextSteps(kind), replyLine(null, kind)].join(' '), kind).not.toMatch(/booking (is )?confirmed|confirmed booking|your booking|is booked\b(?! until)/i);
+    }
+    // the line is for the coverage enquiry; the other kinds keep their own wording
+    expect(LEAD_KINDS.filter((k) => enquiryNote(k) !== null)).toEqual(['coverage']);
   });
 });
 
@@ -119,13 +129,18 @@ describe('R-TOPIC: /contact?topic=<key> pre-fills the message from an allow-list
     }
   });
 
-  it('the contact form has no preset without an allow-list, and the package forms preset the package', () => {
+  it('the contact form has no preset without an allow-list; the partner form presets the package; the coverage enquiry has none', () => {
     expect(generalForm().preset).toBeUndefined();
     const cfg = formPageConfig();
-    expect(coverageForm({ packages: cfg.coveragePackages, addOns: cfg.coverageAddOns }).preset).toEqual({ param: 'package', field: 'packageKey' });
-    expect(coverageForm({ packages: [], addOns: [] }).preset).toBeUndefined();
     expect(sponsorshipForm({ packages: cfg.sponsorPackages }).preset).toEqual({ param: 'package', field: 'packageKey' });
     expect(tournamentSubmissionForm({ publicContactText: 'x' }).preset).toBeUndefined();
+    // owner brief 2026-12: no package box on /book, so /book/?package=<key> (the Services page buttons) is harmless and fills nothing
+    for (const form of [coverageForm({ packages: cfg.coveragePackages, addOns: cfg.coverageAddOns }), coverageForm(), coverageForm({})]) {
+      expect(form.preset).toBeUndefined();
+      expect(form.steps.flatMap((s) => s.fields).some((f) => f.name === 'packageKey')).toBe(false);
+      // what LeadForm does on load: look the preset up, and only a match fills a box
+      for (const key of [cfg.coveragePackages[0]!.value, 'made-up', '']) expect(presetValue(`?package=${key}`, form.preset, undefined)).toBeNull();
+    }
   });
 });
 

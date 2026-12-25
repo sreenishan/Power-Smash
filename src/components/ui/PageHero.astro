@@ -1,7 +1,7 @@
 ---
-// The top band of an inner page: breadcrumbs, the ONE h1, a lead line, (default slot) the action buttons and (slot "jump") a
-// row of in-page links for long pages. tone "dark" = ink broadcast band (volt buttons are allowed there), "light" = white band
-// with a bottom edge.
+// The top band of an inner page (D-173 look): breadcrumbs, a gold eyebrow, the ONE h1, a lead line, (default slot) the action buttons
+// and (slot "jump") a row of in-page links for long pages. Both tones now render the black cinematic band with the camera-frame mark;
+// `tone` is kept so existing callers need no change ("dark" adds the dark-surface colour roles, "light" keeps the page roles).
 import Breadcrumbs from './Breadcrumbs.astro';
 
 interface Crumb {
@@ -22,16 +22,25 @@ const { title, lead, eyebrow, crumbs, tone = 'light', rawTitle = false } = Astro
 const hasActions = Astro.slots.has('default');
 const hasJump = Astro.slots.has('jump');
 ---
-<section class:list={['ps-hero', tone === 'dark' ? 'ps-surface-dark' : 'ps-hero-light border-b border-line']}>
+<section class:list={['ps-hero ps-page-hero', tone === 'dark' && 'ps-surface-dark']}>
+  <svg class="ps-page-hero-corner" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+    <path d="M2 30V2h28M90 2h28v28M118 90v28H90M30 118H2V90" stroke="url(#ps-ph-gold)" stroke-width="2.5" />
+    <circle cx="60" cy="60" r="5" fill="#ffc21a" fill-opacity="0.85" />
+    <defs>
+      <linearGradient id="ps-ph-gold" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#ffe9a8" /><stop offset="0.5" stop-color="#ffc21a" /><stop offset="1" stop-color="#f3a10b" />
+      </linearGradient>
+    </defs>
+  </svg>
   <div class="ps-container">
-    {crumbs && <Breadcrumbs items={crumbs} class="mb-5" />}
-    {eyebrow && <p class="ps-eyebrow mb-3">{eyebrow}</p>}
-    <h1 class:list={['ps-rise max-w-4xl text-balance', rawTitle && 'normal-case text-h2']}>{title}</h1>
-    <span aria-hidden="true" class="ps-rule ps-rise ps-rise-2"></span>
-    {lead && <p class="ps-rise ps-rise-2 mt-5 max-w-2xl text-lead text-fg-muted">{lead}</p>}
-    {hasActions && <div class="ps-actions ps-rise ps-rise-2 mt-8"><slot /></div>}
+    {crumbs && <Breadcrumbs items={crumbs} class="mb-6" />}
+    {eyebrow && <p class="ps-kicker ps-enter mb-4">{eyebrow}</p>}
+    <h1 class:list={['ps-enter ps-enter-2 max-w-5xl text-balance', rawTitle && 'normal-case text-h2']}>{title}</h1>
+    <span aria-hidden="true" class="ps-rule"></span>
+    {lead && <p class="ps-enter ps-enter-3 mt-6 max-w-2xl text-lead text-fg-muted">{lead}</p>}
+    {hasActions && <div class="ps-actions ps-enter ps-enter-4 mt-8"><slot /></div>}
     {hasJump && (
-      <div class:list={['ps-rise ps-rise-2', hasActions ? 'mt-8 border-t border-line pt-6' : 'mt-8']}>
+      <div class:list={['ps-enter ps-enter-4', hasActions ? 'mt-8 border-t border-line pt-6' : 'mt-8']}>
         <slot name="jump" />
       </div>
     )}

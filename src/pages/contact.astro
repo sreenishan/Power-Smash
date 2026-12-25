@@ -1,48 +1,73 @@
 ---
-// Contact (spec 7.15): the owner's contact details, the grievance contact and the general form (kind "general"), with a
-// WhatsApp button next to the form. The details block is the Legal worker's GrievanceOfficer.astro (the same component the
-// legal pages use, so the two can never disagree): anything the owner has not supplied is a <Todo> (OT-19) and the strict
-// release gate fails the build on it, so G1 cannot ship with a gap. Optional lines (opening hours) are hidden until supplied (D-034).
+// Contact (spec 7.15, D-173): every way to reach Power Smash as a card (WhatsApp first, then phone, email, the website and the social
+// channels), the general contact form (kind "general") and the business and grievance details. The details block is the Legal worker's
+// GrievanceOfficer.astro (the same component the legal pages use, so the two can never disagree): anything the owner has not supplied
+// is a <Todo> (OT-19) and the strict release gate fails the build on it. Optional lines (opening hours) are hidden until supplied (D-034).
+// The WhatsApp card exists only when PUBLIC_WHATSAPP_NUMBER is set (waLink returns null otherwise): no number is ever invented.
+import MessageCircle from '@lucide/astro/icons/message-circle';
+import Phone from '@lucide/astro/icons/phone';
+import Mail from '@lucide/astro/icons/mail';
+import Globe from '@lucide/astro/icons/globe';
+import CirclePlay from '@lucide/astro/icons/circle-play';
+import Camera from '@lucide/astro/icons/camera';
+import Users from '@lucide/astro/icons/users';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/ui/PageHero.astro';
-import Section from '../components/ui/Section.astro';
-import SectionHeading from '../components/ui/SectionHeading.astro';
 import OwnerSection from '../components/site/OwnerSection.astro';
 import GrievanceOfficer from '../components/legal/GrievanceOfficer.astro';
 import FormSection from '../components/forms/FormSection.astro';
 import LeadForm from '../components/forms/LeadForm';
+import SectionHead from '../components/marketing/SectionHead.astro';
+import CtaBand from '../components/marketing/CtaBand.astro';
 import { generalForm } from '../lib/forms/defs/general';
 import { formPageConfig, plainForm, topicOptions } from '../lib/forms/page-config';
+import { site } from '../content/site';
+import { loadSiteContent } from '../lib/site-content/source';
+import { waLink } from '../lib/whatsapp';
 import { titleWithBrand } from '../lib/seo';
 import { ROUTES } from '../lib/urls';
 
 const cfg = formPageConfig();
 // /contact?topic=<product key> pre-fills the message, but only for a key in this list (R-TOPIC); never text from the address bar.
 const form = plainForm(generalForm({ topics: topicOptions() }));
+const { content } = await loadSiteContent();
+const links = content.contact;
+const waHref = waLink(site.whatsappNumber, 'Hi Power Smash, I have a question.');
+const telHref = site.phone ? `tel:${site.phone.replace(/[^\d+]/g, '')}` : null;
+const instagramHandle = `@${new URL(links.instagramUrl).pathname.replace(/\//g, '')}`;
 ---
 <BaseLayout
   title={titleWithBrand('Contact')}
-  description="Contact Power Smash: send a message, chat on WhatsApp, or find our business and grievance contact details."
+  description="Contact Power Smash about badminton tournament coverage: WhatsApp, phone, email, the contact form, or our YouTube, Instagram and Facebook."
 >
   <PageHero
     tone="dark"
+    eyebrow="Contact"
     title="Contact Power Smash"
-    lead="Send us a message, or chat with us on WhatsApp."
+    lead="Planning a tournament, or have a question? Message us on WhatsApp, call, email, or send the form below."
     crumbs={[{ name: 'Contact' }]}
   />
 
-  <Section labelledBy="details-title" tone="surface">
-    <SectionHeading id="details-title" title="Our details" />
-    <div class="mt-8 max-w-3xl">
-      <GrievanceOfficer />
+  <section aria-labelledby="reach-title" class="ps-band ps-band-tight">
+    <div class="ps-container">
+      <SectionHead id="reach-title" kicker="Reach us" title="Talk to Power Smash." />
+      <ul class="ps-contact-grid" role="list">
+        {waHref && (
+          <li><a class="ps-contact-card ps-contact-card-primary" href={waHref} target="_blank" rel="noopener noreferrer" data-wa-click data-wa-source="contact-card"><span class="ps-contact-label"><MessageCircle size={18} aria-hidden="true" />WhatsApp</span><span class="ps-contact-value">Chat with us</span><span class="text-small text-fg-muted">The quickest way to reach us</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        )}
+        <OwnerSection when={site.phone} name="contact-phone-card">
+          <li><a class="ps-contact-card" href={telHref ?? '#'}><span class="ps-contact-label"><Phone size={18} aria-hidden="true" />Phone</span><span class="ps-contact-value">{site.phone}</span><span class="text-small text-fg-muted">Call us about your event</span></a></li>
+        </OwnerSection>
+        <OwnerSection when={site.publicEmail} name="contact-email-card">
+          <li><a class="ps-contact-card" href={`mailto:${site.publicEmail}`}><span class="ps-contact-label"><Mail size={18} aria-hidden="true" />Email</span><span class="ps-contact-value ps-contact-value-sm">{site.publicEmail}</span><span class="text-small text-fg-muted">For details and documents</span></a></li>
+        </OwnerSection>
+        <li><a class="ps-contact-card" href={links.youtubeUrl} target="_blank" rel="noopener"><span class="ps-contact-label"><CirclePlay size={18} aria-hidden="true" />YouTube</span><span class="ps-contact-value">@PowerSmash</span><span class="text-small text-fg-muted">Watch our coverage</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-contact-card" href={links.instagramUrl} target="_blank" rel="noopener"><span class="ps-contact-label"><Camera size={18} aria-hidden="true" />Instagram</span><span class="ps-contact-value ps-contact-value-sm">{instagramHandle}</span><span class="text-small text-fg-muted">Reels and match moments</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-contact-card" href={links.facebookUrl} target="_blank" rel="noopener"><span class="ps-contact-label"><Users size={18} aria-hidden="true" />Facebook</span><span class="ps-contact-value">Power Smash</span><span class="text-small text-fg-muted">Reels and updates</span><span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><div class="ps-contact-card"><span class="ps-contact-label"><Globe size={18} aria-hidden="true" />Website</span><span class="ps-contact-value ps-contact-value-sm">powersmash.in</span><span class="text-small text-fg-muted">The official Power Smash website</span></div></li>
+      </ul>
     </div>
-    <OwnerSection when={cfg.contactHours} name="contact-hours">
-      <p class="mt-4 text-body"><strong>Hours:</strong> {cfg.contactHours}</p>
-    </OwnerSection>
-    <p class="mt-6 text-small text-fg-muted">
-      For removal of a video or a profile, see the <a href={ROUTES.contentRemoval}>content removal page</a>.
-    </p>
-  </Section>
+  </section>
 
   <FormSection id="message" title="Contact form" route={ROUTES.contact} blocked={cfg.turnstileMode === 'blocked'}>
     <LeadForm
@@ -59,9 +84,32 @@ const form = plainForm(generalForm({ topics: topicOptions() }));
       <h2 class="text-h3 normal-case">Good to know</h2>
       <ul class="ps-ticks">
         <li>Give a phone number, an email address, or both, so we can reply.</li>
-        <li>For a coverage quote, the <a href={ROUTES.book}>booking form</a> is faster.</li>
+        <li>For tournament coverage, the <a href={ROUTES.book}>coverage enquiry form</a> is faster.</li>
         <li>To list a tournament, use the <a href={ROUTES.submitTournament}>listing form</a>.</li>
       </ul>
     </Fragment>
   </FormSection>
+
+  <section aria-labelledby="details-title" class="ps-band ps-band-tight ps-band-raised">
+    <div class="ps-container">
+      <SectionHead id="details-title" kicker="Business details" title="Our Details." />
+      <div class="max-w-3xl">
+        <GrievanceOfficer />
+      </div>
+      <OwnerSection when={cfg.contactHours} name="contact-hours">
+        <p class="mt-4 text-body"><strong>Hours:</strong> {cfg.contactHours}</p>
+      </OwnerSection>
+      <p class="mt-6 text-small text-fg-muted">
+        For removal of a video or a profile, see the <a href={ROUTES.contentRemoval}>content removal page</a>.
+      </p>
+    </div>
+  </section>
+
+  <CtaBand
+    id="contact-cta-title"
+    title="Planning a badminton tournament?"
+    buttonLabel="Book Tournament Coverage"
+    buttonHref={ROUTES.book}
+    source="contact-cta"
+  />
 </BaseLayout>

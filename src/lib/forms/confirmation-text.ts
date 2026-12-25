@@ -3,13 +3,24 @@
 // goes out, and the owner has not promised a reply time unless site.replyTimePromise says so.
 import type { LeadKind } from '../contracts/lead-constants';
 
+/**
+ * The line that says what has NOT happened yet, shown on the thank-you screen right under the reference (owner brief 2026-12: a
+ * coverage enquiry is not a booking; the site never says "booking confirmed"). null = no such line for this kind.
+ */
+export function enquiryNote(kind: LeadKind): string | null {
+  if (kind === 'coverage') {
+    return 'This is an enquiry, not a booking. We will contact you to discuss your dates, location and charges. Your coverage is confirmed only after that.';
+  }
+  return null;
+}
+
 /** "What happens next", plain and without anything the owner has not decided. */
 export function nextSteps(kind: LeadKind): string[] {
   switch (kind) {
     case 'coverage':
       return [
-        'We read your request. We may message you to confirm the dates, courts and categories.',
-        'We reply with a quote for the package that fits your tournament.',
+        'We read your enquiry and get in touch on WhatsApp or by phone.',
+        'We talk through your dates, the location, the coverage you need and our charges.',
         'Nothing is booked until you say yes.',
       ];
     case 'sponsorship':

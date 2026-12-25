@@ -1,0 +1,22 @@
+---
+// A marketing section heading (D-173): a gold eyebrow, the big condensed h2, an optional lead, and (slot "aside") actions or a note
+// that sit to the right on wide screens. `id` names the section (aria-labelledby on the band).
+interface Props {
+  id: string;
+  title: string;
+  kicker?: string;
+  lede?: string;
+  align?: 'left' | 'center' | 'split';
+  class?: string;
+}
+const { id, title, kicker, lede, align = 'left', class: className } = Astro.props;
+const hasAside = Astro.slots.has('aside');
+---
+<div class:list={['ps-head', align === 'center' && 'ps-head-center', align === 'split' && 'ps-head-split', className]}>
+  <div class="grid gap-5">
+    {kicker && <p class:list={['ps-kicker', align === 'center' && 'ps-kicker-center']}>{kicker}</p>}
+    <h2 id={id} class="ps-h2"><slot name="title">{title}</slot></h2>
+    {lede && <p class="ps-lede">{lede}</p>}
+  </div>
+  {hasAside && <div class="ps-head-aside"><slot name="aside" /></div>}
+</div>

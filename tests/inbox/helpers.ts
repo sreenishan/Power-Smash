@@ -20,6 +20,21 @@ export function lead(over: Partial<InboxLead> = {}): InboxLead {
     notes: null,
     lostReason: null,
     createdAt: '2026-10-20T06:30:00Z',
+    payload: {},
+    budgetRange: null,
+    contactPreference: null,
     ...over,
   };
 }
+
+/** What the /book coverage enquiry stores in `payload` (fictional event, invented place). */
+export const COVERAGE_PAYLOAD = {
+  eventName: 'Fictional District Open 2027',
+  venue: 'Fictional Indoor Stadium, Sampletown',
+  startDate: '2027-02-10',
+  endDate: '2027-02-11',
+  matchDays: 2,
+  serviceKeys: ['full_tournament', 'reels', 'other'],
+  filmingPermission: 'unsure',
+  notes: 'We also need a short interview with the winners.',
+} as const;

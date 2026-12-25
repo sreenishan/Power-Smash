@@ -51,29 +51,21 @@ export const FICTIONAL = {
 
 /** Every field filled with plausible valid values. */
 export const fullValues: Record<string, Values> = {
+  // The coverage enquiry (owner brief 2026-12): your details > your event > coverage you need. "Other" is NOT ticked here, so the
+  // notes stay optional in the parity tests; the "Other needs notes" rule has its own tests.
   coverage: {
     ...initialValues(forms.coverage!),
-    eventName: 'Sample Open 2027',
-    startDate: '2027-02-10',
     name: FICTIONAL.name,
-    phone: FICTIONAL.phone,
-    packageKey: 'essential',
-    liveStream: 'yes',
-    matchDays: '2',
-    addOns: ['extra-court'],
-    endDate: '2027-02-11',
-    venue: 'Sample Indoor Stadium',
-    district: 'Sampletown',
-    level: 'District',
-    courts: '4',
-    categories: 'U13 boys singles, Open doubles',
-    expectedEntries: '120',
-    organizerName: 'Sample District Association',
-    filmingPermission: 'unsure',
     organization: FICTIONAL.organization,
+    phone: FICTIONAL.phone,
     email: FICTIONAL.email,
-    contactPreference: 'whatsapp',
-    budgetRange: 'Rs 25000',
+    eventName: 'Sample Open 2027',
+    venue: 'Sample Indoor Stadium, Sampletown',
+    startDate: '2027-02-10',
+    endDate: '2027-02-11',
+    matchDays: '2',
+    serviceKeys: ['finals', 'highlights'],
+    filmingPermission: 'unsure',
     notes: 'Please call after 6 pm.',
   },
   sponsorship: {

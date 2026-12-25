@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { emailReplyLink, quickActions, replyGreeting, whatsappReply } from '../../src/lib/inbox/actions';
+import { emailReplyLink, quickActions, replyGreeting, whatsappNote, whatsappReply } from '../../src/lib/inbox/actions';
 import { EXPORT_HEADER, EXPORT_MAX_ROWS, canExportLeads, exportLeadsCsv, istDateTime, phoneForSheet } from '../../src/lib/inbox/export';
 import { lead } from './helpers';
 
@@ -21,6 +21,13 @@ describe('WhatsApp quick action', () => {
     expect(whatsappReply(lead({ phone: null })).href).toBeNull();
     expect(whatsappReply(lead({ phone: '9876543210' })).href).toBeNull(); // 10 digits without 91 would open a dead chat
     expect(whatsappReply(lead({ whatsappOk: false })).customerAgreed).toBe(false);
+  });
+
+  it('notes "asked for a call / email" only when the visitor chose that; nothing when the form did not ask (the coverage enquiry)', () => {
+    expect(whatsappNote(lead({ whatsappOk: true, contactPreference: 'whatsapp' }))).toBe('');
+    expect(whatsappNote(lead({ whatsappOk: false, contactPreference: 'call' }))).toBe('(asked for a phone call)');
+    expect(whatsappNote(lead({ whatsappOk: false, contactPreference: 'email' }))).toBe('(asked for email)');
+    expect(whatsappNote(lead({ whatsappOk: false, contactPreference: null }))).toBe('');
   });
 
   it('never writes a wa.me address by hand', () => {

@@ -1,12 +1,14 @@
 ---
-// Site footer (spec 6.2): links to every M1 page including the legal pages, social links, contact details and the partners
-// strip (only when real partners exist, never on the Home page where the page itself shows the strip).
+// Site footer (spec 6.2, D-173): the gold wordmark, a one-line promise, the social links (from the owner's Website content), a
+// WhatsApp button, contact details, the link groups and the legal row. The partners strip shows only when real partners exist, never
+// on the Home page where the page itself shows the strip.
 // Contact details come from site.ts: what the owner has supplied is shown; if any of legal name, address, phone or email is
 // still missing ONE <Todo> marks it (OT-19: these cannot be hidden, so the strict release gate fails until they are supplied).
 import { footerGroupsFor, legalLinks } from './nav';
 import { site } from '../../content/site';
+import { loadSiteContent } from '../../lib/site-content/source';
 import { todayIst } from '../../lib/dates';
-import { path } from '../../lib/urls';
+import { ROUTES, path } from '../../lib/urls';
 import OwnerSection from './OwnerSection.astro';
 import Todo from './Todo.astro';
 import SponsorStrip from './SponsorStrip.astro';
@@ -14,12 +16,16 @@ import PlacementSlot from './PlacementSlot.astro';
 import { footerSlotPage } from '../../lib/placements/footer-page';
 import WhatsAppButton from './WhatsAppButton.astro';
 import { whatsappTextForPath } from './whatsappText';
+import Button from '../ui/Button.astro';
 import CirclePlay from '@lucide/astro/icons/circle-play';
 import Star from '@lucide/astro/icons/star';
 import Camera from '@lucide/astro/icons/camera';
 import Users from '@lucide/astro/icons/users';
 import Megaphone from '@lucide/astro/icons/megaphone';
+import ArrowRight from '@lucide/astro/icons/arrow-right';
 
+const { content } = await loadSiteContent();
+const links = content.contact;
 const year = todayIst().slice(0, 4);
 const isHome = Astro.url.pathname === '/';
 const contactIncomplete = !site.legalName || !site.postalAddress || !site.phone || !site.publicEmail;
@@ -37,27 +43,31 @@ const footerSlot = footerSlotPage(Astro.url.pathname);
     </div>
   )}
 
-  <div class="ps-container grid gap-12 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16 lg:py-20">
+  <div class="ps-container grid gap-12 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] lg:gap-16 lg:py-20">
     <div class="flex flex-col gap-5">
       <a href={path('/')} class="inline-flex min-h-tap items-center" aria-label="Power Smash, home">
         <img src="/brand/logo-full-dark.svg" alt="" width="203" height="32" class="h-8 w-auto" loading="lazy" />
       </a>
-      <OwnerSection when={site.tagline} name="footer-tagline"><p class="font-display text-h3 font-bold text-fg">{site.tagline}</p></OwnerSection>
+      <OwnerSection when={site.tagline} name="footer-tagline"><p class="ps-footer-tagline">{site.tagline}</p></OwnerSection>
       <p class="max-w-sm text-fg-muted">
-        Power Smash is a YouTube-first badminton media brand for Tamil Nadu players and tournaments.
+        Badminton tournament coverage, match videos, highlights and rally clips, shared with the Power Smash audience on YouTube,
+        Instagram and Facebook.
       </p>
 
       <ul class="ps-social">
-        <li><a class="ps-social-link" href={site.youtubeUrl} rel="noopener" target="_blank"><CirclePlay size={18} aria-hidden="true" />YouTube<span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-social-link" href={links.youtubeUrl} rel="noopener" target="_blank"><CirclePlay size={18} aria-hidden="true" />YouTube<span class="sr-only"> (opens in a new tab)</span></a></li>
         <li><a class="ps-social-link" href={site.youtubeJoinUrl} rel="noopener" target="_blank"><Star size={18} aria-hidden="true" />Join the channel<span class="sr-only"> (opens in a new tab)</span></a></li>
-        <li><a class="ps-social-link" href={site.instagramUrl} rel="noopener" target="_blank"><Camera size={18} aria-hidden="true" />Instagram<span class="sr-only"> (opens in a new tab)</span></a></li>
-        <li><a class="ps-social-link" href={site.facebookUrl} rel="noopener" target="_blank"><Users size={18} aria-hidden="true" />Facebook<span class="sr-only"> (opens in a new tab)</span></a></li>
-        <OwnerSection when={site.whatsappChannelUrl} name="footer-whatsapp-channel">
-          <li><a class="ps-social-link" href={site.whatsappChannelUrl ?? '#'} rel="noopener" target="_blank"><Megaphone size={18} aria-hidden="true" />WhatsApp Channel<span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-social-link" href={links.instagramUrl} rel="noopener" target="_blank"><Camera size={18} aria-hidden="true" />Instagram<span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="ps-social-link" href={links.facebookUrl} rel="noopener" target="_blank"><Users size={18} aria-hidden="true" />Facebook<span class="sr-only"> (opens in a new tab)</span></a></li>
+        <OwnerSection when={links.whatsappCommunityUrl} name="footer-whatsapp-channel">
+          <li><a class="ps-social-link" href={links.whatsappCommunityUrl ?? '#'} rel="noopener" target="_blank"><Megaphone size={18} aria-hidden="true" />WhatsApp community<span class="sr-only"> (opens in a new tab)</span></a></li>
         </OwnerSection>
       </ul>
 
-      <WhatsAppButton text={whatsappTextForPath(Astro.url.pathname)} label="Chat on WhatsApp" variant="volt" source="footer" class="self-start" />
+      <div class="ps-footer-actions">
+        <Button href={ROUTES.book} variant="volt" class="ps-cta">Book coverage<span class="ps-cta-icon"><ArrowRight size={18} aria-hidden="true" /></span></Button>
+        <WhatsAppButton text={whatsappTextForPath(Astro.url.pathname)} label="Chat on WhatsApp" variant="quiet" source="footer" />
+      </div>
 
       <address class="flex flex-col gap-1 text-small not-italic text-fg-muted">
         <OwnerSection when={site.legalName} name="footer-legal-name"><p class="font-semibold text-fg">{site.legalName}</p></OwnerSection>

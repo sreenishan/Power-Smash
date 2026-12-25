@@ -143,6 +143,8 @@ test.describe('Competitions: draw', () => {
     await makeAndPublishMsDraw(page);
     await expect(page.getByText('Published', { exact: true })).toBeVisible();
     await expect(page.getByRole('form', { name: /Make the draw/ })).toHaveCount(0);
+    // since D-172 the button sits in the folded "Scoring rules and match update" section at the top of the event
+    await page.getByText('Scoring rules and match update').click();
     await expect(page.getByRole('button', { name: 'Update matches' })).toBeVisible();
     await noHorizontalScroll(page);
   });

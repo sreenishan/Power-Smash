@@ -4,6 +4,16 @@ Written in plain English for the Power Smash owner, who works from a phone. Upda
 
 ---
 
+## Questions after the black and gold redesign (2026-12-25, D-173)
+
+**A. Say yes to publish the new website (OT-53).** It is ready on the branch `feature/premium-sports-media` and nothing is live until you say yes. Two separate yeses: (1) "yes, commit and push" puts it on GitHub as a pull request and a private preview; (2) "yes, merge" publishes it on powersmash.in. *If you wait:* the current site stays exactly as it is.
+
+**B. The video player inside your site (OT-53, step 3).** Your brief asks for embedded YouTube videos, so the new gallery plays a video inside the page when someone taps it (YouTube's privacy-friendly player, nothing loads before the tap). Your Privacy Policy then gets one paragraph saying so. Saying yes to the merge says yes to this. *If you say no:* tell me and the cards will simply open YouTube instead.
+
+**C. One word in your prices (OT-53, step 4).** Your brief says "one day conventional charge"; the site says "one-day coverage charge". Tell me if you meant something else.
+
+---
+
 ## Questions waiting for you right now (after the M2 build)
 
 **Already answered on 2026-10-22, nothing more to do:** the PostgreSQL download (yes, done), the Playwright browsers (yes, done), people whose age is unknown (a minimal page that Google is told not to list), and events outside Tamil Nadu (listed, with no player pages).
@@ -968,3 +978,31 @@ You may send only some of these: the page shows only the ones you supply, with n
 7. Tell me "admin sign-in done".
 
 **Cost.** Free.  **Blocks.** Using the admin console for real.  **Order.** After OT-27.
+
+## OT-52 Website content from the admin (new) [PC] [PHONE] [FREE]
+
+**What and why.** The admin has a new area, **Website** (in the menu under "Videos and pages"). In it you change, from your phone and without any code: the **video gallery** (paste a YouTube link, type the title as YouTube shows it, choose Final, Semifinal, Highlights and so on, tick "Show on the Home page"), the **five services and the coverage charges** (the one-day charge in rupees, and how travel and food are charged), the **contact links** (YouTube, Instagram, Facebook, the WhatsApp community link) and one optional **Home page photo**. Until the three steps below are done, the website keeps the wording that is written into its code, and the Website screens say so at the top. Nothing you save there is public until step 2.
+
+**Steps.**
+1. **Add the new database tables (one paste, at the PC).** When you say "go", I prepare two files with `npm run sql:bundle -- --from 0041`: `tmp/supabase-dev/01-migrations.sql` (only the new part, migration 0041) and `tmp/supabase-dev/02-checks.sql` (the self-checks). For each file: open it in Notepad, select all, copy, paste it into the **SQL editor** of your Supabase project (the development project first; the production project only after it worked there and I ask), and press **Run** once. The checks end with the line `ok: 0041_site_content assertions passed`. If anything else appears, nothing was changed: send me only the first line of the message. Until this step is done, the Website screens say "This needs the latest database update, which is not applied yet."
+2. **Switch the website over (needs your yes).** On GitHub: the `power-smash` repository, Settings, Secrets and variables, Actions, the **Variables** tab, New repository variable. Name `PS_CONTENT_SOURCE`, value `supabase` (small letters), save. This is the one-time "Website content from the admin" switch: from the next publish on, visitors see what you saved in the admin, and every part you never saved keeps the wording written into the website. Set it only after step 1 on the production project, because a website update cannot finish while the tables are missing. To switch back, delete the variable.
+3. **Edit and publish.** In the admin, open **Website**, change what you want and press **Review and save** on each part. Then press **Update the website**: the site shows your changes in about 2 to 3 minutes. Each part has a "Go back to the website's default wording" button if you want the old wording back.
+
+**Cost.** Free.  **Blocks.** Nothing (until then the website simply keeps its current wording).  **Order.** Step 1 after OT-03 (development) and OT-27 (production); step 2 after step 1 on production and the publish job (OT-48); step 3 whenever you like.
+
+## OT-53 Approve and finish the black and gold website (new, D-173) [PHONE] [FREE]
+
+**What and why.** The whole public site has the new premium look from your brief: Home, Services, Video gallery, Book coverage, About, Contact and Pricing. Every page was built and tested on this PC (unit tests, the built site's link checks, phone-size browser tests). It is not live yet.
+
+1. Look at the screenshots I sent (or the private preview link once it exists).
+2. Say "yes, commit and push": it goes to GitHub as a pull request on the branch `feature/premium-sports-media`. Nothing is public yet.
+3. Say "yes, merge" when you are happy: the site at powersmash.in is rebuilt with the new look (about 3 minutes). This also switches on the in-page YouTube player (question B above).
+4. Check the charge wording: "a one-day coverage charge of ₹2,000–₹2,500 depending on the distance, plus travel and food allowances charged separately". Change it any time in the admin (after OT-52) or tell me.
+5. Check the five service descriptions (they promise nothing you have not confirmed: no equipment, no delivery time). Edit them in the admin after OT-52, or tell me.
+6. Confirm the social links are your real profiles: YouTube `@PowerSmash`, Instagram `power_smash_youtube`, Facebook page `profile.php?id=61574339204550`, WhatsApp community `chat.whatsapp.com/Fj1S0QpCKV1LCKmTGhA2ZJ`.
+7. Pick the videos for your gallery and Home page in the admin (after OT-52). Until you do, the site shows the newest uploads from your channel, and says so.
+8. Optional: upload one real tournament photo for the Home page (after OT-52). Until then the Home page shows your logo artwork.
+
+**Good to know.** Enquiry details (tournament, location, dates, coverage needed) now show in the admin under Enquiries and in the CSV. The email and Telegram alerts still carry no details on purpose (privacy, D-029); changing that needs your yes and the lawyer's wording.
+
+**Cost.** Nothing.  **Blocks.** The new look going live.  **Order.** After you have looked at it; OT-52 can come before or after.

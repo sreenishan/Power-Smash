@@ -57,6 +57,25 @@ describe('happy path', () => {
     expect(world.telegramMessages()).toHaveLength(1);
   });
 
+  it('the coverage enquiry of the owner brief (2026-12): its answers land in the payload, the alert stays minimal, a bad coverage need is refused', async () => {
+    const { world, handle } = setup();
+    const fields = { district: undefined, venue: 'Sample Indoor Stadium, Sampletown', matchDays: '2', serviceKeys: ['finals', 'reels', 'other'], filmingPermission: 'unsure', notes: 'Fictional note: two cameras please.' };
+    const res = await handle(leadRequest(coverageBody(fields)));
+    expect(res.status).toBe(201);
+    const body = await readJson(res);
+    expect(decodeURIComponent(String(body.waLink))).toContain('coverage enquiry');
+    expect((world.leads[0] as Record<string, unknown>).payload).toEqual({ eventName: 'Chennai District Open 2026', startDate: '2027-06-15', venue: 'Sample Indoor Stadium, Sampletown', matchDays: 2, serviceKeys: ['finals', 'reels', 'other'], filmingPermission: 'unsure', notes: 'Fictional note: two cameras please.' });
+    // the owner alert carries no answers (privacy rule): no notes, no location
+    for (const text of world.telegramMessages()) {
+      expect(text).not.toContain('two cameras');
+      expect(text).not.toContain('Sample Indoor Stadium');
+    }
+    const bad = await handle(leadRequest(coverageBody({ ...fields, serviceKeys: ['live_stream'], idempotencyKey: validUuid(2) })));
+    expect(bad.status).toBe(422);
+    expect((await readJson(bad)).fieldErrors).toEqual({ 'serviceKeys.0': 'invalid' });
+    expect(world.leads).toHaveLength(1);
+  });
+
   it('uses the secret key on the apikey header only, never on Authorization', async () => {
     const { world, handle } = setup();
     await handle(leadRequest(coverageBody()));

@@ -10,7 +10,7 @@ import {
   validateStep,
   validateValues,
 } from '../../src/lib/forms/validate';
-import { START_DATE_OUT_OF_RANGE_MESSAGE } from '../../src/lib/contracts/lead-constants';
+import { COVERAGE_NEEDS, COVERAGE_NEED_LABELS, START_DATE_OUT_OF_RANGE_MESSAGE } from '../../src/lib/contracts/lead-constants';
 import { META, NOW, forms, fullValues, pinClock } from './helpers';
 
 pinClock();
@@ -65,11 +65,27 @@ describe('the contract accepts what every form can produce', () => {
 });
 
 describe('required fields per kind show a plain message on the right field', () => {
-  it('coverage step 1: tournament name, first day, name and phone are required', () => {
+  it('coverage step 1 "Your details": only the name and the phone or WhatsApp number are required', () => {
     const errors = validateStep(forms.coverage!, 0, initialValues(forms.coverage!));
-    expect(Object.keys(errors).sort()).toEqual(['eventName', 'name', 'phone', 'startDate']);
-    expect(errors.startDate).toBe('Please pick the first day of the tournament.');
+    expect(Object.keys(errors).sort()).toEqual(['name', 'phone']);
     expect(errors.name).toBe(FIELD_ERROR_MESSAGES.required);
+  });
+
+  it('coverage step 2 "Your event": event name, location, first day and coverage days are required; the last day is not', () => {
+    const errors = validateStep(forms.coverage!, 1, initialValues(forms.coverage!));
+    expect(errors).toEqual({
+      eventName: 'Please enter the name of the tournament or event.',
+      venue: 'Please tell us where the tournament is.',
+      startDate: 'Please pick the first day.',
+      matchDays: 'Please tell us how many days of coverage you need.',
+    });
+  });
+
+  it('coverage: expected coverage days must be a whole number from 1 to 30', () => {
+    for (const matchDays of ['0', '31', '2.5', 'two', '-1']) {
+      expect(validateValues(forms.coverage!, { ...fullValues.coverage!, matchDays }).fields.matchDays, matchDays).toBe('Please enter a number of days from 1 to 30.');
+    }
+    for (const matchDays of ['1', '30', ' 7 ']) expect(validateValues(forms.coverage!, { ...fullValues.coverage!, matchDays }).fields, matchDays).toEqual({});
   });
 
   it('coverage: the filming-permission question must be answered, and "Not sure" is a valid answer', () => {
@@ -80,11 +96,11 @@ describe('required fields per kind show a plain message on the right field', () 
     }
   });
 
-  it('coverage: only step 1 errors show on step 1, later steps are not complained about yet', () => {
-    const values = { ...initialValues(forms.coverage!), eventName: 'Sample Open', startDate: '2027-01-05', name: 'Test Person', phone: '9876543210' };
+  it('coverage: only the errors of the step on screen show; later steps are not complained about yet', () => {
+    const values = { ...initialValues(forms.coverage!), name: 'Test Person', phone: '9876543210', eventName: 'Sample Open', venue: 'Sample Hall', startDate: '2027-01-05', matchDays: '1' };
     expect(validateStep(forms.coverage!, 0, values)).toEqual({});
     expect(validateStep(forms.coverage!, 1, values)).toEqual({});
-    expect(Object.keys(validateStep(forms.coverage!, 2, values))).toEqual(['filmingPermission']);
+    expect(Object.keys(validateStep(forms.coverage!, 2, values)).sort()).toEqual(['filmingPermission', 'serviceKeys']);
   });
 
   it('sponsorship: company, name and phone', () => {
@@ -166,12 +182,18 @@ describe('server fieldErrors are mapped onto the form (field path to field name)
 
   it('uses the field-specific wording when the form defines one', () => {
     const mapped = mapFieldErrors(forms.coverage!, { startDate: 'required' });
-    expect(mapped.fields.startDate).toBe('Please pick the first day of the tournament.');
+    expect(mapped.fields.startDate).toBe('Please pick the first day.');
+  });
+
+  it('a server error on one coverage need (serviceKeys.0) lands on the tick boxes', () => {
+    const mapped = mapFieldErrors(forms.coverage!, { 'serviceKeys.0': 'invalid' });
+    expect(mapped.fields).toEqual({ serviceKeys: FIELD_ERROR_MESSAGES.invalid });
+    expect(mapped.unmapped).toEqual([]);
   });
 
   it('finds the first error in display order and its step', () => {
     const errors = { notes: 'x', eventName: 'y', filmingPermission: 'z' };
-    expect(firstStepWithError(forms.coverage!, errors)).toBe(0);
+    expect(firstStepWithError(forms.coverage!, errors)).toBe(1);
     expect(firstErrorField(forms.coverage!, errors)).toBe('eventName');
     expect(firstErrorField(forms.coverage!, { notes: 'x', filmingPermission: 'z' })).toBe('filmingPermission');
     expect(firstStepWithError(forms.coverage!, {})).toBe(-1);
@@ -268,17 +290,20 @@ describe('B-13: the browser checks the value that is sent (trimmed), like the se
 });
 
 describe('R-DATE in the forms: a start date is from yesterday up to three years ahead, in one plain sentence', () => {
+  /** The coverage step that asks for the dates ("Your event", the second step). */
+  const EVENT = forms.coverage!.steps.findIndex((s) => s.fields.some((f) => f.name === 'startDate'));
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const today = '2026-10-21'; // NOW is 12:00 IST on this day
   const dayOffset = (n: number) => iso(new Date(Date.UTC(2026, 9, 21 + n)));
   const SENTENCE = 'Please check the date: it should be from yesterday up to three years ahead.';
 
   it('accepts yesterday, today and the last allowed day; refuses the day before yesterday and the day after the window', () => {
+    expect(EVENT).toBe(1);
     for (const startDate of [dayOffset(-1), today, dayOffset(1095)]) {
-      expect(validateStep(forms.coverage!, 0, { ...fullValues.coverage!, startDate }, NOW).startDate, startDate).toBeUndefined();
+      expect(validateStep(forms.coverage!, EVENT, { ...fullValues.coverage!, startDate }, NOW).startDate, startDate).toBeUndefined();
     }
     for (const startDate of [dayOffset(-2), dayOffset(1096), '2000-01-01', '2100-12-31']) {
-      expect(validateStep(forms.coverage!, 0, { ...fullValues.coverage!, startDate }, NOW).startDate, startDate).toBe(SENTENCE);
+      expect(validateStep(forms.coverage!, EVENT, { ...fullValues.coverage!, startDate }, NOW).startDate, startDate).toBe(SENTENCE);
     }
   });
 
@@ -288,7 +313,7 @@ describe('R-DATE in the forms: a start date is from yesterday up to three years 
   });
 
   it('a date that is not a real date still gets the plain "pick a valid date" message', () => {
-    expect(validateStep(forms.coverage!, 0, { ...fullValues.coverage!, startDate: '2027-02-30' }, NOW).startDate).toBe(FIELD_ERROR_MESSAGES.invalid_date);
+    expect(validateStep(forms.coverage!, EVENT, { ...fullValues.coverage!, startDate: '2027-02-30' }, NOW).startDate).toBe(FIELD_ERROR_MESSAGES.invalid_date);
   });
 
   it('the tournament form and the booking form both check the start date the same way', () => {
@@ -313,29 +338,31 @@ describe('R-DATE in the forms: a start date is from yesterday up to three years 
 
   it('the clock is injectable: the same date is fine today and out of range in four years', () => {
     const values = { ...fullValues.coverage!, startDate: '2027-02-10', endDate: '' };
-    expect(validateStep(forms.coverage!, 0, values, NOW).startDate).toBeUndefined();
-    expect(validateStep(forms.coverage!, 0, values, new Date('2030-06-01T06:30:00Z')).startDate).toBe(SENTENCE);
+    expect(validateStep(forms.coverage!, EVENT, values, NOW).startDate).toBeUndefined();
+    expect(validateStep(forms.coverage!, EVENT, values, new Date('2030-06-01T06:30:00Z')).startDate).toBe(SENTENCE);
   });
 
   it('the day changes at midnight India time: 18:29:59 UTC is still "today", 18:30:00 UTC is tomorrow', () => {
     const values = { ...fullValues.coverage!, startDate: '2026-10-20', endDate: '' }; // yesterday relative to the 21st
-    expect(validateStep(forms.coverage!, 0, values, new Date('2026-10-21T18:29:59.999Z')).startDate).toBeUndefined();
-    expect(validateStep(forms.coverage!, 0, values, new Date('2026-10-21T18:30:00.000Z')).startDate).toBe(SENTENCE);
+    expect(validateStep(forms.coverage!, EVENT, values, new Date('2026-10-21T18:29:59.999Z')).startDate).toBeUndefined();
+    expect(validateStep(forms.coverage!, EVENT, values, new Date('2026-10-21T18:30:00.000Z')).startDate).toBe(SENTENCE);
   });
 });
 
 describe('R-TEXT in the forms: what organisers paste from posters is accepted', () => {
   it('the rupee sign, dashes, curly quotes, % ! ? and the middle dot are fine in the label-style boxes', () => {
-    for (const [name, value] of [
-      ['eventName', "Chennai Open – Men's Doubles"],
-      ['eventName', 'Cup “26” — Day 1!'],
-      ['budgetRange', '₹ 25,000 – ₹ 30,000'],
-      ['budgetRange', '20% advance'],
-      ['venue', 'Anna Stadium · Court 2'],
-      ['district', 'Is it Madurai?'],
-      ['organization', 'Chennai ‘District’ Association'],
+    for (const [kind, name, value] of [
+      ['coverage', 'eventName', "Chennai Open – Men's Doubles"],
+      ['coverage', 'eventName', 'Cup “26” — Day 1!'],
+      ['sponsorship', 'budgetRange', '₹ 25,000 – ₹ 30,000'],
+      ['sponsorship', 'budgetRange', '20% advance'],
+      ['coverage', 'venue', 'Anna Stadium · Court 2'],
+      ['tournament_submission', 'district', 'Is it Madurai?'],
+      ['coverage', 'organization', 'Chennai ‘District’ Association'],
     ] as const) {
-      expect(validateValues(forms.coverage!, { ...fullValues.coverage!, [name]: value }, NOW).fields[name], `${name}: ${value}`).toBeUndefined();
+      const form = forms[kind]!;
+      expect(form.steps.some((s) => s.fields.some((f) => f.name === name)), `${kind} has ${name}`).toBe(true);
+      expect(validateValues(form, { ...fullValues[kind]!, [name]: value }, NOW).fields[name], `${name}: ${value}`).toBeUndefined();
     }
   });
 
@@ -344,5 +371,73 @@ describe('R-TEXT in the forms: what organisers paste from posters is accepted', 
     for (const bad of ['A|B', 'A;B', 'A[1]', 'A{1}', 'A\\B', 'A`B', '=₹5', 'Cup <b>']) {
       expect(validateValues(forms.coverage!, { ...fullValues.coverage!, venue: bad }, NOW).fields.venue, bad).toBeDefined();
     }
+  });
+});
+
+describe('the coverage enquiry (owner brief 2026-12): three short steps in plain English', () => {
+  const book = forms.coverage!;
+  const fields = () => allFields(book);
+  const field = (name: string) => fields().find((f) => f.name === name)!;
+
+  it('asks exactly these questions, with these labels, step by step', () => {
+    expect(book.steps.map((s) => [s.title, s.fields.map((f) => [f.name, f.label])])).toEqual([
+      ['Your details', [['name', 'Your name'], ['organization', 'Academy, club or organisation name'], ['phone', 'Phone or WhatsApp number'], ['email', 'Email']]],
+      [
+        'Your event',
+        [['eventName', 'Tournament or event name'], ['venue', 'Tournament location'], ['startDate', 'First day'], ['endDate', 'Last day (if more than one day)'], ['matchDays', 'Expected coverage days']],
+      ],
+      ['Coverage you need', [['serviceKeys', 'Required coverage'], ['filmingPermission', field('filmingPermission').label], ['notes', 'Additional details']]],
+    ]);
+    // the optional ones show "(optional)": the organisation, the email (so it reads "Email (optional)"), the last day and the details
+    expect(fields().filter((f) => f.optional).map((f) => f.name)).toEqual(['organization', 'email', 'endDate', 'notes']);
+    expect(field('venue').hint).toBe('Venue and town, for example: ABC Indoor Stadium, Erode');
+  });
+
+  it('no longer asks for package, live stream, add-ons, level, courts, categories, entries, organizer, contact preference, budget or district', () => {
+    const names = fields().map((f) => f.name);
+    for (const gone of ['packageKey', 'liveStream', 'addOns', 'level', 'courts', 'categories', 'expectedEntries', 'organizerName', 'contactPreference', 'budgetRange', 'district']) {
+      expect(names, gone).not.toContain(gone);
+    }
+  });
+
+  it('says "enquiry" and never claims a booking: the Send button, the status line and every text on the form', () => {
+    expect(book.submitLabel).toBe('Send enquiry');
+    expect(book.noun).toBe('coverage enquiry');
+    const text = JSON.stringify(book);
+    expect(text).not.toMatch(/booking (is )?confirmed|confirmed booking|your booking|coverage booking|booking form|book now|request/i);
+    expect(book.steps[0]!.intro).toMatch(/This is an enquiry: nothing is booked/);
+    expect(book.steps[2]!.intro).toMatch(/an enquiry, not a booking/);
+  });
+
+  it('the "Required coverage" boxes are the contract\'s list, with the brief\'s words, and none is ticked at the start', () => {
+    expect(field('serviceKeys').options).toEqual(COVERAGE_NEEDS.map((value) => ({ value, label: COVERAGE_NEED_LABELS[value] })));
+    expect(field('serviceKeys').options!.map((o) => o.label)).toEqual(['Full tournament', 'Finals', 'Semifinals', 'Quarterfinals', 'Highlights', 'Reels and Shorts', 'Other']);
+    expect(initialValues(book).serviceKeys).toEqual([]);
+  });
+
+  it('at least one box must be ticked; any one is enough', () => {
+    expect(validateValues(book, { ...fullValues.coverage!, serviceKeys: [] }, NOW).fields).toEqual({ serviceKeys: 'Please tick at least one. Not sure? Tick "Other" and tell us below.' });
+    for (const need of COVERAGE_NEEDS.filter((n) => n !== 'other')) {
+      expect(validateValues(book, { ...fullValues.coverage!, serviceKeys: [need] }, NOW).fields, need).toEqual({});
+    }
+    expect(validateValues(book, { ...fullValues.coverage!, serviceKeys: [...COVERAGE_NEEDS] }, NOW).fields).toEqual({});
+  });
+
+  it('a value that is not on the list, or a box sent twice, is refused like the server refuses it', () => {
+    for (const serviceKeys of [['live_stream'], ['Finals'], ['finals', 'finals']]) {
+      expect(validateValues(book, { ...fullValues.coverage!, serviceKeys }, NOW).fields.serviceKeys, JSON.stringify(serviceKeys)).toBe(FIELD_ERROR_MESSAGES.invalid);
+    }
+  });
+
+  it('"Other" ticked needs a few words in "Additional details"; without "Other" the details stay optional', () => {
+    const other = { ...fullValues.coverage!, serviceKeys: ['finals', 'other'] };
+    expect(validateValues(book, { ...other, notes: '' }, NOW).fields).toEqual({ notes: 'Tell us what other coverage you need.' });
+    expect(validateValues(book, { ...other, notes: '  \n ' }, NOW).fields).toEqual({ notes: 'Tell us what other coverage you need.' });
+    expect(validateValues(book, { ...other, notes: 'A drone shot of the venue.' }, NOW).fields).toEqual({});
+    expect(validateValues(book, { ...fullValues.coverage!, notes: '' }, NOW).fields).toEqual({});
+    // the step check shows it on step 3, where both boxes are
+    expect(validateStep(book, 2, { ...other, notes: '' }, NOW)).toEqual({ notes: 'Tell us what other coverage you need.' });
+    // and the sent payload is still accepted by the contract either way (the rule is the form's own)
+    expect(validateLeadRequest(buildPayload(book, { ...other, notes: 'A drone shot of the venue.' }, META), { now: NOW }).ok).toBe(true);
   });
 });

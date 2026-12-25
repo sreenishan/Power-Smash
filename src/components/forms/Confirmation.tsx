@@ -6,10 +6,11 @@
 //    with no promise;
 //  - a WhatsApp button prefilled with the reference (no personal data in the text);
 //  - "what happens next", plain and without prices or deadlines the owner has not set;
+//  - for a coverage enquiry, a line saying it is an enquiry, not a booking (owner brief 2026-12: never "booking confirmed");
 //  - nothing says an email was sent: before the domain is verified no confirmation email goes out (D-022).
 import { useEffect, useRef } from 'react';
 import type { LeadKind } from '../../lib/contracts/lead-constants';
-import { nextSteps, replyLine } from '../../lib/forms/confirmation-text';
+import { enquiryNote, nextSteps, replyLine } from '../../lib/forms/confirmation-text';
 import { confirmationLink } from '../../lib/forms/whatsapp-prefill';
 import { CheckIcon } from './icons-more';
 import { panelClass } from './styles';
@@ -32,6 +33,7 @@ export default function Confirmation({ kind, reference, replyPromise, whatsappNu
     headingRef.current?.focus();
   }, []);
   const whatsappHref = confirmationLink(whatsappNumber, kind, reference) ?? serverWaLink;
+  const note = enquiryNote(kind);
 
   return (
     <section className={`${panelClass} flex flex-col gap-5`} aria-labelledby="ps-confirmation-title">
@@ -44,6 +46,7 @@ export default function Confirmation({ kind, reference, replyPromise, whatsappNu
       <p className="text-body">
         Your reference is <strong className="ps-num whitespace-nowrap rounded-md border-2 border-ps-court bg-ps-court-tint px-3 py-1 text-lg font-bold tracking-wider text-ps-ink">{reference}</strong>. Please keep it. Quote it if you message us.
       </p>
+      {note ? <p className="rounded-md border-l-4 border-ps-court bg-ps-court-tint px-4 py-3 text-body font-semibold text-ps-ink">{note}</p> : null}
       <p className="text-body">{replyLine(replyPromise, kind)}</p>
       {whatsappHref && kind !== 'alerts_signup' ? (
         <div>

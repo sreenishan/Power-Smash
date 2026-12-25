@@ -3,14 +3,16 @@
  * Import it once from the base layout:  import "../styles/global.css";
  *
  * Order matters:
- *   1. tailwindcss  - theme, preflight and utilities layers
- *   2. tokens.css   - --ps-* tokens, the @theme mapping, utilities, dark surfaces, base styles, reduced motion
-  *   4. components.css - ps-* recipes (buttons, cards, hero, header, footer, motifs)
- *   3. fonts.css    - @font-face, font stacks, :lang(ta) rules (after tokens so the Tamil re-binding wins)
- *   5. glass.css    - the liquid glass design system: colour roles and glass recipes, loaded last so it re-skins everything
+ *   1. tailwindcss     - theme, preflight and utilities layers
+ *   2. tokens.css      - --ps-* tokens, the @theme mapping, utilities, dark surfaces, base styles, reduced motion
+ *   3. fonts.css       - @font-face, font stacks, :lang(ta) rules (after tokens so the Tamil re-binding wins)
+ *   4. components.css  - ps-* recipes (buttons, cards, hero, header, footer, motifs)
+ *   5. glass.css       - the black and gold design system (D-173): colour roles and recipes, re-skins everything
+ *   6. marketing.css   - the public site's premium sections, scoped to .ps-site or new ps- classes (never the admin)
  */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./fonts.css";
 @import "./components.css";
 @import "./glass.css";
+@import "./marketing.css";

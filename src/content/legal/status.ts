@@ -128,7 +128,7 @@ export function analyticsTokenIsValid(raw: unknown): boolean {
 
 export const features: LegalFeatures = {
   youtubeApiData: false,
-  youtubeEmbeds: false,
+  youtubeEmbeds: true, // D-173: switched on with the video gallery (click-to-load youtube-nocookie player, thumbnails, the "plays from YouTube" notice)
   archivePages: false,
   competitionPages: true,
   playerPages: true,

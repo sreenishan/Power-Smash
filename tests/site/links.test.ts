@@ -25,7 +25,7 @@ describe('navigation definitions: every internal href ends with a slash', () => 
   });
 
   it('keeps the fragment after the slash ("/services/#players")', () => {
-    const players = headerNav.find((l) => l.label === 'Players & parents');
+    const players = footerGroups.flatMap((g) => g.links).find((l) => l.label === 'Highlight reels and match files');
     expect(players?.href).toBe('/services/#players');
   });
 });

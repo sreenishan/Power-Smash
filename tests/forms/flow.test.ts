@@ -36,34 +36,53 @@ function run(state: FlowState, ...actions: Act[]): FlowState {
 
 const withValues = (values: Record<string, unknown>, step = 0): FlowState => ({ ...initialState(book), step, values: { ...initialState(book).values, ...values } as FlowState['values'] });
 
-describe('step state machine (coverage: Event > Services > Contact)', () => {
+describe('step state machine (coverage: Your details > Your event > Coverage you need)', () => {
+  const step1 = { name: 'Test Person', phone: '9876543210' };
+  const step2 = { eventName: 'Sample Open', venue: 'Sample Hall, Sampletown', startDate: '2027-01-05', matchDays: '2' };
+
   it('starts on step 1, nothing typed, nothing ticked, no focus request', () => {
     const s = initialState(book);
     expect(s).toMatchObject({ step: 0, phase: 'editing', errors: {}, focus: null, failure: null, reference: null, formError: '' });
-    expect(book.steps.map((st) => st.title)).toEqual(['Event', 'Services', 'Contact']);
+    expect(book.steps.map((st) => st.title)).toEqual(['Your details', 'Your event', 'Coverage you need']);
   });
 
   it('Next on an empty step 1 stays put, lists the errors, and focuses the first one', () => {
     const s = run(initialState(book), 'next');
     expect(s.step).toBe(0);
-    expect(Object.keys(s.errors).sort()).toEqual(['eventName', 'name', 'phone', 'startDate']);
-    expect(s.focus).toEqual({ kind: 'field', name: 'eventName' });
-    expect(s.formError).toBe(errorSummary(4));
+    expect(Object.keys(s.errors).sort()).toEqual(['name', 'phone']);
+    expect(s.focus).toEqual({ kind: 'field', name: 'name' });
+    expect(s.formError).toBe(errorSummary(2));
     expect(s.focusSeq).toBe(1);
   });
 
   it('Next with step 1 filled moves to step 2 and focuses the step heading', () => {
-    const s = run(withValues({ eventName: 'Sample Open', startDate: '2027-01-05', name: 'Test Person', phone: '9876543210' }), 'next');
+    const s = run(withValues(step1), 'next');
     expect(s.step).toBe(1);
     expect(s.errors).toEqual({});
     expect(s.focus).toEqual({ kind: 'step' });
   });
 
+  it('Next on an empty step 2 asks for the event name, location, first day and coverage days', () => {
+    const s = run(withValues(step1, 1), 'next');
+    expect(s.step).toBe(1);
+    expect(Object.keys(s.errors).sort()).toEqual(['eventName', 'matchDays', 'startDate', 'venue']);
+    expect(s.focus).toEqual({ kind: 'field', name: 'eventName' });
+    expect(run(withValues({ ...step1, ...step2 }, 1), 'next').step).toBe(2);
+  });
+
+  it('Send on step 3 with no coverage ticked stays on step 3 and focuses the tick boxes', () => {
+    const s = run(withValues({ ...step1, ...step2, filmingPermission: 'yes' }, 2), 'submit');
+    expect(s.phase).toBe('editing');
+    expect(s.step).toBe(2);
+    expect(s.errors).toEqual({ serviceKeys: 'Please tick at least one. Not sure? Tick "Other" and tell us below.' });
+    expect(s.focus).toEqual({ kind: 'field', name: 'serviceKeys' });
+  });
+
   it('Back returns to the previous step and keeps what was typed', () => {
-    const start = withValues({ eventName: 'Sample Open', startDate: '2027-01-05', name: 'Test Person', phone: '9876543210' });
+    const start = withValues(step1);
     const s = run(start, 'next', { type: 'back' });
     expect(s.step).toBe(0);
-    expect(s.values.eventName).toBe('Sample Open');
+    expect(s.values.name).toBe('Test Person');
   });
 
   it('Back on step 1 and Next on the last step do nothing', () => {
@@ -74,13 +93,11 @@ describe('step state machine (coverage: Event > Services > Contact)', () => {
 
   it('typing clears that field error and, when none are left, the error banner', () => {
     let s = run(initialState(book), 'next');
-    expect(Object.keys(s.errors)).toHaveLength(4);
-    s = run(s, { type: 'change', name: 'eventName', value: 'Sample Open' });
-    expect(s.errors.eventName).toBeUndefined();
+    expect(Object.keys(s.errors)).toHaveLength(2);
+    s = run(s, { type: 'change', name: 'name', value: 'Test Person' });
+    expect(s.errors.name).toBeUndefined();
     expect(s.formError).not.toBe('');
-    for (const [name, value] of [['startDate', '2027-01-05'], ['name', 'Test Person'], ['phone', '9876543210']] as const) {
-      s = run(s, { type: 'change', name, value });
-    }
+    s = run(s, { type: 'change', name: 'phone', value: '9876543210' });
     expect(s.errors).toEqual({});
     expect(s.formError).toBe('');
   });
@@ -89,15 +106,15 @@ describe('step state machine (coverage: Event > Services > Contact)', () => {
     const state = withValues({ ...fullValues.coverage!, eventName: '' }, 2);
     const s = run(state, 'submit');
     expect(s.phase).toBe('editing');
-    expect(s.step).toBe(0);
+    expect(s.step).toBe(1);
     expect(s.focus).toEqual({ kind: 'field', name: 'eventName' });
-    expect(s.errors.eventName).toBe('Please enter the name of the tournament.');
+    expect(s.errors.eventName).toBe('Please enter the name of the tournament or event.');
   });
 
   it('Send on a complete form moves to "submitting" with a polite status and no errors', () => {
     const s = run(withValues(fullValues.coverage!, 2), 'submit');
     expect(s.phase).toBe('submitting');
-    expect(s.status).toBe('Sending your coverage request...');
+    expect(s.status).toBe('Sending your coverage enquiry...');
     expect(s.errors).toEqual({});
   });
 
@@ -129,7 +146,7 @@ describe('results from the server', () => {
     expect(s.focus).toEqual({ kind: 'confirmation' });
     expect(s.values.name).toBe('');
     expect(s.values.phone).toBe('');
-    expect(s.values.addOns).toEqual([]);
+    expect(s.values.serviceKeys).toEqual([]);
     expect(s.serverWaLink).toBe('https://wa.me/910000000000');
   });
 
@@ -219,7 +236,8 @@ describe('the other forms have the step counts the plan calls for', () => {
       expect(forms[kind]!.steps[0]!.fields, kind).toHaveLength(4);
     }
     const names = (kind: string) => forms[kind]!.steps[0]!.fields.map((f) => f.name);
-    expect(names('coverage')).toEqual(expect.arrayContaining(['name', 'phone']));
+    // owner brief 2026-12: /book step 1 is "Your details" (name, academy or club, phone or WhatsApp, email)
+    expect(names('coverage')).toEqual(['name', 'organization', 'phone', 'email']);
     expect(names('sponsorship')).toEqual(expect.arrayContaining(['name', 'phone']));
     expect(names('tournament_submission')).toEqual(expect.arrayContaining(['name', 'phone']));
   });

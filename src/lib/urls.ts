@@ -49,6 +49,8 @@ export function absoluteUrl(value: string, origin: string | URL): string {
 export const ROUTES = {
   home: '/',
   services: '/services/',
+  /** The video gallery (D-173). */
+  videos: '/videos/',
   pricing: '/pricing/',
   book: '/book/',
   partner: '/partner/',

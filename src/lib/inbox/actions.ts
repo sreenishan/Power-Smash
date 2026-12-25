@@ -21,6 +21,17 @@ export function whatsappReply(lead: Pick<InboxLead, 'phone' | 'refCode' | 'whats
   return { href: waLink(lead.phone, replyGreeting(lead.refCode)), customerAgreed: lead.whatsappOk === true };
 }
 
+/**
+ * The note after "WhatsApp reply": shown only when the visitor asked to be reached another way (a phone call or email). Nothing when
+ * WhatsApp is fine or when the form did not ask (the coverage enquiry asks for a "Phone or WhatsApp number" and no preference).
+ */
+export function whatsappNote(lead: Pick<InboxLead, 'whatsappOk' | 'contactPreference'>): string {
+  if (lead.whatsappOk === true) return '';
+  if (lead.contactPreference === 'call') return '(asked for a phone call)';
+  if (lead.contactPreference === 'email') return '(asked for email)';
+  return '';
+}
+
 const SAFE_EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}$/;
 
 export function emailReplyLink(lead: Pick<InboxLead, 'email' | 'refCode'>): string | null {

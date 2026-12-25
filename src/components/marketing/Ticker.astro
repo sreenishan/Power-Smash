@@ -1,0 +1,39 @@
+---
+// The broadcast ticker under the Home hero (D-173): what Power Smash films, in a slow loop. It pauses on hover and with its own
+// Pause button (WCAG 2.2.2: moving content needs a way to stop it), and stands still for visitors who ask for reduced motion (the
+// button is hidden then). The second copy of the list exists only for the seamless loop and is hidden from assistive tech.
+import Pause from '@lucide/astro/icons/pause';
+import Play from '@lucide/astro/icons/play';
+
+interface Props {
+  items: readonly string[];
+}
+const { items } = Astro.props;
+// each half of the loop must be wider than the widest screen, so the visible list is the items twice over
+const half = [...items, ...items];
+---
+<div class="ps-ticker" data-ticker>
+  <div class="ps-ticker-track">
+    <ul class="ps-ticker-list" aria-label="What we film">
+      {half.map((item, i) => <li class="ps-ticker-item" aria-hidden={i >= items.length ? 'true' : undefined}>{item}</li>)}
+    </ul>
+    <ul class="ps-ticker-list" aria-hidden="true">
+      {half.map((item) => <li class="ps-ticker-item">{item}</li>)}
+    </ul>
+  </div>
+  <button type="button" class="ps-ticker-toggle" data-ticker-toggle aria-pressed="false" aria-label="Pause the moving list">
+    <Pause size={16} aria-hidden="true" class="ps-ticker-icon-pause" />
+    <Play size={16} aria-hidden="true" class="ps-ticker-icon-play" />
+  </button>
+</div>
+
+<script>
+  for (const ticker of Array.from(document.querySelectorAll<HTMLElement>('[data-ticker]'))) {
+    const button = ticker.querySelector<HTMLButtonElement>('[data-ticker-toggle]');
+    button?.addEventListener('click', () => {
+      const paused = ticker.toggleAttribute('data-paused');
+      button.setAttribute('aria-pressed', String(paused));
+      button.setAttribute('aria-label', paused ? 'Play the moving list' : 'Pause the moving list');
+    });
+  }
+</script>

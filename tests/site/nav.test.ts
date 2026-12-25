@@ -36,10 +36,17 @@ describe('navigation', () => {
     }
   });
 
-  it('gives the header the three audience entry points (D-024, D-025)', () => {
-    const labels = headerNav.map((l) => l.label);
-    expect(labels).toEqual(expect.arrayContaining(['Organizers', 'Sponsors', 'Players & parents']));
-    expect(headerNav.find((l) => l.label === 'Sponsors')?.href).toBe('/partner/');
+  it('gives the header the pages of the owner brief (D-173): Services, Videos, Pricing, Tournaments, About, Contact', () => {
+    expect(headerNav.map((l) => l.label)).toEqual(['Services', 'Videos', 'Pricing', 'Tournaments', 'About', 'Contact']);
+    expect(headerNav.map((l) => l.href)).toEqual(['/services/', '/videos/', '/pricing/', '/tournaments/', '/about/', '/contact/']);
+    expect(bookCoverageLink).toEqual({ label: 'Book coverage', href: '/book/' });
+  });
+
+  it('keeps the audience entry points (D-024, D-025) in the footer: sponsors, players and parents', () => {
+    const sponsors = footerGroups.find((g) => g.title === 'Sponsors');
+    expect(sponsors?.links.map((l) => l.href)).toContain('/partner/');
+    const players = footerGroups.find((g) => g.title === 'Players & parents');
+    expect(players?.links.map((l) => l.href)).toContain('/services/#players');
   });
 
   it('the footer reaches every M1 page, including the six legal pages', () => {

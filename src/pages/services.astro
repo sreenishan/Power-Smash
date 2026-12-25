@@ -1,144 +1,179 @@
 ---
-// Services (spec 7.9): hero, package groups for organizers, players and promotion (Appendix C, DRAFT data), the process
-// timeline, FAQ (hidden until the owner answers), testimonials (hidden until real ones exist) and CTAs.
-// No price, delivery time, travel policy, cancellation rule or GST treatment is claimed that the owner has not supplied.
+// Services (spec 7.9, D-173, the owner's brief): one section per coverage service (tournament coverage; final, semifinal and
+// quarterfinal videos; match highlights; rally Shorts and Reels; academy and court promotion), each saying what the organiser
+// receives without promising equipment, turnaround times or production capabilities nobody confirmed. The text is the owner's
+// Website content (admin "Website" > Services, or src/content/site-content.ts). Then the process, the simple charges, the player
+// products (#players, linked from the footer), tournament promotion, testimonials and FAQ (each hidden until real) and the closing CTA.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/ui/PageHero.astro';
-import Section from '../components/ui/Section.astro';
-import SectionHeading from '../components/ui/SectionHeading.astro';
-import Button from '../components/ui/Button.astro';
 import PackageCard from '../components/ui/PackageCard.astro';
 import JumpNav from '../components/ui/JumpNav.astro';
 import { cardGridClass } from '../components/ui/card-grid';
-import PriceTag from '../components/ui/PriceTag.astro';
 import FaqList from '../components/ui/FaqList.astro';
-import CtaBlock from '../components/ui/CtaBlock.astro';
 import WhatsAppButton from '../components/site/WhatsAppButton.astro';
-import Todo from '../components/site/Todo.astro';
 import { whatsappTextForPath } from '../components/site/whatsappText';
-import {
-  enquiryTarget,
-  needsInclusionApproval,
-  processSteps,
-  productsInGroup,
-} from '../content/products';
-import { faqItems } from '../content/faq';
 import TestimonialsSection from '../components/site/TestimonialsSection.astro';
+import SectionHead from '../components/marketing/SectionHead.astro';
+import CtaLink from '../components/marketing/CtaLink.astro';
+import ServiceArt from '../components/marketing/ServiceArt.astro';
+import PricingPanel from '../components/marketing/PricingPanel.astro';
+import CtaBand from '../components/marketing/CtaBand.astro';
+import { SERVICE_ANCHORS, SERVICE_ICONS } from '../components/marketing/service-icons';
+import { enquiryTarget, processSteps, productsInGroup } from '../content/products';
+import { faqItems } from '../content/faq';
+import { loadSiteContent } from '../lib/site-content/source';
 import { PAGE_META, titleWithBrand } from '../lib/seo';
-import { ROUTES } from '../lib/urls';
-import OwnerSection from '../components/site/OwnerSection.astro';
+import { ROUTES, absoluteUrl } from '../lib/urls';
 
 const meta = PAGE_META.services;
-const organizers = productsInGroup('organizers');
-const addons = productsInGroup('addons');
+const { content } = await loadSiteContent();
+const services = content.services;
 const players = productsInGroup('players');
 const promotion = productsInGroup('promotion');
-const shown = [...organizers, ...players, ...promotion];
-const approvalNeeded = needsInclusionApproval(shown);
-// Jump links use the section titles the page already shows.
 const jumpItems = [
-  { label: 'For organizers', href: '#organizers' },
+  ...services.map((s) => ({ label: s.title, href: `#${SERVICE_ANCHORS[s.key]}` })),
   { label: 'For players and parents', href: '#players' },
-  { label: 'Promotion', href: '#promotion' },
 ];
+const origin = Astro.site ?? Astro.url;
+// Structured data: the coverage services Power Smash offers (no price: the charges depend on the event, see /pricing/).
+const servicesJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Power Smash tournament coverage services',
+  itemListElement: services.map((s, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    item: {
+      '@type': 'Service',
+      name: s.title,
+      description: s.summary,
+      serviceType: 'Badminton tournament video coverage',
+      provider: { '@type': 'Organization', name: 'Power Smash', url: absoluteUrl('/', origin) },
+      url: absoluteUrl(`${ROUTES.services}#${SERVICE_ANCHORS[s.key]}`, origin),
+    },
+  })),
+};
 ---
-<BaseLayout title={titleWithBrand(meta.title)} description={meta.description}>
+<BaseLayout title={titleWithBrand(meta.title)} description={meta.description} jsonLd={servicesJsonLd}>
   <PageHero
     tone="dark"
-    title="Broadcast-quality coverage for your tournament"
-    lead="Pick a package, send your dates and venue, and we reply with a quote."
+    eyebrow="Our services"
+    title="Tournament coverage, from first rally to final."
+    lead="What Power Smash films and publishes for your tournament, and exactly what you receive."
     crumbs={[{ name: 'Services' }]}
   >
-    <Button href={ROUTES.book} variant="volt" size="lg">Book coverage</Button>
+    <CtaLink href={ROUTES.book}>Book Tournament Coverage</CtaLink>
     <WhatsAppButton text={whatsappTextForPath('/services')} label="WhatsApp us" variant="quiet" size="lg" source="services-hero" />
     <JumpNav slot="jump" items={jumpItems} label="Services sections" />
   </PageHero>
 
-  <Section id="organizers" labelledBy="organizers-title">
-    <SectionHeading id="organizers-title" title="For organizers" lead="Coverage packages for tournament organizers and associations." />
-    {approvalNeeded && <p class="mt-4"><Todo what="owner approval of the suggested package inclusions (OT-20)" /></p>}
-    <ul class={`mt-8 ${cardGridClass(organizers.length)}`}>
-      {organizers.map((product) => {
-        const target = enquiryTarget(product);
+  <section aria-label="Coverage services" class="ps-band">
+    <div class="ps-container">
+      {services.map((s, i) => {
+        const Icon = SERVICE_ICONS[s.key];
         return (
-          <li>
-            <PackageCard product={product} href={target.href} ctaLabel={target.label} source="services-organizers" />
-          </li>
+          <article id={SERVICE_ANCHORS[s.key]} class="ps-feature" aria-labelledby={`${SERVICE_ANCHORS[s.key]}-title`}>
+            <div class="ps-reveal">
+              <p class="ps-feature-no flex items-center gap-3">
+                <span class="ps-service-icon"><Icon size={22} aria-hidden="true" /></span>
+                {String(i + 1).padStart(2, '0')} / {String(services.length).padStart(2, '0')}
+              </p>
+              <h2 id={`${SERVICE_ANCHORS[s.key]}-title`}>{s.title}</h2>
+              <p class="ps-feature-summary">{s.summary}</p>
+              <div class="ps-feature-receives">
+                <p>What you receive</p>
+                <ul class="ps-ticks">
+                  {s.receives.map((line) => <li>{line}</li>)}
+                </ul>
+              </div>
+              <div class="ps-actions mt-8">
+                <CtaLink href={ROUTES.book} size="md">Enquire about {s.title.toLowerCase()}</CtaLink>
+              </div>
+            </div>
+            <div class="ps-feature-visual ps-reveal">
+              <ServiceArt service={s.key} />
+            </div>
+          </article>
         );
       })}
-    </ul>
-    {addons.length > 0 && (
-      <div class="mt-10">
-        <h3>Add-ons</h3>
-        <ul class="mt-4 grid gap-6 md:grid-cols-3">
-          {addons.map((addon) => (
-            <li class="ps-card p-4">
-              <h4>{addon.name}</h4>
-              <PriceTag product={addon} class="mt-2" />
-            </li>
-          ))}
-        </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="process-title" class="ps-band ps-band-black">
+    <div class="ps-container">
+      <SectionHead id="process-title" kicker="How it works" title="From First Message to Final Video." lede="Every coverage starts with a conversation about your dates, your venue and what you need." />
+      <ol class="ps-steps lg:grid-cols-3">
+        {processSteps.map((step) => (
+          <li class="ps-step ps-reveal">
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+          </li>
+        ))}
+      </ol>
+      <p class="mt-8 text-small text-fg-muted">
+        See the <a href={ROUTES.refunds}>cancellation and refund policy</a> and the <a href={ROUTES.delivery}>delivery policy</a>.
+      </p>
+    </div>
+  </section>
+
+  <section aria-labelledby="charges-title" class="ps-band">
+    <div class="ps-container ps-price-wrap">
+      <div class="ps-reveal">
+        <p class="ps-kicker">Coverage charges</p>
+        <h2 id="charges-title" class="ps-h2 mt-5">Simple, <span class="ps-gold-text">transparent</span> charges.</h2>
+        <p class="ps-lede mt-6">
+          We charge a travel allowance, a food allowance and a one-day coverage charge that depends on the distance. Contact us with
+          your tournament location and schedule for confirmation.
+        </p>
+        <p class="mt-6"><a class="ps-service-link" href={ROUTES.pricing}>Read the full pricing page</a></p>
       </div>
-    )}
-  </Section>
+      <div class="ps-reveal"><PricingPanel pricing={content.pricing} source="services-pricing" /></div>
+    </div>
+  </section>
 
-  <Section tone="dark" labelledBy="process-title">
-    <SectionHeading id="process-title" title="How it works" lead="From first message to final delivery." />
-    <ol class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {processSteps.map((step, index) => (
-        <li class="ps-card flex gap-4 p-5">
-          <span class="ps-score text-ps-volt ps-num" style="font-size:2.5rem;line-height:1" aria-hidden="true">{index + 1}</span>
-          <div>
-            <h3 class="text-h3">{step.title}</h3>
-            <p class="mt-1 text-fg-muted">{step.text}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
-    <p class="mt-6 text-small text-fg-muted">
-      See the <a href={ROUTES.refunds}>cancellation and refund policy</a> and the <a href={ROUTES.delivery}>delivery policy</a>.
-    </p>
-  </Section>
+  <section id="players" aria-labelledby="players-title" class="ps-band ps-band-raised">
+    <div class="ps-container">
+      <SectionHead id="players-title" kicker="For players and parents" title="Your Match, Your Highlights." lede="Played in a tournament we covered? Ask for your match video or a highlight reel." />
+      <ul class={cardGridClass(players.length)}>
+        {players.map((product) => {
+          const target = enquiryTarget(product);
+          return (
+            <li>
+              <PackageCard product={product} href={target.href} ctaLabel={target.label} source="services-players" headingLevel={3} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </section>
 
-  <Section id="players" labelledBy="players-title">
-    <SectionHeading id="players-title" title="For players and parents" lead="Ask for your match video or a highlight reel." />
-    <ul class={`mt-8 ${cardGridClass(players.length)}`}>
-      {players.map((product) => {
-        const target = enquiryTarget(product);
-        return (
-          <li>
-            <PackageCard product={product} href={target.href} ctaLabel={target.label} source="services-players" headingLevel={3} />
-          </li>
-        );
-      })}
-    </ul>
-  </Section>
-
-  <Section id="promotion" tone="surface" labelledBy="promotion-title">
-    <SectionHeading id="promotion-title" title="Promotion" lead="Get your tournament in front of the community." />
-    <ul class={`mt-8 ${cardGridClass(promotion.length)}`}>
-      {promotion.map((product) => {
-        const target = enquiryTarget(product);
-        return (
-          <li>
-            <PackageCard product={product} href={target.href} ctaLabel={target.label} source="services-promotion" wide={promotion.length === 1} />
-          </li>
-        );
-      })}
-    </ul>
-    <p class="mt-6 text-fg-muted">Want a basic listing only? <a href={ROUTES.submitTournament}>List your tournament - free</a>.</p>
-  </Section>
+  <section id="promotion" aria-labelledby="promotion-title" class="ps-band">
+    <div class="ps-container">
+      <SectionHead id="promotion-title" kicker="Promotion" title="Put Your Tournament in Front of Players." lede="Get your tournament seen by the badminton community before it starts." />
+      <ul class={cardGridClass(promotion.length)}>
+        {promotion.map((product) => {
+          const target = enquiryTarget(product);
+          return (
+            <li>
+              <PackageCard product={product} href={target.href} ctaLabel={target.label} source="services-promotion" wide={promotion.length === 1} />
+            </li>
+          );
+        })}
+      </ul>
+      <p class="mt-6 text-fg-muted">Want a basic listing only? <a href={ROUTES.submitTournament}>List your tournament - free</a>.</p>
+    </div>
+  </section>
 
   <TestimonialsSection name="services-testimonials" />
 
   <FaqList items={faqItems} name="services-faq" />
 
-  <CtaBlock
-    id="services-cta"
-    title="Ready to book coverage?"
-    text="Send your dates and venue. We reply with a quote."
-    primaryHref={ROUTES.book}
-    primaryLabel="Book coverage"
+  <CtaBand
+    id="services-cta-title"
+    title="Ready to plan your coverage?"
+    text="Send your tournament name, location and dates. We will talk through the coverage you need and confirm the estimate."
+    buttonLabel="Book Tournament Coverage"
+    buttonHref={ROUTES.book}
     whatsappText={whatsappTextForPath('/services')}
     source="services-cta"
   />

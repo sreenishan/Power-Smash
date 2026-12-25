@@ -1,0 +1,49 @@
+---
+// The coverage charges panel (D-173, the owner's brief): the one-day coverage charge as the owner's range, PLUS the travel allowance
+// and the food allowance, which are charged separately and never get an invented amount, and the honesty line (not all-inclusive;
+// the estimate is confirmed after a conversation). Values come from the Website content (src/content/site-content.ts or the admin).
+import Plus from '@lucide/astro/icons/plus';
+import Info from '@lucide/astro/icons/info';
+import { dayChargeRange, dayChargeRangeLabel } from '../../lib/site-content/format';
+import type { PricingContent } from '../../lib/site-content/types';
+import { ROUTES } from '../../lib/urls';
+import CtaLink from './CtaLink.astro';
+import WhatsAppButton from '../site/WhatsAppButton.astro';
+
+interface Props {
+  pricing: PricingContent;
+  /** Show the Get-an-estimate buttons at the foot of the panel. */
+  actions?: boolean;
+  /** WhatsApp click source label. */
+  source?: string;
+}
+const { pricing, actions = true, source = 'pricing-panel' } = Astro.props;
+const range = dayChargeRange(pricing);
+const rangeLabel = dayChargeRangeLabel(pricing);
+---
+<div class="ps-price-panel">
+  <div class="ps-price-head">
+    <p class="ps-price-label">One-day coverage charge</p>
+    <p class="ps-price-figure"><span class="ps-gold-text" aria-hidden="true">{range}</span><span class="sr-only">{rangeLabel}</span></p>
+    <p class="ps-price-basis">For one day of coverage, {pricing.dayChargeBasis}.</p>
+  </div>
+  <ul class="ps-price-rows" aria-label="Charged in addition to the one-day charge">
+    <li class="ps-price-row">
+      <span class="ps-price-plus" aria-hidden="true"><Plus size={16} /></span>
+      <span class="ps-price-name">Travel allowance</span>
+      <span class="ps-price-value">{pricing.travelNote}</span>
+    </li>
+    <li class="ps-price-row">
+      <span class="ps-price-plus" aria-hidden="true"><Plus size={16} /></span>
+      <span class="ps-price-name">Food allowance</span>
+      <span class="ps-price-value">{pricing.foodNote}</span>
+    </li>
+  </ul>
+  <p class="ps-price-note"><Info size={18} aria-hidden="true" /><span>{pricing.estimateNote}</span></p>
+  {actions && (
+    <div class="ps-price-actions ps-actions">
+      <CtaLink href={ROUTES.book}>Get your estimate</CtaLink>
+      <WhatsAppButton text="Hi Power Smash, I would like an estimate for tournament coverage." label="Ask on WhatsApp" variant="quiet" size="lg" source={source} />
+    </div>
+  )}
+</div>

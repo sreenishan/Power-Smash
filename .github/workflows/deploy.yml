@@ -105,6 +105,8 @@ jobs:
           # Each one is used only when it is exactly "supabase"; switching one on changes what visitors see (owner's yes, D-101).
           PS_ARCHIVE_SOURCE: ${{ vars.PS_ARCHIVE_SOURCE }}
           PS_LIVE_SOURCE: ${{ vars.PS_LIVE_SOURCE }}
+          # the admin "Website" area (D-173): services, charges, gallery, contact links and the Home page photo; needs migration 0041
+          PS_CONTENT_SOURCE: ${{ vars.PS_CONTENT_SOURCE }}
           PS_COMPETITION_SOURCE: ${{ vars.PS_COMPETITION_SOURCE }}
         run: npm run build:strict
 

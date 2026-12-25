@@ -1,7 +1,9 @@
 // Navigation data for the header and footer (spec 6.2, limited to pages that EXIST in M1).
 // No Matches, Players, search, Live, Alerts or Send-your-video links until those pages exist (M2/M3). Draws & results and Live
 // scores join through headerNavFor/footerGroupsFor only while this build carries /competitions/ and /scores/.
-// Audience entry points (D-024, D-025): organizers, sponsors, players and parents.
+// The header follows the owner's website brief (D-173, amends the header part of D-025): Services, Videos, Pricing, Tournaments,
+// About and Contact, with Book coverage as the one gold button. The audience entry points (sponsors, players and parents) live in
+// the footer groups and on the Home page.
 // Every href is written through path() (src/lib/urls.ts, R-LINKS): internal pages end with a slash ("/services/").
 
 import { features as siteFeatures } from '../../content/legal/status';
@@ -20,12 +22,14 @@ const link = (label: string, href: string): NavLink => ({ label, href: path(href
 /** Every page that exists in M1 (the shell pages plus /book, /contact, /partner, /tournaments/submit and the legal pages), in canonical slash form. */
 export const M1_ROUTES: readonly string[] = Object.values(ROUTES);
 
-/** Header navigation: three audience entry points, then Tournaments. */
+/** Header navigation (D-173): the coverage pages first, then Tournaments, About and Contact. */
 export const headerNav: readonly NavLink[] = [
-  link('Organizers', ROUTES.services),
-  link('Sponsors', ROUTES.partner),
-  link('Players & parents', PLAYERS_SECTION),
+  link('Services', ROUTES.services),
+  link('Videos', ROUTES.videos),
+  link('Pricing', ROUTES.pricing),
   link('Tournaments', ROUTES.tournaments),
+  link('About', ROUTES.about),
+  link('Contact', ROUTES.contact),
 ];
 
 /** Archive links (Matches, Players). Shown ONLY when features.archivePages is true (D-012 wording approved); see headerNavFor(). */
@@ -56,12 +60,16 @@ const playersLink = (flags: NavFlags): NavLink[] => (flags.playerPages === true 
 
 const extraLinks = (flags: NavFlags): NavLink[] => [...(flags.competitionPages === true ? [drawsLink] : []), ...(flags.liveScores === true ? [liveScoresLink] : []), ...playersLink(flags)];
 
-/** The header navigation for a feature set. With every optional section off it is exactly `headerNav`. */
+/**
+ * The header navigation for a feature set. With every optional section off it is exactly `headerNav`. The archive and the
+ * competition links join right after Tournaments; About and Contact stay last.
+ */
 export function headerNavFor(flags: NavFlags = shippedNavFlags()): readonly NavLink[] {
   const extra = extraLinks(flags);
   if (flags.archivePages !== true && extra.length === 0) return headerNav;
   const archive = flags.archivePages === true ? archiveHeaderLinks : [];
-  return [...headerNav.slice(0, 3), ...archive, ...headerNav.slice(3), ...extra];
+  const at = headerNav.findIndex((l) => l.href === path(ROUTES.tournaments)) + 1;
+  return [...headerNav.slice(0, at), ...archive, ...extra, ...headerNav.slice(at)];
 }
 
 export const bookCoverageLink: NavLink = link('Book coverage', ROUTES.book);
@@ -73,9 +81,10 @@ export interface FooterGroup {
 
 export const footerGroups: readonly FooterGroup[] = [
   {
-    title: 'Organizers',
+    title: 'Coverage',
     links: [
-      link('Coverage packages', ROUTES.services),
+      link('Coverage services', ROUTES.services),
+      link('Video gallery', ROUTES.videos),
       link('Pricing', ROUTES.pricing),
       link('Book coverage', ROUTES.book),
       link('List your tournament', ROUTES.submitTournament),
