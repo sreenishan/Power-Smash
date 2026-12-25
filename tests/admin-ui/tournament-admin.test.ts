@@ -104,7 +104,7 @@ describe('an approved tournament under Tournaments', () => {
   it('page details: a labelled box for each of the six texts', () => {
     const html = render(createElement(PageDetailsFields, { tournamentId: ID, initial: { ...emptyListingDetails(), entryFee: 'Rs 300' }, reason: 'demo', onDone: () => undefined }));
     expect(html.match(/<label/g)).toHaveLength(6);
-    expect(html).toContain('value="Rs 300"');
+    expect(html).toMatch(/<textarea[^>]*>Rs 300<\/textarea>/); // several lines since D-171
   });
 });
 

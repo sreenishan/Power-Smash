@@ -2051,3 +2051,9 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - The owner: the organizer sets the fee and it differs per event. The fee was already stored per event (`entry_fee_paise`, set under Registrations), but only the switched-off registration pages could read it. `api.public_competition_event_fees` (0039) gives event id and fee of every public event that has one; nothing else.
 - Shown per entry: "per player" for singles, "per pair" for doubles. On the event page, the event cards, the tournament's General information and, as one amount or a range, the tournament's card in the lists (upcoming and ongoing only).
 - The organizer's free fee text stays while any event has no fee of its own, and is left out once all have one. The build works without the view (no fees shown).
+
+## D-171 The tournament form asks for everything, with a fee per category (0040, 2026-12-25; amends D-025, D-139 and D-141)
+- The owner: every box of step 2 is compulsory, only the registration link is optional, and categories may have different fees. The poster is therefore needed too; when its upload fails, the message points to WhatsApp.
+- One row per category (name, whole rupees, per player / pair / team; at most 12) replaces the "Categories" and "Entry fee" boxes. The browser and the server check the rows with the same code (`src/lib/contracts/category-fees.ts`). The server writes the categories and the fee text from the rows, so approval, the tournament page and the owner's edit work as before.
+- Same fee everywhere: one text. Different fees: one line per category on the page, a range on the card. 0040 only lengthens two text limits for this and must be applied before the site goes live.
+- The boxes are required by the form, not by the contract: a page opened before the change can still be sent. Once every event has its own fee (D-170), that one is shown instead.

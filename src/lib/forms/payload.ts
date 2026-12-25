@@ -2,6 +2,7 @@
 // a page can use it without the validation library.
 import { CONSENT } from '../../content/consent';
 import { ELAPSED_MS_MAX, type LeadKind } from '../contracts/lead-constants';
+import { decodeFeeRows, isBlankRow } from '../contracts/category-fees';
 import { readAttribution } from './attribution';
 import type { FieldDef, FormDef, Values } from './types';
 
@@ -55,6 +56,10 @@ function fieldEntry(field: FieldDef, raw: unknown): { key: string; value: unknow
     case 'yesno': {
       const s = asString(raw);
       return s === 'yes' ? { key: field.name, value: true } : s === 'no' ? { key: field.name, value: false } : null;
+    }
+    case 'fees': {
+      const rows = decodeFeeRows(asString(raw)).filter((r) => !isBlankRow(r));
+      return rows.length > 0 ? { key: field.name, value: rows } : null;
     }
     default: {
       const s = asString(raw);

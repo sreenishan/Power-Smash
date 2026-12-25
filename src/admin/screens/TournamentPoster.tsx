@@ -23,8 +23,8 @@ export function TournamentPosterForm({ tournamentId, tournamentName, onDone }: {
     const sent = await sendPoster(file, OFFLINE);
     const posterId = sent.ok ? posterIdOf(sent.ref) : null;
     if (sent.ok && posterId) setState({ step: 'ready', id: posterId, preview: sent.preview });
-    // the server's own words talk about the public form ("send the form without a poster"): not for this screen
-    else setState({ step: 'failed', message: sent.ok || /form/i.test(sent.message) ? NO_UPLOAD : sent.message });
+    // the server's own words talk about the public form ("message us on WhatsApp"): not for this screen
+    else setState({ step: 'failed', message: sent.ok || /form|WhatsApp/i.test(sent.message) ? NO_UPLOAD : sent.message });
   };
   const save = async (posterId: string | null) => {
     const r = await run(() => client.attachSubmissionPoster(actor, { tournamentId, posterId, reason: posterId ? 'Poster set by owner' : 'Poster taken off by owner' }));

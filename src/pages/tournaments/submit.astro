@@ -1,6 +1,6 @@
 ---
 // List your tournament (spec 7.8, D-025, D-035): a three-step form, kind "tournament_submission". P1 stores the submission as
-// pending and alerts the owner. The poster is an optional https link (no upload, D-035). Listing type "featured" only records
+// pending and alerts the owner. The Details step needs everything except the registration link, the poster picture included (D-139, D-171). Listing type "featured" only records
 // a request: nothing is paid here (paid featured listings are Phase 2). Contact details are shown publicly only if the
 // separate, unticked consent box on the last step is ticked (D-028).
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -17,12 +17,12 @@ const form = plainForm(tournamentSubmissionForm({ publicContactText: cfg.publicC
 ---
 <BaseLayout
   title={titleWithBrand('List Your Tournament')}
-  description="List your Tamil Nadu badminton tournament on Power Smash for free. Send the basics now and add more details if you like."
+  description="List your Tamil Nadu badminton tournament on Power Smash for free. Have the dates, venue, entry fees and poster ready."
 >
   <PageHero
     tone="dark"
     title="List your tournament - free"
-    lead="Send us the basics. We check every submission before it goes on the Tournaments page."
+    lead="Send us the details and the poster. We check every submission before it goes on the Tournaments page."
     crumbs={[{ name: 'Tournaments', href: ROUTES.tournaments }, { name: 'List your tournament' }]}
   />
 
@@ -40,9 +40,9 @@ const form = plainForm(tournamentSubmissionForm({ publicContactText: cfg.publicC
     <Fragment slot="aside">
       <h2 class="text-h4 normal-case">Good to know</h2>
       <ul class="flex list-disc flex-col gap-2 pl-5 text-body">
-        <li>Step 1 asks only for the basics: the tournament name, the first day, a contact person and a phone number.</li>
+        <li>Keep these ready: the dates, the venue, the entry fee of each category, how to register, and a picture of the poster.</li>
         <li>A free listing costs nothing. A featured listing is only a request here: you do not pay on this page.</li>
-        <li>You can add a poster picture on the next step. It goes on the website only after we approve your tournament.</li>
+        <li>The poster goes on the website only after we approve your tournament.</li>
         <li>Your phone number and email are not shown on the website unless you tick the box for that on the last step.</li>
       </ul>
       <p class="text-small text-fg-muted">Want us to film it? Tick the coverage box on the last step, or <a href={ROUTES.book}>book coverage</a>.</p>

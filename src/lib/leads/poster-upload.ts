@@ -34,8 +34,8 @@ export const POSTER_UPLOAD_MESSAGES: Record<PosterUploadCode, string> = {
   invalid: 'That upload did not work. Please choose the picture again.',
   too_large: 'That picture is too big. Please choose a smaller one.',
   not_a_picture: 'That file is not a picture we can use. Please choose a JPG, PNG or WebP picture.',
-  rate_limited: 'Too many pictures from this connection. Please wait a while and try again, or send the form without a poster.',
-  unavailable: 'Poster upload is not working right now. Please send the form without a poster; you can send the poster on WhatsApp.',
+  rate_limited: 'Too many pictures from this connection. Please wait a while and try again, or message us on WhatsApp.',
+  unavailable: 'Poster upload is not working right now. Please try again later, or send us the tournament and its poster on WhatsApp.',
 };
 
 const STATUS: Record<PosterUploadCode, number> = { invalid: 400, too_large: 413, not_a_picture: 415, rate_limited: 429, unavailable: 503 };

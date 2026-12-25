@@ -12,6 +12,7 @@
 // src/lib/contracts/lead-constants.ts and this file imports them, so there is one copy of the character lists, the phone
 // clean-up (inside normalisePhone) and the start-date window. tests/forms/parity.test.ts still compares both sides on a fuzz corpus.
 import { LABEL_CHARS_RE, LEAD_LIMITS, NAME_CHARS_RE, isStartDateInWindow, type FieldErrorCode } from '../contracts/lead-constants';
+import { checkFeeRows, decodeFeeRows, isBlankRow } from '../contracts/category-fees';
 import { cleanText, normaliseEmail, normaliseHttpsUrl, normalisePhone, type TextRules } from '../security/text';
 
 // Letters, marks and digits of any script, ZWNJ and ZWJ (used in some Indic scripts), space and a few punctuation marks. R-TEXT:
@@ -46,6 +47,10 @@ export type FieldRule =
   | { kind: 'list'; rules: TextRules; maxItems: number }
   /** The value must be one of the field's options (selects and radios). */
   | { kind: 'choice' }
+  /** Categories with their entry fees, one row each (D-171). */
+  | { kind: 'fees' }
+  /** A picture: only whether there is one; the server checks its signature. */
+  | { kind: 'image' }
   /** No check (tick boxes). */
   | { kind: 'none' };
 
@@ -101,6 +106,10 @@ export function ruleFor(field: { name: string; type: string }): FieldRule {
       return { kind: 'date' };
     case 'month':
       return { kind: 'month' };
+    case 'fees':
+      return { kind: 'fees' };
+    case 'image':
+      return { kind: 'image' };
     case 'select':
     case 'radio':
       return { kind: 'choice' };
@@ -171,6 +180,14 @@ export function checkValue(rule: FieldRule, raw: string, required: boolean, allo
       }
       return null;
     }
+    case 'fees': {
+      const rows = decodeFeeRows(raw);
+      if (!required && rows.every(isBlankRow)) return null;
+      const r = checkFeeRows(rows);
+      return r.ok ? null : r.problem.code;
+    }
+    case 'image':
+      return null;
     case 'choice':
       return allowed && allowed.includes(raw.trim()) ? null : 'invalid';
   }

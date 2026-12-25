@@ -62,7 +62,7 @@ export function PageDetailsFields({ tournamentId, initial, reason, onDone }: { t
         const set = (v: string) => setValue({ ...value, [f]: v });
         return (
           <Field key={f} label={LISTING_DETAIL_LABELS[f]} htmlFor={id}>
-            {f === 'registrationDetails' ? (
+            {f === 'registrationDetails' || f === 'entryFee' ? (
               <textarea id={id} className={inputCls} rows={3} maxLength={LISTING_DETAIL_LIMITS[f]} value={value[f] ?? ''} onChange={(e) => set(e.target.value)} />
             ) : (
               <TextInput id={id} value={value[f] ?? ''} maxLength={LISTING_DETAIL_LIMITS[f]} placeholder={f === 'registrationLink' ? 'https://' : undefined} onChange={set} />

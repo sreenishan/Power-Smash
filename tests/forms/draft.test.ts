@@ -31,9 +31,9 @@ describe('saved drafts (D-141)', () => {
   });
 
   it('saves, restores and clears; leaves out fields that are not listed', () => {
-    saveDraft('tournament_submission', FIELDS, { tournamentName: 'Fake Cup', phone: '9000000000', categories: ['U13 boys singles'] }, NOW);
+    saveDraft('tournament_submission', FIELDS, { tournamentName: 'Fake Cup', phone: '9000000000', categoryFees: 'U13 boys singles|300|player' }, NOW);
     expect(window.localStorage.getItem('ps-draft:tournament_submission')).not.toContain('9000000000');
-    expect(loadDraft('tournament_submission', FIELDS, NOW + 1000)).toEqual({ tournamentName: 'Fake Cup', categories: ['U13 boys singles'] });
+    expect(loadDraft('tournament_submission', FIELDS, NOW + 1000)).toEqual({ tournamentName: 'Fake Cup', categoryFees: 'U13 boys singles|300|player' });
     clearDraft('tournament_submission');
     expect(loadDraft('tournament_submission', FIELDS, NOW)).toBeNull();
   });

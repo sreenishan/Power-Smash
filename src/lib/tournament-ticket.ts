@@ -2,6 +2,7 @@
 // how to enter, for a visitor who sees the tournament for the first time. Only what the organizer or the owner gave is shown; nothing
 // is guessed. The dates are IST calendar dates; "In 4 days" is counted at build time (the nightly deploy refreshes it, D-030).
 import { publicContact, tournamentPhase, tournamentStatusLabel, type TournamentPhase, type TournamentRecord } from '../content/tournaments';
+import { shortFeeText } from './contracts/category-fees';
 import type { ListingDetails } from './contracts/listing-details';
 import { registrationDeadlinePassed } from './contracts/tournament-rules';
 import { dateBadge, daysBetween, formatDate, formatDateRange, type DateBadge } from './dates';
@@ -91,7 +92,7 @@ export function tournamentTicket(t: TournamentRecord, details: ListingDetails | 
     categories: categories.slice(0, TICKET_CATEGORIES),
     moreCategories: Math.max(0, categories.length - TICKET_CATEGORIES),
     ageGroups: clean(details?.ageGroups),
-    entryFee: phase === 'past' ? null : (extras?.feeText ?? clean(details?.entryFee)),
+    entryFee: phase === 'past' ? null : (extras?.feeText ?? shortFeeText(details?.entryFee)),
     organizer: clean(t.organizerName) ?? clean(details?.organization),
     registerUrl: open ? (publicContact(t)?.registrationUrl ?? details?.registrationLink ?? null) : null,
     entryText: extras?.entryText ?? null,

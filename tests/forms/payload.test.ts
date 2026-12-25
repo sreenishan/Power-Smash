@@ -48,7 +48,7 @@ describe('payload', () => {
 
   it('the poster is a picture field whose value is the signed reference, sent as posterUpload (D-139)', () => {
     const fields = forms.tournament_submission!.steps.flatMap((s) => s.fields);
-    expect(fields.find((f) => f.name === 'posterUpload')).toMatchObject({ type: 'image', optional: true });
+    expect(fields.find((f) => f.name === 'posterUpload')).toMatchObject({ type: 'image', requiredByForm: true });
     expect(fields.some((f) => f.name === 'posterUrl')).toBe(false);
     const ref = `${'a'.repeat(32)}.k1.${'b'.repeat(32)}`;
     expect(buildPayload(forms.tournament_submission!, { ...fullValues.tournament_submission!, posterUpload: ref }, META).posterUpload).toBe(ref);

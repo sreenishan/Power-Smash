@@ -15,9 +15,9 @@ export type HeldReason = 'phone' | 'email' | 'link' | 'bad_link' | 'too_long' | 
 
 export const LISTING_DETAIL_LIMITS: Readonly<Record<ListingDetailField, number>> = {
   organization: 120,
-  categories: 300,
+  categories: 600,
   ageGroups: 200,
-  entryFee: 60,
+  entryFee: 800,
   registrationDetails: 800,
   registrationLink: 300,
 };

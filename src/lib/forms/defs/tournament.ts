@@ -1,11 +1,13 @@
-// /tournaments/submit (spec 7.8, D-035, D-139): a pending submission. Poster = an optional picture, uploaded while the form is filled in.
+// /tournaments/submit (spec 7.8, D-035, D-139): a pending submission. Poster = a picture, uploaded while the form is filled in.
+// D-171: everything on the Details step is needed except the registration link. The contract still takes the old, shorter answers
+// (requiredByForm), so a page someone opened before the change can still be sent.
 import { LEAD_LIMITS } from '../../contracts/lead-constants';
 import type { FormDef } from '../types';
 import { features } from '../../../content/legal/status';
 import { contactPreferenceField, emailField, finishForm, nameField, phoneField } from './common';
 
 /** D-141: what the form keeps as a draft (switched by features.formDrafts): the tournament's details, never contact fields or ticks. */
-export const DRAFT_FIELDS: readonly string[] = ['tournamentName', 'startDate', 'endDate', 'venue', 'city', 'district', 'categories', 'ageGroups', 'entryFee', 'registrationDetails', 'registrationLink'];
+export const DRAFT_FIELDS: readonly string[] = ['tournamentName', 'startDate', 'endDate', 'venue', 'city', 'district', 'categoryFees', 'ageGroups', 'registrationDetails', 'registrationLink'];
 
 export interface TournamentFormOptions {
   /**
@@ -24,7 +26,7 @@ export function tournamentSubmissionForm(options: TournamentFormOptions): FormDe
       {
         id: 'tournament',
         title: 'Tournament',
-        intro: 'Just the basics. You can add the rest on the next steps.',
+        intro: 'Just the basics. The next step asks for the details and the poster.',
         fields: [
           {
             name: 'tournamentName',
@@ -48,56 +50,52 @@ export function tournamentSubmissionForm(options: TournamentFormOptions): FormDe
       {
         id: 'details',
         title: 'Details',
-        intro: 'Everything on this step is optional. The more you tell us, the better the listing.',
+        intro: 'Please fill in everything here. Only the registration link is optional.',
         fields: [
           {
             name: 'organization',
             label: 'Organizer or association',
             type: 'text',
-            optional: true,
+            requiredByForm: true,
             autoComplete: 'organization',
             maxLength: LEAD_LIMITS.organization.max,
+            errors: { required: 'Please enter the organizer or association.' },
           },
-          { name: 'endDate', label: 'Last day of the tournament', type: 'date', optional: true },
-          { name: 'venue', label: 'Venue', type: 'text', optional: true, maxLength: LEAD_LIMITS.shortText.max },
-          { name: 'city', label: 'City or town', type: 'text', optional: true, maxLength: LEAD_LIMITS.tinyText.max, summary: true },
-          { name: 'district', label: 'District', type: 'text', optional: true, maxLength: LEAD_LIMITS.tinyText.max, summary: true },
+          { name: 'endDate', label: 'Last day of the tournament', type: 'date', requiredByForm: true, hint: 'For a one-day tournament, pick the first day again.', errors: { required: 'Please pick the last day of the tournament.' } },
+          { name: 'venue', label: 'Venue', type: 'text', requiredByForm: true, maxLength: LEAD_LIMITS.shortText.max, errors: { required: 'Please enter the venue.' } },
+          { name: 'city', label: 'City or town', type: 'text', requiredByForm: true, maxLength: LEAD_LIMITS.tinyText.max, summary: true, errors: { required: 'Please enter the city or town.' } },
+          { name: 'district', label: 'District', type: 'text', requiredByForm: true, maxLength: LEAD_LIMITS.tinyText.max, summary: true, errors: { required: 'Please enter the district.' } },
           {
-            name: 'categories',
-            label: 'Categories',
-            type: 'text',
-            optional: true,
-            as: 'list',
-            placeholder: 'U13 boys singles, Open doubles',
-            hint: 'Separate the categories with commas.',
+            name: 'categoryFees',
+            label: 'Categories and entry fees',
+            type: 'fees',
+            requiredByForm: true,
+            as: 'fees',
+            hint: 'Add one row for each category, with its own entry fee. Write 0 if it is free.',
+            errors: {
+              required: 'Please give every category a name and an entry fee (0 if it is free).',
+              invalid: 'Please check this box: each category needs a different name, and a fee in whole rupees up to 1,00,000 (0 if it is free).',
+            },
           },
           {
             name: 'ageGroups',
             label: 'Age groups',
             type: 'text',
-            optional: true,
+            requiredByForm: true,
             as: 'list',
             placeholder: 'U13, U15, Open',
             hint: 'Separate the age groups with commas.',
-          },
-          {
-            name: 'entryFee',
-            label: 'Entry fee',
-            type: 'text',
-            optional: true,
-            maxLength: LEAD_LIMITS.tinyText.max,
-            placeholder: 'Rs 500 per player',
-            hint: 'Write it the way players will read it. Keep it short.',
-            errors: { too_many_digits: 'Please remove any long number. Keep this short, for example Rs 500 per player.' },
+            errors: { required: 'Please enter the age groups, for example U13, U15, Open.' },
           },
           {
             name: 'registrationDetails',
             label: 'How to register',
             type: 'textarea',
-            optional: true,
+            requiredByForm: true,
             rows: 3,
             maxLength: LEAD_LIMITS.noteText.max,
             hint: 'Last date to register, who to ask, and so on.',
+            errors: { required: 'Please tell players how to register.' },
           },
           {
             name: 'registrationLink',
@@ -113,8 +111,9 @@ export function tournamentSubmissionForm(options: TournamentFormOptions): FormDe
             name: 'posterUpload',
             label: 'Poster',
             type: 'image',
-            optional: true,
+            requiredByForm: true,
             hint: 'A JPG, PNG or WebP picture of the tournament poster. We show it on the website only after we approve your listing.',
+            errors: { required: 'Please add the poster, and wait until it says "Poster added."' },
           },
         ],
       },
