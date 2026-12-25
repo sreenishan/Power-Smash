@@ -83,8 +83,12 @@ export function Login({ api, onSignedIn }: { api: LoginApi; onSignedIn: (s: Auth
     });
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 p-4">
-      <h1 className="text-h2 font-bold text-heading">Power Smash admin</h1>
+    <main className="ps-admin-login">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <img src="/brand/logo-full-dark.svg" alt="" width="190" height="30" />
+        <h1 className="text-h3 font-bold text-heading">Power Smash admin</h1>
+        <p className="text-fg-muted">{step === 'credentials' ? 'Sign in to run your tournaments.' : 'One more step to sign in.'}</p>
+      </div>
       <form className={`${cardCls} flex flex-col gap-4`} onSubmit={(e) => { e.preventDefault(); void (step === 'credentials' ? submitCredentials() : submitCode()); }}>
         {step === 'credentials' ? (
           <>
@@ -105,7 +109,7 @@ export function Login({ api, onSignedIn }: { api: LoginApi; onSignedIn: (s: Auth
             <TextInput id="login-code" value={code} onChange={setCode} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
           </Field>
         ) : null}
-        {message ? <p role="alert" className="font-semibold text-ps-live">{message}</p> : null}
+        {message ? <p role="alert" className="ps-admin-callout ps-admin-callout-warn">{message}</p> : null}
         <Button type="submit" variant="primary" busy={busy} disabled={step === 'credentials' ? email.trim() === '' || password === '' : !/^\d{6}$/.test(code.trim())}>
           {step === 'credentials' ? 'Continue' : 'Sign in'}
         </Button>

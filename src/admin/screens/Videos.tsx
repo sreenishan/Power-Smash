@@ -75,7 +75,7 @@ function ReviewCard({ video }: { video: ReviewVideo }) {
         {video.reviewReasons.filter((r) => !video.hardFlags.includes(r)).map((r) => <Badge key={r}>{r}</Badge>)}
       </div>
 
-      <h3 className="mt-4 text-h4 font-bold text-heading">Match details by Power Smash</h3>
+      <h2 className="mt-4 text-h4 font-bold text-heading">Match details by Power Smash</h2>
       <div className="mt-2 flex flex-col gap-3">
         {PARSED_FIELDS.map((f) => (
           <div key={f} className="flex flex-col gap-1">

@@ -24,7 +24,7 @@ const where = [organizer, tournamentPlace(t)].filter((x) => x !== '').join(' | '
 const crumbs = [{ name: 'Draws and results', href: COMPETITION_ROUTES.index }, ...(page ?? title ? [{ name: t.name, href: t.path }, { name: (page ?? title)! }] : [{ name: t.name }])];
 const hasActions = Astro.slots.has('default');
 ---
-<section class="ps-thead ps-surface-court" data-tournament-head>
+<section class="ps-thead ps-surface-dark" data-tournament-head>
   <div class="ps-container">
     <Breadcrumbs items={crumbs} class="mb-5" />
     <div class="ps-thead-row">
@@ -46,7 +46,10 @@ const hasActions = Astro.slots.has('default');
 <style>
   .ps-thead {
     padding-block: 1.5rem 1.75rem;
-    background: var(--ps-court-deep);
+    /* the same near-black band with a court-green light as every other page top (.ps-hero), not a flat green block (D-172) */
+    background:
+      radial-gradient(60rem 24rem at 100% 0%, rgb(6 69 50 / 0.85), transparent 70%),
+      var(--ps-ink);
     color: var(--ps-white);
   }
   .ps-thead-row {

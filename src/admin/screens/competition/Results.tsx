@@ -72,7 +72,7 @@ export function ResultsTab({ detail }: { detail: CompetitionEventDetail }) {
           </Note>
         </div>
       ) : null}
-      {list.length === 0 ? <Empty>Every result is confirmed.</Empty> : list.map((m) => <MatchCard key={m.id} m={m} detail={detail} onKnockout={setKnockout} />)}
+      {list.length === 0 ? <Empty>Every result is confirmed.</Empty> : <div className="grid items-start gap-3 xl:grid-cols-2">{list.map((m) => <MatchCard key={m.id} m={m} detail={detail} onKnockout={setKnockout} />)}</div>}
     </div>
   );
 }

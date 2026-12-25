@@ -16,7 +16,7 @@ export const labelCls = 'text-small font-semibold text-heading';
 /** Button look for links and other non-button elements, so a link that acts like a button matches <Button>. */
 export function btnCls(variant: 'primary' | 'quiet' | 'danger' = 'quiet', small = false): string {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-md px-4 font-semibold no-underline ps-transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60',
+    'inline-flex items-center justify-center gap-2 rounded-md px-4 font-display font-bold no-underline ps-transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60',
     small ? 'min-h-tap text-small' : 'min-h-[3rem] text-body',
     variant === 'primary' && 'ps-admin-btn-primary',
     variant === 'quiet' && 'ps-admin-btn-quiet border border-line-strong text-fg',
@@ -45,6 +45,11 @@ const ICON_PATHS = {
   bell: <><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></>,
   globe: <><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></>,
   clipboard: <><rect width="8" height="4" x="8" y="2" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></>,
+  calendar: <><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></>,
+  plus: <><path d="M5 12h14" /><path d="M12 5v14" /></>,
+  tag: <><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" /></>,
+  sliders: <><path d="M4 21v-7" /><path d="M4 10V3" /><path d="M12 21v-9" /><path d="M12 8V3" /><path d="M20 21v-5" /><path d="M20 12V3" /><path d="M2 14h4" /><path d="M10 8h4" /><path d="M18 16h4" /></>,
+  key: <><circle cx="7.5" cy="15.5" r="5.5" /><path d="m21 2-9.6 9.6" /><path d="m15.5 7.5 3 3L22 7l-3-3" /></>,
 } as const;
 export type IconName = keyof typeof ICON_PATHS;
 
@@ -149,12 +154,13 @@ export function TextInput(props: { id: string; value: string; onChange: (v: stri
  *   good     done or safe (confirmed, published, approved, on)
  *   warn     needs the owner's attention, nothing is broken (not approved yet, protected on the site, junior)
  *   danger   stopped or refused (rare; red fill, white text)
+ *   live     being played now (red with a dot, the same as on the website)
  */
-export function Badge(props: { children: ReactNode; tone?: 'neutral' | 'warn' | 'good' | 'danger' }) {
+export function Badge(props: { children: ReactNode; tone?: 'neutral' | 'warn' | 'good' | 'danger' | 'live' }) {
   const tone = props.tone ?? 'neutral';
   return (
     <span className={`ps-chip ps-admin-chip ps-admin-chip-${tone}`}>
-      {tone === 'good' ? <Icon name="check" size={14} /> : tone === 'warn' || tone === 'danger' ? <Icon name="alert" size={14} /> : null}
+      {tone === 'good' ? <Icon name="check" size={14} /> : tone === 'warn' || tone === 'danger' ? <Icon name="alert" size={14} /> : tone === 'live' ? <span aria-hidden="true" className="ps-admin-dot" /> : null}
       {props.children}
     </span>
   );
@@ -174,7 +180,14 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export function LoadState({ loading, error, children }: { loading: boolean; error: AdminErrorCode | null; children: ReactNode }) {
   if (error) return <p role="alert" className="ps-admin-callout ps-admin-callout-warn">{messageFor(error)}</p>;
-  if (loading) return <p className="ps-admin-loading" aria-live="polite">Loading...</p>;
+  if (loading) {
+    return (
+      <div className="ps-admin-skeleton" role="status">
+        <span className="sr-only">Loading...</span>
+        <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+      </div>
+    );
+  }
   return <>{children}</>;
 }
 

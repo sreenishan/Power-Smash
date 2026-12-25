@@ -833,12 +833,16 @@
     }
   }
 
-  /* Compact nav for the desktop range 1440–1919px where all items + buttons must fit in one row (full size from 1920px); below 1440px the header
-     uses the Menu button (SiteHeader min-[90rem] classes), since Draws & results and Live scores joined the row (D-115, D-131). */
-  @media (min-width: 90rem) and (max-width: 119.9375rem) {
+  /* The full menu row from 1344 px (84rem, SiteHeader min-[84rem] classes), so ordinary laptops get it too; below that the Menu button.
+     The bar may be wider than the page text (up to 90rem), or seven links and two buttons do not fit and the page scrolls sideways (D-172). */
+  @media (min-width: 84rem) {
+    .ps-header-wide { max-width: 90rem !important; } /* .ps-container is a utility, a later layer */
     .ps-header-bar { gap: 0.75rem; }
-    .ps-nav-link { padding-inline: 0.5rem; font-size: 1rem; letter-spacing: 0.03em; white-space: nowrap; }
-    .ps-site-header .ps-btn-sm { padding-inline: 0.75rem; font-size: 1rem; white-space: nowrap; }
+    .ps-nav-link { padding-inline: 0.5rem; font-size: 0.9375rem; letter-spacing: 0; }
+    .ps-site-header .ps-btn-sm { padding-inline: 0.875rem; font-size: 0.9375rem; white-space: nowrap; }
+  }
+  @media (min-width: 100rem) {
+    .ps-nav-link { padding-inline: 0.75rem; font-size: 1rem; }
   }
 
   /* ---------------------------------------------------------------- home hero: the channel figures panel */
@@ -1079,7 +1083,8 @@
 
   .ps-bottom-nav-tab {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto; /* "Tournaments" gets the room "Home" does not need */
+    padding-inline: 0.25rem;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -1130,11 +1135,10 @@
   }
   .ps-bottom-nav-label {
     font-family: var(--ps-font-display);
-    font-size: 0.625rem;
+    font-size: var(--ps-text-caption);
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     line-height: 1;
+    white-space: nowrap;
   }
 }
 

@@ -206,24 +206,28 @@ export function MatchChoice({ list, known, filter, onFilter }: { list: LiveMatch
           <a href={scoringHash({ view: 'list', filter: NO_FILTER })}>Show every match</a>.
         </Empty>
       ) : null}
-      {shown.map((m) => (
-        <article key={m.matchId} aria-label={`Match ${m.label}`} className={cardCls}>
-          <p className="text-small text-fg-muted">{m.tournamentName}</p>
-          <p className="font-bold">{m.label}</p>
-          <p className="break-words">
-            {m.sideA} <span className="text-fg-muted">versus</span> {m.sideB}
-          </p>
-          <p className="ps-num mt-1 text-small">
-            {whenText(m.scheduledAt)} · {m.courtLabel ?? 'No court'}
-          </p>
-          <p className="mt-1 text-small">
-            <Badge tone={m.status === 'live' ? 'good' : 'neutral'}>{STATUS_WORDS[m.status] ?? m.status}</Badge>
-          </p>
-          <a href={scoringHash({ view: 'match', matchId: m.matchId })} className={cx(btnCls('primary'), 'mt-3 w-full')}>
-            Score this match<span className="sr-only">: {m.label}</span>
-          </a>
-        </article>
-      ))}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {shown.map((m) => (
+          <article key={m.matchId} aria-label={`Match ${m.label}`} className={cx(cardCls, 'flex flex-col')}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold">{m.label}</p>
+              <Badge tone={m.status === 'live' ? 'live' : 'neutral'}>{STATUS_WORDS[m.status] ?? m.status}</Badge>
+            </div>
+            <p className="text-small text-fg-muted">{m.tournamentName}</p>
+            <p className="mt-3 break-words text-h4 font-bold text-heading">{m.sideA}</p>
+            <p className="text-small text-fg-muted">versus</p>
+            <p className="break-words text-h4 font-bold text-heading">{m.sideB}</p>
+            <p className="ps-num mt-3 text-small text-fg-muted">
+              {whenText(m.scheduledAt)} · {m.courtLabel ?? 'No court'}
+            </p>
+            <div className="mt-auto pt-3">
+              <a href={scoringHash({ view: 'match', matchId: m.matchId })} className={cx(btnCls('primary'), 'w-full')}>
+                Score this match<span className="sr-only">: {m.label}</span>
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
     </>
   );
 }

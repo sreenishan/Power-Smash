@@ -38,7 +38,7 @@ export function Inbox() {
       </div>
       {/* while the list reloads after a change, keep showing it, so an open panel (or a half-typed note) is not thrown away */}
       <LoadState loading={q.loading && !q.data} error={q.error}>
-        {shown.length > 0 ? shown.map((l) => <LeadCard key={l.id} lead={l} today={today} />) : <Empty>No enquiries here.</Empty>}
+        {shown.length > 0 ? <div className="grid items-start gap-4 xl:grid-cols-2">{shown.map((l) => <LeadCard key={l.id} lead={l} today={today} />)}</div> : <Empty>No enquiries here.</Empty>}
       </LoadState>
     </div>
   );

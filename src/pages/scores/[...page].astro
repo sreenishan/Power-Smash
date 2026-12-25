@@ -5,6 +5,9 @@
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import LiveScoresRegion from '../../components/competition/live/LiveScoresRegion.astro';
+import Button from '../../components/ui/Button.astro';
+import EmptyState from '../../components/ui/EmptyState.astro';
+import { COMPETITION_ROUTES, ROUTES, path } from '../../lib/urls';
 import { liveScoresPagePaths } from '../../lib/live-scores/in-build';
 
 export const getStaticPaths = (() => liveScoresPagePaths()) satisfies GetStaticPaths;
@@ -21,4 +24,22 @@ export const getStaticPaths = (() => liveScoresPagePaths()) satisfies GetStaticP
     </div>
   </section>
   <LiveScoresRegion eventId="all" heading="On court now" />
+  <section class="ps-scores-wait py-8" aria-label="Where to find draws and results">
+    <div class="ps-container">
+      <EmptyState title="Scores show here during play">
+        While a match is being scored, its score appears on this page by itself, point by point. Draws, the order of play and finished results are on the tournament pages.
+        <Fragment slot="actions">
+          <Button href={path(COMPETITION_ROUTES.index)} variant="primary">Draws &amp; results</Button>
+          <Button href={path(ROUTES.tournaments)} variant="quiet">All tournaments</Button>
+        </Fragment>
+      </EmptyState>
+    </div>
+  </section>
 </BaseLayout>
+
+<style is:global>
+  /* the script un-hides the live region when a match is on; then this box is not needed */
+  [data-live-scores]:not([hidden]) ~ .ps-scores-wait {
+    display: none;
+  }
+</style>

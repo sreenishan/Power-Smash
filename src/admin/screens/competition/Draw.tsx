@@ -386,7 +386,7 @@ function Publish({ detail, onDone }: { detail: CompetitionEventDetail; onDone: (
           The event is not open yet, so the draw cannot be published. <a href={compHash({ view: 'editEvent', eventId: detail.event.id })}>Change the event status to Open</a> first.
         </Note>
       ) : null}
-      <div><Button variant="primary" onClick={() => setAsking(true)}>Lock and publish the draw</Button></div>
+      <div><Button variant="primary" disabled={detail.event.status !== 'open'} onClick={() => setAsking(true)}>Lock and publish the draw</Button></div>
       <ErrorText text={act.error} />
       {asking ? (
         <Confirm

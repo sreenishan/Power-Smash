@@ -86,7 +86,7 @@ function Search() {
       ) : null}
       <LoadState loading={list.loading} error={list.error}>
         {list.data && list.data.items.length > 0 ? (
-          <ul className="flex flex-col gap-3">
+          <ul className="grid items-start gap-3 xl:grid-cols-2">
             {list.data.items.map((p) => (
               <PlayerRowCard key={p.id} p={p} picked={picked.has(p.id)} onToggle={() => toggle(p.id)} />
             ))}
