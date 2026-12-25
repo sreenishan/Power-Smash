@@ -32,6 +32,7 @@ import {
   type FieldErrorCode,
   type LeadKind,
 } from './lead-constants';
+import { checkFeeRows, feeSummary, type CategoryFee, type FeeRow } from './category-fees';
 import { cleanSitePath } from './site-path';
 import { POSTER_REF } from './poster';
 import { cleanText, normaliseEmail, normaliseHttpsUrl, normalisePhone, type TextRules } from '../security/text';
@@ -176,6 +177,19 @@ function textList(rules: TextRules, max = LEAD_LIMITS.listItems.max) {
         if (!out.includes(r.value)) out.push(r.value);
       }
       return out.length === 0 ? undefined : out;
+    });
+}
+
+/** D-171: the categories with their entry fees; the rule itself is shared with the browser (category-fees.ts). */
+function optCategoryFees() {
+  return z
+    .array(z.object({ category: z.string(), fee: z.union([z.string(), z.number()]).transform(String), per: z.string() }))
+    .max(LEAD_LIMITS.listItems.max)
+    .optional()
+    .transform((rows: FeeRow[] | undefined, ctx): CategoryFee[] | undefined => {
+      if (!rows || rows.length === 0) return undefined;
+      const r = checkFeeRows(rows);
+      return r.ok ? r.value : fail(ctx, r.problem.code, rows);
     });
 }
 
@@ -425,7 +439,9 @@ export const tournamentSubmissionLeadSchema = z
     district: optText(TINY_RULES),
     categories: textList(LIST_ITEM_RULES),
     ageGroups: textList(LIST_ITEM_RULES),
+    /** Older forms: one text for the whole tournament. With `categoryFees` this and `categories` are written from the rows. */
     entryFee: optText(TINY_RULES),
+    categoryFees: optCategoryFees(),
     registrationDetails: optText(NOTE_RULES),
     /** https link only. */
     registrationLink: optUrl(),
@@ -651,7 +667,14 @@ export function validateLeadRequest(body: unknown, options: ValidateLeadOptions 
     const date = startDate.trim();
     if (isRealDate(date) && !isStartDateInWindow(date, options.now ?? new Date())) fieldErrors.startDate = 'date_out_of_range';
   }
-  if (parsed.success && Object.keys(fieldErrors).length === 0) return { ok: true, data: parsed.data };
+  if (parsed.success && Object.keys(fieldErrors).length === 0) {
+    const data = parsed.data;
+    // D-171: the two texts the owner's approval and the tournament page read come from the checked rows, never from the browser
+    if (data.kind === 'tournament_submission' && data.categoryFees) {
+      return { ok: true, data: { ...data, categories: data.categoryFees.map((f) => f.category), entryFee: feeSummary(data.categoryFees) } };
+    }
+    return { ok: true, data };
+  }
   return { ok: false, fieldErrors };
 }
 

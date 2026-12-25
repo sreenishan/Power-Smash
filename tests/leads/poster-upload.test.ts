@@ -93,7 +93,7 @@ describe('POST /api/poster-upload', () => {
     for (let i = 0; i < max; i++) expect((await handle(upload(jpeg()))).status).toBe(201);
     const refused = await handle(upload(jpeg()));
     expect(refused.status).toBe(429);
-    expect((await readJson(refused)).message).toMatch(/without a poster/);
+    expect((await readJson(refused)).message).toMatch(/message us on WhatsApp/);
     expect(uploads).toHaveLength(max);
   });
 

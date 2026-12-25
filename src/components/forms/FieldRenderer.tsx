@@ -16,6 +16,8 @@ import { errorClass, fieldWrapClass, hintClass, inputClass, inputErrorClass, lab
 const ChoiceField = import.meta.env.SSR ? (await import('./ChoiceField')).default : lazy(() => import('./ChoiceField'));
 // The poster picker (D-139) is its own chunk, loaded only when its step is shown (never on a first screen).
 const PosterField = lazy(() => import('./PosterField'));
+// The categories with their entry fees (D-171): the same, never on a first screen.
+const CategoryFeesField = lazy(() => import('./CategoryFeesField'));
 
 export interface FieldRendererProps {
   field: FieldDef;
@@ -58,6 +60,14 @@ export function FieldRenderer({ field: f, id, value, error, onChange }: FieldRen
     return (
       <Suspense fallback={<p className="text-small text-fg-muted">Loading...</p>}>
         <PosterField field={f} id={id} value={typeof value === 'string' ? value : ''} error={error} onChange={onChange} optional={optional} hint={hint} problem={problem} describedBy={describedBy} />
+      </Suspense>
+    );
+  }
+
+  if (f.type === 'fees') {
+    return (
+      <Suspense fallback={<p className="text-small text-fg-muted">Loading...</p>}>
+        <CategoryFeesField field={f} id={id} value={typeof value === 'string' ? value : ''} error={error} onChange={onChange} hint={hint} problem={problem} describedBy={describedBy} />
       </Suspense>
     );
   }

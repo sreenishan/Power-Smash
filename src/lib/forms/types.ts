@@ -24,7 +24,9 @@ export type FieldType =
   /** A group of tick boxes (string[] of option values). Nothing ticked at the start. */
   | 'checks'
   /** A picture the visitor chooses (D-139): uploaded straight away; the value is the signed reference the server answered. */
-  | 'image';
+  | 'image'
+  /** One row per category with its entry fee (D-171); the value is one string, src/lib/contracts/category-fees.ts. */
+  | 'fees';
 
 /** How a field value becomes a payload entry (see payload.ts). */
 export type PayloadAs =
@@ -37,7 +39,9 @@ export type PayloadAs =
   /** a checkbox boolean, always sent */
   | 'bool'
   /** a string[] of slugs, omitted when empty */
-  | 'slugs';
+  | 'slugs'
+  /** the rows of a 'fees' field as [{ category, fee, per }], blank rows left out */
+  | 'fees';
 
 export interface FieldDef {
   /** Payload key (and value-state key). Must match src/lib/contracts/lead.ts. */

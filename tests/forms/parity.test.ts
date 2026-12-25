@@ -67,6 +67,7 @@ const CANDIDATES: Record<string, string[]> = {
   expectedEntries: INT,
   categories: LIST,
   ageGroups: LIST,
+  categoryFees: ['', 'Open|500|player', 'Open|0|player', 'Open||player', '|500|player', 'Open|abc|player', 'Open|12.5|player', 'Open|100000|team', 'Open|100001|team', 'Open|500|court', 'Open|1,200|pair', 'Open|₹500|player', 'Bad;|500|player', '=A1|500|player', `${long(40)}|5|player`, `${long(41)}|5|player`, 'U13|300|player\nU15|400|player', 'U13|300|player\nu13|400|player', 'U13|300|player\n||player', 'Call 9876543210|5|player'],
   startDate: [...DATE, ...DATE_EDGES()],
   endDate: [...DATE, ...DATE_EDGES()],
   startMonth: ['', '2027-03', '2027-13', '27-03', '2027-3', '1999-01', '2027-00'],
@@ -110,7 +111,8 @@ describe('client rules agree with the zod contract, field by field', () => {
           const values = { ...fullValues[kind]!, [field.name]: candidate };
           const client = checkForm(form, values, NOW)[field.name] ?? null;
           const server = contractCode(kind, values, field.name);
-          const blank = candidate.trim() === '';
+          // rows with nothing in them ("|") are an empty box too (D-171)
+          const blank = (field.type === 'fees' ? candidate.replace(/\|/g, '') : candidate).trim() === '';
           // Where the FORM is stricter than the contract on purpose (requiredByForm, e.g. coverage startDate).
           if (blank && field.requiredByForm) {
             expect(client).toBe('required');
@@ -293,7 +295,7 @@ const FUZZ_KIND_BY_FIELD: Record<string, keyof typeof BASES> = {
   notes: 'multi', objectives: 'multi', registrationDetails: 'multi', message: 'multi', details: 'multi', what: 'text',
   phone: 'phone', email: 'email', companyUrl: 'url', registrationLink: 'url', posterUrl: 'url',
   videoUrl: 'url', matchDate: 'date', category: 'text', round: 'text', players: 'text',
-  startDate: 'date', endDate: 'date', courts: 'int', matchDays: 'int', expectedEntries: 'int', categories: 'list', ageGroups: 'list',
+  startDate: 'date', endDate: 'date', courts: 'int', matchDays: 'int', expectedEntries: 'int', categories: 'list', ageGroups: 'list', categoryFees: 'text',
 };
 
 describe('fuzz corpus: client and server agree on every text, phone, email, link, date, number and list box', () => {
@@ -310,7 +312,8 @@ describe('fuzz corpus: client and server agree on every text, phone, email, link
           const values = { ...fullValues[kind]!, [field.name]: candidate };
           const client = checkForm(form, values, NOW)[field.name] ?? null;
           const server = contractCode(kind, values, field.name);
-          const blank = candidate.trim() === '';
+          // rows with nothing in them ("|") are an empty box too (D-171)
+          const blank = (field.type === 'fees' ? candidate.replace(/\|/g, '') : candidate).trim() === '';
           if (blank && field.requiredByForm) continue;
           if (field.name === 'endDate' && candidate.trim() !== '' && candidate.trim() < String(fullValues[kind]!.startDate ?? '')) continue;
           if (client !== server) mismatches.push(`${JSON.stringify(candidate.length > 30 ? `${candidate.slice(0, 20)}...(${candidate.length})` : candidate)}: client=${client} server=${server}`);

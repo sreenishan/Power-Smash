@@ -4,7 +4,7 @@
 // The visitor picks a picture; the browser redraws it as a JPEG of at most POSTER_MAX_SIDE pixels (smaller, and without hidden data
 // such as the GPS position a phone photo carries) and sends it to /api/poster-upload at once. The field's value is the signed
 // reference the server answers, so the form only ever sends that, never the picture itself. A failed upload leaves the field empty
-// with a plain message: the form can always be sent without a poster.
+// with a plain message. The form needs a poster (D-171), so the message points to WhatsApp when the upload keeps failing.
 //
 // The preview is a small data: URL drawn from the same canvas (the page's CSP allows data: images; blob: URLs are not allowed).
 // Accessibility: a real file input with a visible label (the "Choose picture" button is that label), status text in a live region,
@@ -30,7 +30,7 @@ export interface PosterFieldProps {
 
 type State = { step: 'idle' } | { step: 'working' } | { step: 'done'; preview: string } | { step: 'failed'; message: string };
 
-const OFFLINE = 'The poster could not be sent. Check your connection and choose it again, or send the form without a poster.';
+const OFFLINE = 'The poster could not be sent. Check your connection and choose it again. If it keeps failing, message us on WhatsApp.';
 
 export default function PosterField({ field: f, id, value, error, onChange, optional, hint, problem, describedBy }: PosterFieldProps) {
   const [state, setState] = useState<State>(value ? { step: 'done', preview: '' } : { step: 'idle' });
@@ -74,6 +74,7 @@ export default function PosterField({ field: f, id, value, error, onChange, opti
             accept={POSTER_ACCEPT}
             className="sr-only"
             disabled={working}
+            aria-required={f.optional ? undefined : true}
             aria-describedby={describe || undefined}
             aria-invalid={error || state.step === 'failed' ? true : undefined}
             onChange={(e) => void choose(e.target.files?.[0])}
