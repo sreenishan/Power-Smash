@@ -2057,3 +2057,9 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - One row per category (name, whole rupees, per player / pair / team; at most 12) replaces the "Categories" and "Entry fee" boxes. The browser and the server check the rows with the same code (`src/lib/contracts/category-fees.ts`). The server writes the categories and the fee text from the rows, so approval, the tournament page and the owner's edit work as before.
 - Same fee everywhere: one text. Different fees: one line per category on the page, a range on the card. 0040 only lengthens two text limits for this and must be applied before the site goes live.
 - The boxes are required by the form, not by the contract: a page opened before the change can still be sent. Once every event has its own fee (D-170), that one is shown instead.
+
+## D-172 One look for the website and the admin (2026-12-25; amends the glass look, D-142)
+- The owner asked for a full interface audit and redesign. Checklist, results and what is left: `docs/ui-audit.md`.
+- Corners are 8, 12, 16 and 20 px. The main button has one recipe (`--ps-lime-*` in `glass.css`) for the website, the forms and the admin. Button labels are in normal case. Brand colours and fonts are unchanged.
+- The admin has a grouped side menu, a dashboard with tournaments first, and seven steps per tournament. The steps are worked out from data already loaded (`src/admin/screens/competition/progress.ts`): no new server call and no database change.
+- The phone bar on the website has a Live tab while the build carries the live scores page.

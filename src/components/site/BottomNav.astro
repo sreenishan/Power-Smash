@@ -2,6 +2,7 @@
 // Mobile-only glass bottom navigation bar (lg+ hidden).
 // Mirrors the top-nav destinations with icons for thumb-reach. The WhatsApp tab renders only when the
 // site number is configured (same guard as WhatsAppButton). Safe-area padding handles iPhone home bar.
+import Activity from '@lucide/astro/icons/activity';
 import House from '@lucide/astro/icons/house';
 import Trophy from '@lucide/astro/icons/trophy';
 import Clapperboard from '@lucide/astro/icons/clapperboard';
@@ -9,6 +10,7 @@ import MessageCircle from '@lucide/astro/icons/message-circle';
 import { isCurrent } from './nav';
 import { waLink } from '../../lib/whatsapp';
 import { site } from '../../content/site';
+import { LIVE_COURTS_PATH, liveScoresInBuild } from '../../lib/live-scores/in-build';
 import { ROUTES, path } from '../../lib/urls';
 
 const pathname = Astro.url.pathname;
@@ -25,6 +27,8 @@ interface Tab {
 const tabs: Tab[] = [
   { href: path('/'),              label: 'Home',        Icon: House },
   { href: path(ROUTES.tournaments), label: 'Tournaments', Icon: Trophy },
+  // spectators reach the scores with one tap; only while this build carries the page
+  ...(liveScoresInBuild() ? [{ href: path(LIVE_COURTS_PATH), label: 'Live', Icon: Activity }] : []),
   { href: path(ROUTES.book),     label: 'Book',        Icon: Clapperboard, cta: true },
   ...(waHref ? [{ href: waHref, label: 'WhatsApp', Icon: MessageCircle, external: true }] : []),
 ];

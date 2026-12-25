@@ -15,12 +15,12 @@ const waText = whatsappTextForPath(pathname);
 const linkClass = 'ps-nav-link';
 ---
 <header class="ps-surface-dark ps-site-header">
-  <div class="ps-container ps-header-bar">
+  <div class="ps-container ps-header-bar ps-header-wide">
     <a href={path('/')} class="inline-flex min-h-tap shrink-0 items-center" aria-label="Power Smash, home">
       <img src="/brand/logo-full-dark.svg" alt="" width="152" height="24" class="h-5 w-auto sm:h-6 lg:h-8" />
     </a>
 
-    <nav aria-label="Main" class="hidden min-[90rem]:block">
+    <nav aria-label="Main" class="hidden min-[84rem]:block">
       <ul class="flex items-center gap-1">
         {headerNavFor().map((item) => (
           <li>
@@ -31,11 +31,11 @@ const linkClass = 'ps-nav-link';
     </nav>
 
     <div class="flex items-center gap-2">
-      <div class="hidden min-[90rem]:block">
+      <div class="hidden min-[84rem]:block">
         <Button href={bookCoverageLink.href} variant="quiet" size="sm">{bookCoverageLink.label}</Button>
       </div>
       <WhatsAppButton text={waText} label="WhatsApp" variant="volt" size="sm" source="header" />
-      <details class="group min-[90rem]:hidden">
+      <details class="group min-[84rem]:hidden">
         <summary aria-label="Menu" class="ps-menu-button">
           <Menu size={22} class="group-open:hidden" aria-hidden="true" />
           <X size={22} class="hidden group-open:block" aria-hidden="true" />

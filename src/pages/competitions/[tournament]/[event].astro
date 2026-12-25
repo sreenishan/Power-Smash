@@ -188,7 +188,7 @@ const showResults = results.length > 0 || inGroups.size === 0;
         <p>Results appear here once the organiser confirms them.</p>
       </EmptyState>
     ) : (
-      <ul class="mt-8 grid gap-4 sm:gap-6 lg:grid-cols-2">
+      <ul class="mt-8 grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         {results.map((r) => (
           <li>
             <MatchScoreboard a={r.a} b={r.b} status={r.status} games={r.games} winner={r.winner} round={r.round} court={r.court} matchNumber={r.matchNumber} video={r.video} live={false} now={now} />

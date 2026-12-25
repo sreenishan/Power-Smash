@@ -48,7 +48,7 @@ Section vertical padding: `py-section` (48 to 96 px, `<Section>` does it). Gap b
 
 ## 4. Radius, elevation, borders
 
-Radius: `rounded-md` 8 px (buttons, inputs, nav items), `rounded-lg` 12 px (cards, panels), `rounded-pill` (chips). Never `rounded-2xl` or fully round cards.
+Radius (D-172): `rounded-sm` 8 px (nav items), `rounded-md` 12 px (buttons, inputs), `rounded-lg` 16 px (cards), `rounded-xl` 20 px (large panels), `rounded-pill` (chips). Never `rounded-2xl` or fully round cards.
 Elevation: 0 flat band; 1 `shadow-card` (cards at rest, `ps-card`); 2 `shadow-raised` (hover or lift); 3 `shadow-overlay` (mobile menu, popovers). Dark surfaces use hairline borders and tint, not shadows. Borders: 1 px `border-line` on cards; 2 px only on controls (`border-line-strong`) and dashed empty states.
 
 ## 5. Motifs (use sparingly: at most ONE per screen)
@@ -65,7 +65,7 @@ Section heading (always through the component):
 
 Bands: `<Section tone="default|surface|dark|court" pattern>`; `pattern` (new, optional) adds the court lines. Hero: `<PageHero tone="dark">` for inner pages; Home hero: `<section class="ps-surface-dark ps-hero ps-hero-lg">` with the `ps-container` inside, h1, `<span class="ps-rule">`, lead, buttons (`mt-8 flex flex-wrap gap-3`).
 
-Buttons (`<Button variant size>`, all already restyled; labels are uppercase display text):
+Buttons (`<Button variant size>`, all already restyled; labels are display text in normal case, D-172):
 - Primary action on LIGHT: `variant="primary"` (court fill, white text). One per band.
 - Primary action on DARK or court: `variant="volt"` (volt fill, ink text). One per band.
 - Secondary: `variant="secondary"` (court outline, light surfaces only).
@@ -106,4 +106,4 @@ Header: ink bar, hairline, volt active-page underline; it compacts (64 to 56 px,
 
 ## 9. Do and do not
 
-Do: one primary button per band, generous whitespace (sections breathe at 48 to 96 px), uppercase only for h1/h2/buttons/eyebrows, numbers in `ps-num`. Do not: use volt on a light surface as text, use two motifs in one card, centre-align body text, stack more than 3 accent colours, add shadows to dark cards, hard-code colours or px sizes, leave a heading without a clear level (one h1, then h2, then h3). `<Todo>` badges stay loud (red dashed): do not restyle or hide them.
+Do: one primary button per band, generous whitespace (sections breathe at 48 to 96 px), uppercase only for h1/h2/eyebrows, numbers in `ps-num`. Do not: use volt on a light surface as text, use two motifs in one card, centre-align body text, stack more than 3 accent colours, add shadows to dark cards, hard-code colours or px sizes, leave a heading without a clear level (one h1, then h2, then h3). `<Todo>` badges stay loud (red dashed): do not restyle or hide them.

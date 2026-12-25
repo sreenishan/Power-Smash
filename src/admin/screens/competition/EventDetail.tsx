@@ -18,7 +18,7 @@ export function EventDetail({ eventId, tab }: { eventId: string; tab: EventTab }
   const d = q.data;
   return (
     <div className="flex flex-col gap-4">
-      <BackLink href={compHash({ view: 'home' })}>Back to competitions</BackLink>
+      <BackLink href={d ? compHash({ view: 'overview', tournamentId: d.tournament.id }) : compHash({ view: 'home' })}>{d ? 'Back to the tournament' : 'Back to competitions'}</BackLink>
       {/* keep showing the event while it reloads after a change, so open forms keep what was typed */}
       <LoadState loading={q.loading && !d} error={q.error}>
         {d ? <EventDetailView detail={d} tab={tab} /> : null}
@@ -42,9 +42,12 @@ export function EventDetailView({ detail: d, tab: asked }: { detail: Competition
   return (
     <>
       <section aria-labelledby="ev-title" className={`${cardCls} flex flex-col gap-3`}>
-        <div>
-          <p className="ps-admin-code">{d.tournament.name}</p>
-          <h2 id="ev-title" className="mt-1 text-h3 font-bold text-heading">{eventTitle(d.event)}</h2>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="ps-admin-code">{d.tournament.name}</p>
+            <h2 id="ev-title" className="mt-1 text-h3 font-bold text-heading">{eventTitle(d.event)}</h2>
+          </div>
+          {caps.editEvent ? <a href={compHash({ view: 'editEvent', eventId })} className={btnCls('quiet', true)}><Icon name="pencil" size={18} />Change the event details</a> : null}
         </div>
         <p className="flex flex-wrap gap-1.5">
           <Badge>{FORMAT_LABEL[d.event.format]}</Badge>
@@ -52,11 +55,14 @@ export function EventDetailView({ detail: d, tab: asked }: { detail: Competition
           <Badge>{d.event.capacity === null ? 'No limit on places' : `${d.event.capacity} places`}</Badge>
           {d.event.isJunior ? <Badge tone="warn">Junior: nobody named on the site</Badge> : null}
         </p>
-        <p className="max-w-prose border-l-2 border-line pl-3 text-small text-fg-muted">{rulesetWords(d.event.ruleset)}</p>
-        {caps.editEvent ? <p><a href={compHash({ view: 'editEvent', eventId })} className={btnCls('quiet', true)}><Icon name="pencil" size={18} />Change the event details</a></p> : null}
-        {caps.updateMatches ? <UpdateMatches detail={d} /> : null}
+        <details>
+          <summary className="min-h-tap cursor-pointer text-small font-semibold text-fg-muted">Scoring rules{caps.updateMatches && d.draw !== null && d.draw.status !== 'draft' ? ' and match update' : ''}</summary>
+          <div className="flex flex-col gap-3 pt-1">
+            <p className="max-w-prose border-l-2 border-line pl-3 text-small text-fg-muted">{rulesetWords(d.event.ruleset)}</p>
+            {caps.updateMatches ? <UpdateMatches detail={d} /> : null}
+          </div>
+        </details>
         <DeleteEvent detail={d} />
-        <PublicSwitchNote />
       </section>
       {tabs.length > 1 ? (
         <nav aria-label="Parts of this event">
@@ -74,6 +80,7 @@ export function EventDetailView({ detail: d, tab: asked }: { detail: Competition
       {tab === 'entries' ? <EntriesTab detail={d} /> : null}
       {tab === 'draw' ? <DrawTab detail={d} /> : null}
       {tab === 'matches' ? <ResultsTab detail={d} /> : null}
+      <PublicSwitchNote />
     </>
   );
 }

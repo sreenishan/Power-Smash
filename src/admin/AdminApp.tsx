@@ -14,11 +14,17 @@ import { istDateOf } from '../lib/dates';
 import type { Actor, UndoDescriptor } from '../lib/admin/types';
 import './admin.css';
 import { Login, type LoginApi } from './Login';
-import { hashFor, messageFor, parseHash, ROUTE_TITLE, ROUTES_ADMIN, TAB_LABEL, TAB_ROUTES, tabFor, type AdminRoute } from './messages';
+import { hashFor, messageFor, NAV_GROUPS, parseHash, ROUTE_NOTE, ROUTE_TITLE, ROUTES_ADMIN, TAB_LABEL, TAB_ROUTES, tabFor, type AdminRoute } from './messages';
 import { AdminContext, Button, cx, Icon, type AdminCtx, type IconName } from './ui';
 
 /** The icon beside each tab label (decorative; the label is the name). */
-const TAB_ICON: Partial<Record<AdminRoute, IconName>> = { dashboard: 'home', inbox: 'inbox', videos: 'video', players: 'users', more: 'menu', competitions: 'trophy', scoring: 'activity', registrations: 'clipboard', international: 'globe', notices: 'bell' };
+const TAB_ICON: Record<AdminRoute, IconName> = {
+  dashboard: 'home', inbox: 'inbox', videos: 'video', players: 'users', more: 'menu', tournaments: 'calendar', competitions: 'trophy', scoring: 'activity',
+  registrations: 'clipboard', international: 'globe', notices: 'bell', submissions: 'video', live: 'activity', posters: 'externalLink', sponsors: 'tag', prices: 'tag',
+  accounts: 'key', settings: 'sliders',
+};
+/** Screens of lists and boards use the full width of a computer screen; forms keep a readable column. */
+const WIDE: readonly AdminRoute[] = ['dashboard', 'competitions', 'scoring', 'players', 'inbox', 'tournaments', 'more'];
 
 // Every area is its own lazy chunk: the owner phone downloads only the area it opens (admin JS budget).
 const SCREENS: Record<AdminRoute, ComponentType> = {
@@ -52,6 +58,12 @@ export function tabsFor(role: Actor['role']): readonly AdminRoute[] {
   const areas = navAreasFor(role);
   if (areas === null) return TAB_ROUTES;
   return areas.filter((a): a is AdminRoute => (ROUTES_ADMIN as readonly string[]).includes(a));
+}
+
+/** The side menu of a computer: the groups with only the areas this role may open (D-172). */
+export function menuFor(role: Actor['role']): { title: string; routes: AdminRoute[] }[] {
+  const areas = navAreasFor(role);
+  return NAV_GROUPS.map((g) => ({ title: g.title, routes: g.routes.filter((r) => areas === null || areas.includes(r)) })).filter((g) => g.routes.length > 0);
 }
 
 function useRoute(): AdminRoute {
@@ -188,6 +200,12 @@ function Shell({ client, actor, mode, signOut }: { client: AdminClient; actor: A
   const route = useRoute();
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState<{ text: string; undo?: UndoDescriptor; tone: 'ok' | 'error' } | null>(null);
+  // A plain "it worked" message leaves by itself, so it never sits on top of the score buttons. Errors and anything with Undo stay.
+  useEffect(() => {
+    if (!notice || notice.undo || notice.tone === 'error') return;
+    const timer = window.setTimeout(() => setNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
   const ctx = useMemo<AdminCtx>(
@@ -238,10 +256,11 @@ function Shell({ client, actor, mode, signOut }: { client: AdminClient; actor: A
           <div className="min-w-0">
             <span className="ps-admin-eyebrow" aria-hidden="true">Power Smash admin</span>
             <h1 className="mt-1 text-h3 font-bold text-ps-white">{ROUTE_TITLE[shown]}</h1>
+            <p className="ps-admin-header-note">{ROUTE_NOTE[shown]}</p>
           </div>
           {mode === 'live' ? <Button small onClick={signOut}>Sign out</Button> : null}
         </header>
-        <main className="flex-1 px-4 pt-6" id="admin-main">
+        <main className={cx('flex-1 px-4 pt-6', WIDE.includes(shown) && 'is-wide')} id="admin-main">
           {!owner && tabs.length > 0 ? (
             <Suspense fallback={null}>
               <StaffNotices store={client} />
@@ -274,16 +293,33 @@ function Shell({ client, actor, mode, signOut }: { client: AdminClient; actor: A
 
         <nav aria-label="Admin sections" className="ps-admin-nav">
           <p className="ps-admin-brand" aria-hidden="true">Power Smash<small>Admin</small></p>
-          <ul>
+          <ul className="lg:hidden">
             {tabs.map((r) => (
               <li key={r}>
                 <a href={hashFor(r)} aria-current={(owner ? tabFor(shown) : shown) === r ? 'page' : undefined}>
-                  <Icon name={TAB_ICON[r] ?? 'menu'} size={20} />
+                  <Icon name={TAB_ICON[r]} size={20} />
                   <span>{TAB_LABEL[r]}</span>
                 </a>
               </li>
             ))}
           </ul>
+          <div className="hidden lg:block">
+            {menuFor(actor.role).map((g) => (
+              <div key={g.title} role="group" aria-label={g.title} className="ps-admin-group">
+                <p aria-hidden="true">{g.title}</p>
+                <ul>
+                  {g.routes.map((r) => (
+                    <li key={r}>
+                      <a href={hashFor(r)} aria-current={shown === r ? 'page' : undefined}>
+                        <Icon name={TAB_ICON[r]} size={18} />
+                        <span>{TAB_LABEL[r]}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </nav>
       </div>
       </div>

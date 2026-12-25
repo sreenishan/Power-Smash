@@ -93,7 +93,7 @@ function SubmissionCard({ s }: { s: VideoSubmission }) {
       </dl>
       {s.minorsVisible === 'yes' || s.minorsVisible === 'unsure' ? <p role="note" className="mt-2 rounded-md border border-ps-live bg-ps-live-tint p-2 text-small text-ps-ink">Players under 18 may be visible. Do not name them in posts, and expect the protected-player rules to apply.</p> : null}
 
-      <h3 className="mt-3 text-h4 font-bold text-heading">Rights the sender confirmed</h3>
+      <h2 className="mt-3 text-h4 font-bold text-heading">Rights the sender confirmed</h2>
       <ul className="mt-1 flex flex-col gap-1 text-small" aria-label="Rights confirmations">
         {s.consents.map((c) => (
           <li key={c.id} className="flex flex-wrap items-start gap-2">

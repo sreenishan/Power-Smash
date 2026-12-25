@@ -39,6 +39,12 @@
   --ps-glass-float: rgb(13 19 22 / 0.72); /* header, bottom bar, menu: blurred */
   --ps-glass-blur: blur(18px) saturate(150%);
 
+  /* the one lime button (D-172): .ps-btn-volt, .ps-btn-primary, the form kit, the admin and the bottom bar all read these four */
+  --ps-lime-fill: linear-gradient(180deg, #d2f94f 0%, var(--ps-volt) 100%);
+  --ps-lime-fill-hover: linear-gradient(180deg, #e0fc7c 0%, var(--ps-volt-hover) 100%);
+  --ps-lime-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 1px 2px rgb(0 0 0 / 0.4);
+  --ps-lime-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 6px 18px rgb(198 244 50 / 0.18);
+
   /* semantic roles */
   --ps-bg: var(--ps-charcoal);
   --ps-surface: var(--ps-glass-tint);
@@ -166,11 +172,11 @@
   /* ---------------------------------------------------------------- buttons: lime gel, glass outline, glass quiet */
   .ps-btn {
     border-width: 1px;
-    border-radius: var(--ps-radius-pill);
-    letter-spacing: 0.015em;
+    border-radius: var(--ps-radius-md);
+    letter-spacing: 0.01em;
   }
   .ps-btn:hover {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
   }
   .ps-btn:active {
     transform: translateY(1px) scale(0.985);
@@ -178,23 +184,15 @@
   .ps-btn-volt,
   .ps-btn-primary {
     border-color: rgb(255 255 255 / 0.35);
-    background: linear-gradient(180deg, #dcff6a 0%, var(--ps-volt) 55%, #b2dc22 100%);
+    background: var(--ps-lime-fill);
     color: var(--ps-ink);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.55),
-      inset 0 -1px 0 rgb(0 0 0 / 0.12),
-      0 6px 18px rgb(198 244 50 / 0.22),
-      0 1px 2px rgb(0 0 0 / 0.4);
+    box-shadow: var(--ps-lime-shadow);
   }
   .ps-btn-volt:hover,
   .ps-btn-primary:hover {
-    background: linear-gradient(180deg, #e6ff8c 0%, var(--ps-volt-hover) 55%, #c0e83a 100%);
+    background: var(--ps-lime-fill-hover);
     color: var(--ps-ink);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.6),
-      inset 0 -1px 0 rgb(0 0 0 / 0.1),
-      0 10px 28px rgb(198 244 50 / 0.3),
-      0 1px 2px rgb(0 0 0 / 0.4);
+    box-shadow: var(--ps-lime-shadow-hover);
   }
   .ps-btn-volt:active,
   .ps-btn-primary:active {
@@ -314,7 +312,7 @@
     inset-inline: 0.5rem;
     bottom: 0.5rem;
     border: 1px solid var(--ps-glass-edge);
-    border-radius: 1.375rem;
+    border-radius: var(--ps-radius-xl);
     background: var(--ps-glass-float);
     backdrop-filter: var(--ps-glass-blur);
     box-shadow: var(--ps-glass-shine), 0 12px 32px rgb(0 0 0 / 0.5);
@@ -324,9 +322,9 @@
   }
   .ps-bottom-nav-cta {
     border: 1px solid rgb(255 255 255 / 0.35);
-    background: linear-gradient(180deg, #dcff6a 0%, var(--ps-volt) 60%, #b2dc22 100%);
-    border-radius: 1rem;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 4px 14px rgb(198 244 50 / 0.25);
+    background: var(--ps-lime-fill);
+    border-radius: var(--ps-radius-md);
+    box-shadow: var(--ps-lime-shadow);
   }
 
   /* ---------------------------------------------------------------- footer: a deep glass slab */
@@ -367,14 +365,14 @@
   }
   .ps-glass-btn-primary {
     border: 1px solid rgb(255 255 255 / 0.35);
-    background: linear-gradient(180deg, #dcff6a 0%, var(--ps-volt) 55%, #b2dc22 100%);
+    background: var(--ps-lime-fill);
     color: var(--ps-ink);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 6px 18px rgb(198 244 50 / 0.22), 0 1px 2px rgb(0 0 0 / 0.4);
+    box-shadow: var(--ps-lime-shadow);
   }
   .ps-glass-btn-primary:hover {
-    background: linear-gradient(180deg, #e6ff8c 0%, var(--ps-volt-hover) 55%, #c0e83a 100%);
+    background: var(--ps-lime-fill-hover);
     color: var(--ps-ink);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 10px 26px rgb(198 244 50 / 0.3), 0 1px 2px rgb(0 0 0 / 0.4);
+    box-shadow: var(--ps-lime-shadow-hover);
   }
   .ps-glass-btn-quiet {
     background: rgb(255 255 255 / 0.04);

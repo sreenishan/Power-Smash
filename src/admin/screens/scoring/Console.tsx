@@ -9,7 +9,7 @@ import { overlayUrl } from '../../../lib/live-scores/in-build';
 import { newTapKey } from '../../../lib/live-scores/rules';
 import type { LiveState } from '../../../lib/competition/scoring';
 import type { Side } from '../../../lib/competition/types';
-import { Badge, btnCls, Button, Confirm, cx, Field, cardCls, inputCls, useAdmin } from '../../ui';
+import { Badge, btnCls, Button, Confirm, cx, Field, Icon, cardCls, inputCls, useAdmin } from '../../ui';
 import { compHash, failureText } from '../competition/logic';
 import { ErrorText, useCompetitionCaps } from '../competition/shared';
 import { CALL_TIMEOUT_MS, guardLeaving, keepAwake, noAnswer, TAP_TIMEOUT_MS, withTimeout, type LeaveGuard } from './device';
@@ -290,25 +290,27 @@ export function ConsoleBody({
   const dialogProblem = finishing || walkover || asking ? problem : null;
 
   return (
-    <div className="flex flex-col gap-4">
-      <Button small onClick={onBack} className="self-start">
-        Back to the matches
-      </Button>
-      <header>
-        <p className="text-small text-fg-muted">{d.tournamentName}</p>
-        <h2 className="text-h3 font-bold text-heading">{d.label}</h2>
-        <p className="text-small">
-          <Badge tone={d.status === 'live' || d.confirmed ? 'good' : 'neutral'}>{d.confirmed ? 'Result confirmed' : (STATUS_WORDS[d.status] ?? d.status)}</Badge>
-          {d.courtLabel ? ` ${d.courtLabel}` : ''}
-        </p>
+    <div className="ps-console flex flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="text-h4 font-bold text-heading">{d.label}</h2>
+          <p className="text-small text-fg-muted">{d.tournamentName}{d.courtLabel ? ` · ${d.courtLabel}` : ''}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={d.confirmed ? 'good' : d.status === 'live' ? 'live' : 'neutral'}>{d.confirmed ? 'Result confirmed' : (STATUS_WORDS[d.status] ?? d.status)}</Badge>
+          <Button small onClick={onBack}>Back to the matches</Button>
+        </div>
       </header>
 
+      {over && winnerOf(d, ended) ? (
+        <p className="ps-console-winner"><Icon name="trophy" size={28} /><span className="min-w-0 break-words"><span className="block text-small font-semibold">Winner</span>{name(winnerOf(d, ended)!)}</span></p>
+      ) : null}
       <ScoreTable state={state} names={d.sides} saved={scoreLine(d.snapshot)} />
 
       {over ? null : (
         <>
           <ServiceIndicator state={state} names={d.sides} />
-          <div role="status" aria-live="polite" className="rounded-lg border border-ps-court border-l-4 bg-ps-court-tint p-3 font-bold text-ps-ink">
+          <div role="status" aria-live="polite" className="ps-admin-callout ps-admin-callout-info flex-col !gap-0 font-bold">
             {cues.length > 0 ? cues.map((c) => <p key={c}>{c}</p>) : <p>Ready.</p>}
           </div>
         </>
@@ -365,7 +367,7 @@ export function ConsoleBody({
 
           <div className="grid grid-cols-2 gap-3">
             {SIDES.map((s) => (
-              <Button key={s} variant="primary" disabled={!can.point} onClick={() => tap('rally', s)} className="min-h-[6rem] min-w-0 flex-col break-words !px-2 py-3 text-h4">
+              <Button key={s} variant="primary" disabled={!can.point} onClick={() => tap('rally', s)} className="ps-console-point min-h-[6rem] min-w-0 flex-col break-words !px-2 py-3">
                 Point to {name(s)}
                 <span aria-hidden="true" className="ps-num text-h2 font-extrabold">+1</span>
               </Button>
@@ -549,31 +551,32 @@ const endingWinner = (e: Ending, state: LiveState | null): Side | null => (e.kin
 /** The score table: one column per game, the game being played marked with a word, a border and a tint. */
 function ScoreTable({ state, names, saved }: { state: LiveState | null; names: { A: string; B: string }; saved: string }) {
   const points = state && !state.matchOver ? state.current : null;
-  const now = 'border-x-2 border-ps-court px-2';
+  const of = (g: { a: number; b: number }, s: Side) => (s === 'A' ? g.a : g.b);
+  const ahead = (g: { a: number; b: number }, s: Side) => of(g, s) > of(g, s === 'A' ? 'B' : 'A');
   return (
-    <section className={cardCls} aria-label="Score">
+    <section className={cx(cardCls, 'ps-console-board')} aria-label="Score">
       <table className="w-full text-center ps-num">
         <caption className="sr-only">Score</caption>
         <thead>
           <tr>
-            <th scope="col" className="text-left text-small">Side</th>
+            <th scope="col" className="text-left"><span className="sr-only">Side</span></th>
             {(state?.games ?? []).map((_, i) => (
-              <th scope="col" key={i} className="px-1 text-small">Game {i + 1}</th>
+              <th scope="col" key={i}>Game {i + 1}</th>
             ))}
-            {points && <th scope="col" aria-current="true" className={cx(now, 'border-t-2 text-small')}>Game {state?.gameNumber} now</th>}
+            {points && <th scope="col" aria-current="true" className="is-now">Game {state?.gameNumber} now</th>}
           </tr>
         </thead>
         <tbody>
           {SIDES.map((s) => (
             <tr key={s}>
-              <th scope="row" className="py-2 text-left font-bold">
+              <th scope="row">
                 {names[s]}
-                {state?.server === s ? <span className="text-small font-semibold text-fg-muted"> (serving)</span> : null}
+                {state?.server === s ? <span className="block text-small font-semibold text-link"> (serving)</span> : null}
               </th>
               {(state?.games ?? []).map((g, i) => (
-                <td key={i} className="text-h4">{s === 'A' ? g.a : g.b}</td>
+                <td key={i} className={cx('ps-console-game', ahead(g, s) && 'is-ahead')}>{of(g, s)}</td>
               ))}
-              {points && <td className={cx(now, 'text-h2 font-extrabold', s === 'B' && 'border-b-2')}>{s === 'A' ? points.a : points.b}</td>}
+              {points && <td className={cx('ps-console-now', ahead(points, s) && 'is-ahead')}>{of(points, s)}</td>}
             </tr>
           ))}
         </tbody>
@@ -664,7 +667,7 @@ function OverlayLinks({ matchId, courtId, courtLabel }: { matchId: string; court
   };
   return (
     <details className={cardCls}>
-      <summary className="cursor-pointer text-small font-semibold text-heading">Scoreboard overlay for OBS</summary>
+      <summary className="min-h-tap cursor-pointer text-small font-semibold text-heading">Scoreboard overlay for OBS</summary>
       <p className="mt-2 text-small text-fg-muted">
         A transparent scoreboard for your live stream. Add &quot;&amp;pos=br&quot; to move it to the bottom right, or &quot;&amp;scale=1.5&quot; to make it bigger.
       </p>

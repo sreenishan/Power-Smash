@@ -124,10 +124,10 @@ export function PublicSwitchNote() {
   if (features.competitionPages) {
     // the pages are built ahead of time (D-134): changes reach powersmash.in after "Update the website"; live scores do not wait
     return actor.role === 'owner' ? (
-      <Note>
-        <span className="block">Changes here show on powersmash.in after you press &quot;Update the website&quot; (about 2 to 3 minutes). Live scores update on their own.</span>
-        <span className="mt-2 block"><UpdateWebsiteButton small /></span>
-      </Note>
+      <div className="ps-admin-sitebar">
+        <p>Changes here show on powersmash.in after you press &quot;Update the website&quot; (about 2 to 3 minutes). Live scores update on their own.</p>
+        <UpdateWebsiteButton small primary={false} />
+      </div>
     ) : (
       <Note>Changes here show on powersmash.in after the owner updates the website. Live scores update on their own.</Note>
     );

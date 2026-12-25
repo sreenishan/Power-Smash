@@ -4,10 +4,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { CompetitionTournamentDto } from '../../../lib/admin/competition/types';
 import type { AdminErrorCode } from '../../../lib/admin/types';
-import { formatDateRange, isIsoDate } from '../../../lib/dates';
-import { btnCls, Empty, Icon, LoadState, cardCls, useAdmin, useAsync } from '../../ui';
+import { formatDateRange, isIsoDate, istDateOf } from '../../../lib/dates';
+import { Badge, btnCls, Empty, Icon, LoadState, cardCls, useAdmin, useAsync } from '../../ui';
 import { EventRow } from './EventRow';
 import { compHash, LEVEL_LABEL, parseCompHash, type CompView } from './logic';
+import { byPhase, PHASE_LABEL, tournamentPhase } from './progress';
 import { BackLink, H2, OwnerJob, PublicSwitchNote, useCompetitionCaps } from './shared';
 
 const EventDetail = lazy(() => import('./EventDetail').then((m) => ({ default: m.EventDetail })));
@@ -69,6 +70,7 @@ function Home() {
 /** The home list, split from its data so it renders without effects (tests render it per role). */
 export function HomeView({ list, loading, error, owner }: { list: CompetitionTournamentDto[]; loading: boolean; error: AdminErrorCode | null; owner: boolean }) {
   const caps = useCompetitionCaps();
+  const today = istDateOf(new Date()) ?? '';
   return (
     <div className="flex flex-col gap-5">
       {caps.entries ? (
@@ -92,19 +94,23 @@ export function HomeView({ list, loading, error, owner }: { list: CompetitionTou
       <LoadState loading={loading} error={error}>
         {list.length === 0 ? (
           <Empty>{owner ? 'No tournaments yet. Approve a tournament under More, Tournaments first.' : 'No tournaments are given to you yet. The owner gives you tournaments to work on.'}</Empty>
-        ) : list.map((t) => <TournamentCard key={t.id} t={t} />)}
+        ) : <div className="grid items-start gap-5 xl:grid-cols-2">{byPhase(list, today).map((t) => <TournamentCard key={t.id} t={t} today={today} />)}</div>}
       </LoadState>
     </div>
   );
 }
 
-function TournamentCard({ t }: { t: CompetitionTournamentDto }) {
+function TournamentCard({ t, today }: { t: CompetitionTournamentDto; today: string }) {
   const caps = useCompetitionCaps();
   const headingId = `ct-${t.id}`;
+  const phase = tournamentPhase(t, today);
   const dates = t.startDate && isIsoDate(t.startDate) ? formatDateRange(t.startDate, t.endDate && isIsoDate(t.endDate) ? t.endDate : null) : 'Dates not set';
   return (
     <article className={cardCls} aria-labelledby={headingId}>
-      <H2 id={headingId}>{t.name}</H2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 break-words"><H2 id={headingId}>{t.name}</H2></div>
+        <Badge tone={phase === 'live' ? 'live' : 'neutral'}>{PHASE_LABEL[phase]}</Badge>
+      </div>
       <p className="ps-num text-small font-medium text-fg-muted">
         {dates}
         {t.level ? ` · ${LEVEL_LABEL[t.level as keyof typeof LEVEL_LABEL] ?? t.level}` : ' · Level not set (needed for rankings)'}

@@ -75,7 +75,7 @@ export const ROUTE_TITLE: Record<AdminRoute, string> = {
 };
 
 export const ROUTE_NOTE: Record<AdminRoute, string> = {
-  dashboard: 'Counts, publish, emergency hide.',
+  dashboard: 'Your tournaments, matches and website at a glance.',
   inbox: 'Move enquiries along, add notes and follow-up dates.',
   videos: 'Check videos the reader was unsure about, and try a title before you post it.',
   players: 'Find, merge, split and protect players.',
@@ -95,8 +95,16 @@ export const ROUTE_NOTE: Record<AdminRoute, string> = {
   more: 'All areas.',
 };
 
-/** The five tabs of the bottom bar, in order; the rest live under More. */
-export const TAB_ROUTES: readonly AdminRoute[] = ['dashboard', 'inbox', 'videos', 'players', 'more'];
+/** The five tabs of the phone's bottom bar, in order; the rest live under More. */
+export const TAB_ROUTES: readonly AdminRoute[] = ['dashboard', 'competitions', 'scoring', 'inbox', 'more'];
+/** Every area by the job it belongs to (D-172): the side menu on a computer and the More list on a phone read the same groups. */
+export const NAV_GROUPS: readonly { title: string; routes: readonly AdminRoute[] }[] = [
+  { title: 'Overview', routes: ['dashboard', 'inbox'] },
+  { title: 'Tournaments', routes: ['tournaments', 'competitions', 'scoring', 'players', 'registrations', 'international'] },
+  { title: 'Videos and pages', routes: ['videos', 'submissions', 'live', 'posters', 'notices'] },
+  { title: 'Business', routes: ['sponsors', 'prices'] },
+  { title: 'Admin', routes: ['accounts', 'settings'] },
+];
 export const TAB_LABEL: Record<AdminRoute, string> = { dashboard: 'Home', inbox: 'Enquiries', videos: 'Videos', players: 'Players', more: 'More', tournaments: 'Tournaments', submissions: 'Submissions', sponsors: 'Sponsors', prices: 'Prices', posters: 'Posters', live: 'Live', competitions: 'Competitions', scoring: 'Scoring', registrations: 'Registrations', international: 'International', notices: 'Notices', accounts: 'Accounts', settings: 'Settings' };
 /** Which tab to highlight for a route. */
 export const tabFor = (r: AdminRoute): AdminRoute => (TAB_ROUTES.includes(r) ? r : 'more');
