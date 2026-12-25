@@ -8,6 +8,9 @@ Update this file in every vertical slice (spec section 0 rule 11). Write for the
 
 Milestone M0 (setup, the Windows 10 smoke-test gate G0, parser fixtures) is partly done and Milestone M1 (the money pages and the enquiry funnel) is built and reviewed, both as of 2026-10-21. As of 2026-10-22 the code for Milestone M2 (archive engine: sync, parser, identity, database, public pages, minimal admin) and a large part of Milestone M3 (admin screens, sponsor placements, QR posters, two new forms) is also built and reviewed by three reviewers (41 findings), but only against pretend services and a local database. Three independent reviewers found 58 problems in M1 and the fixes are in (the list is under "Fixed"); a retest confirmed 48 fixed, 1 accepted, 4 waiting for an owner decision and 5 still open, and raised 15 new minor findings (`docs/SPEC_AUDIT.md` section 9). Nothing here is public: there is no deployment, no commit yet and no live page, and no real account, secret or message was used. The "Not done yet" list at the end says what is still waiting for you or for a deploy.
 
+### Changed (2026-12-25, admin sign-in, D-169)
+- **The admin asks only for your email and password.** The code from the authenticator app is switched off for now, at your request. Your authenticator stays registered, so it can be switched on again later. Only the owner may skip the code.
+
 ### Added (2026-12-24, player lists from Excel and Word, D-168)
 - **You can add a whole list of players from an Excel or Word file.** Admin, Competitions, open an event, Entries, "Add a list of players": pick the file, check the list, then add. CSV files and pasting still work. Phone numbers and other columns are left out.
 - A file with several sheets, tables or events asks which one belongs to this event.

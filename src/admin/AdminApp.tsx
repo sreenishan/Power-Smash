@@ -119,6 +119,7 @@ function LiveApp() {
         const r = await goTrue.enrollTotp(s, name, permitted);
         return r.ok ? { ok: true, enrolment: r.value } : { ok: false, message: 'Could not start authenticator setup. Try again.' };
       },
+      passwordIsEnough: async (s) => (await sessionRole({ token: s.accessToken, fetch: window.fetch.bind(window) })) !== null,
       factorsOf: (s) => goTrue.verifiedTotpFactors(s),
     }),
     [goTrue],

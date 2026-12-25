@@ -18,11 +18,17 @@ export interface ActionPolicy {
   kind: ActionKind;
   /** Roles allowed once `editorsEnabled` is true. At launch (D-007) only the owner. */
   roles: readonly AdminRole[];
-  /** Every privileged action needs a Supabase session at assurance level aal2 (D-006). Never false. */
+  /** Every privileged action needs a Supabase session at assurance level aal2 (D-006); the owner alone may be let off by OWNER_CODE_REQUIRED. */
   requiresAal2: true;
   /** Writes are audited through the store. */
   audited: boolean;
 }
+
+/**
+ * D-169: does the owner need the authenticator code to sign in? OFF since 2026-12-25 at the owner's request, for now. Set it to true to
+ * bring the code back: the owner's authenticator is still registered, and nothing else has to change. Other roles always need the code.
+ */
+export const OWNER_CODE_REQUIRED: boolean = false;
 
 const ownerRead: ActionPolicy = { kind: 'read', roles: ['owner'], requiresAal2: true, audited: false };
 const ownerWrite: ActionPolicy = { kind: 'write', roles: ['owner'], requiresAal2: true, audited: true };
