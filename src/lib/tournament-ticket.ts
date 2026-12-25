@@ -13,6 +13,8 @@ export const TICKET_CATEGORIES = 6;
 export interface TicketExtras {
   /** "24 entries". */
   entryText: string | null;
+  /** D-170: "₹500 to ₹1,200", from the events' own fees; it wins over the organizer's one text. */
+  feeText?: string | null;
   drawsHref: string | null;
   /** The tournament's live page, when this build has one. */
   liveHref: string | null;
@@ -89,7 +91,7 @@ export function tournamentTicket(t: TournamentRecord, details: ListingDetails | 
     categories: categories.slice(0, TICKET_CATEGORIES),
     moreCategories: Math.max(0, categories.length - TICKET_CATEGORIES),
     ageGroups: clean(details?.ageGroups),
-    entryFee: phase === 'past' ? null : clean(details?.entryFee),
+    entryFee: phase === 'past' ? null : (extras?.feeText ?? clean(details?.entryFee)),
     organizer: clean(t.organizerName) ?? clean(details?.organization),
     registerUrl: open ? (publicContact(t)?.registrationUrl ?? details?.registrationLink ?? null) : null,
     entryText: extras?.entryText ?? null,

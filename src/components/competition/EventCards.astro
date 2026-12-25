@@ -2,6 +2,7 @@
 // The categories of a tournament as cards (D-159): format, entries, optionally the scoring rules in words and where the category stands,
 // and a link to its page. Used by the hub's Overview and Draws pages. No names. The whole card is the link (one link per card).
 import ChevronRight from '@lucide/astro/icons/chevron-right';
+import IndianRupee from '@lucide/astro/icons/indian-rupee';
 import Users from '@lucide/astro/icons/users';
 import { entryCountText, eventProgress } from '../../lib/competition/public/overview';
 import type { CompetitionEventPage } from '../../lib/competition/public/model';
@@ -30,10 +31,18 @@ const { events, showRules = false, showProgress = false } = Astro.props;
             {showProgress && <p class="mt-3 font-semibold text-heading ps-num" data-event-progress>{eventProgress(e)}</p>}
           </div>
           <div class="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
-            <p class="flex items-start gap-2 text-small">
+            <div class="grid gap-2 text-small">
+            {e.feeText && (
+              <p class="flex items-start gap-2">
+                <IndianRupee size={18} aria-hidden="true" class="shrink-0 text-link" />
+                <span class="ps-num" data-event-fee>Entry fee: <b>{e.feeText}</b></span>
+              </p>
+            )}
+            <p class="flex items-start gap-2">
               <Users size={18} aria-hidden="true" class="shrink-0 text-link" />
               <span class:list={['ps-num', count ? 'font-semibold' : 'text-fg-muted']} data-event-entries>{count ?? (e.drawPublished ? 'No entries' : 'The draw is not published yet.')}</span>
             </p>
+            </div>
             <ChevronRight size={20} aria-hidden="true" class="shrink-0 text-link ps-transition group-hover:translate-x-0.5" />
           </div>
         </article>

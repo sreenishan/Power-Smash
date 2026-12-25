@@ -16,6 +16,7 @@ import type { ListingDetails } from '../../contracts/listing-details';
 import type { TicketExtras } from '../../tournament-ticket';
 import { liveScoresInBuild } from '../../live-scores/in-build';
 import type { CompetitionSite, CompetitionTournamentPage } from './model';
+import { tournamentFeeText } from './fees';
 import { levelText, tournamentEntryText } from './overview';
 import { competitionDrawsPath, competitionLivePath } from './paths';
 
@@ -37,6 +38,7 @@ const STATUS: Readonly<Record<string, TournamentStatus>> = { cancelled: 'cancell
 function extrasOf(c: CompetitionTournamentPage): TicketExtras {
   return {
     entryText: tournamentEntryText(c.events),
+    feeText: tournamentFeeText(c.events),
     drawsHref: c.events.some((e) => e.drawPublished) ? competitionDrawsPath(c.slug) : null,
     liveHref: liveScoresInBuild() ? competitionLivePath(c.slug) : null,
     registrationDeadline: c.registrationDeadline ?? null,

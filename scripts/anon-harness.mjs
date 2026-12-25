@@ -122,6 +122,8 @@ export const MANIFEST = [
   { name: 'public_tournament_rules', pk: 'tournament_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
   { name: 'public_competition_entry_counts', pk: 'event_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
   { name: 'public_competition_players', pk: 'entry_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
+  // 0039_public_event_fees.sql (D-170): the entry fee of public events, select only
+  { name: 'public_competition_event_fees', pk: 'event_id', pkSample: NIL_UUID, schema: 'api', expectSelect: true },
   // 0022_international_links.sql (D-112): both tables denied; the api view allows select only
   { name: 'international_events', pk: 'id', pkSample: NIL_UUID },
   { name: 'international_settings', pk: 'id', pkSample: '0' },

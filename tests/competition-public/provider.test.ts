@@ -50,16 +50,18 @@ function seedRowsByView(extraTournaments: readonly unknown[] = []): Record<strin
     public_tournament_rules: raw.tournamentRules ?? [],
     public_competition_entry_counts: raw.entryCounts ?? [],
     public_competition_players: raw.publicPlayers ?? [],
+    public_competition_event_fees: raw.eventFees ?? [],
     public_tournaments: [...raw.tournaments, ...extraTournaments],
   };
 }
 
-/** The views of 0037 (D-159), each with its exact column list and a unique order. */
+/** The views of 0037 (D-159) and 0039 (D-170), each with its exact column list and a unique order. */
 const D159_VIEWS: Readonly<Record<string, { select: string; order: string }>> = {
   public_competition_match_videos: { select: 'match_id,video_id,start_seconds', order: 'match_id.asc' },
   public_tournament_rules: { select: 'tournament_id,rules_text,registration_deadline', order: 'tournament_id.asc' },
   public_competition_entry_counts: { select: 'event_id,confirmed_entries', order: 'event_id.asc' },
   public_competition_players: { select: 'entry_id,player_position,player_slug,display_name,district,academy,bio', order: 'entry_id.asc,player_position.asc' },
+  public_competition_event_fees: { select: 'event_id,entry_fee_paise', order: 'event_id.asc' },
 };
 
 describe('createCompetitionSupabaseProvider', () => {
@@ -142,10 +144,10 @@ describe('createCompetitionSupabaseProvider', () => {
     const rows = seedRowsByView();
     for (const v of Object.keys(D159_VIEWS)) delete rows[v];
     const raw = await createCompetitionSupabaseProvider({ url: URL_OK, publishableKey: KEY, fetch: mockFetch(rows) }).load();
-    expect(warn).toHaveBeenCalledTimes(5); // the four views, and the listing details this mock never has
+    expect(warn).toHaveBeenCalledTimes(6); // the five views, and the listing details this mock never has
     for (const [message] of warn.mock.calls) expect(String(message)).not.toMatch(/secret body|sb_publishable/);
     warn.mockRestore();
-    expect([raw.matchVideos, raw.tournamentRules, raw.entryCounts, raw.publicPlayers]).toEqual([[], [], [], []]);
+    expect([raw.matchVideos, raw.tournamentRules, raw.entryCounts, raw.publicPlayers, raw.eventFees]).toEqual([[], [], [], [], []]);
     const site = buildCompetitionSite(raw, { source: 'supabase' });
     expect(site.tournaments).toHaveLength(4);
     expect(site.publicPlayers).toEqual([]);

@@ -12,17 +12,20 @@ interface Props {
   headingId: string;
   /** D-159: registration is over (last day passed, started, cancelled): the button is left out. */
   closed?: boolean;
+  /** D-170: every event shows its own fee, so the one text for the whole tournament is left out. */
+  hideFee?: boolean;
 }
-const { details: d, name, headingId, closed = false } = Astro.props;
+const { details: d, name, headingId, closed = false, hideFee = false } = Astro.props;
 const rows = [
   ['Organizer', d.organization],
   ['Categories', d.categories],
   ['Age groups', d.ageGroups],
-  ['Entry fee', d.entryFee],
+  ['Entry fee', hideFee ? null : d.entryFee],
   ['How to register', d.registrationDetails],
 ].filter((r): r is [string, string] => typeof r[1] === 'string' && r[1] !== '');
+const show = rows.length > 0 || (d.registrationLink && !closed) || !hideFee;
 ---
-<div class="ps-card p-5" data-organizer-details>
+{show && <div class="ps-card p-5" data-organizer-details>
   <h2 id={headingId} class="text-h4">From the organizer</h2>
   {rows.length > 0 && (
     <dl class="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -42,4 +45,4 @@ const rows = [
     </div>
   )}
   <p class="mt-4 text-small text-fg-muted">Details as given by the organizer. Please check them with the organizer before you travel or pay.</p>
-</div>
+</div>}

@@ -2046,3 +2046,8 @@ Date: 2026-12-19. Status: built on branch design/glass-site, not deployed. Owner
 - The owner asked for it after being told that the password is then the only lock on the admin, enquiries' contact details included. To be brought back later.
 - One switch: `OWNER_CODE_REQUIRED` in `src/lib/admin/policy.ts` (false now). The server decides from the verified token and the role in `profiles`; the sign-in page only asks it. Editors, organizers and scorers always need the code.
 - The owner's registered authenticator is left alone, so setting the switch to true is all it takes. Sign-ups stay closed, the token checks are unchanged, and the page still forgets the session on a reload.
+
+## D-170 Each event shows its own entry fee (0039, 2026-12-25; amends D-111 and D-141)
+- The owner: the organizer sets the fee and it differs per event. The fee was already stored per event (`entry_fee_paise`, set under Registrations), but only the switched-off registration pages could read it. `api.public_competition_event_fees` (0039) gives event id and fee of every public event that has one; nothing else.
+- Shown per entry: "per player" for singles, "per pair" for doubles. On the event page, the event cards, the tournament's General information and, as one amount or a range, the tournament's card in the lists (upcoming and ongoing only).
+- The organizer's free fee text stays while any event has no fee of its own, and is left out once all have one. The build works without the view (no fees shown).

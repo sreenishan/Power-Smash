@@ -24,6 +24,7 @@ import {
   COMPETITION_TOURNAMENT_COLUMNS,
   ENTRY_CLUB_COLUMNS,
   ENTRY_COUNT_COLUMNS,
+  EVENT_FEE_COLUMNS,
   LISTING_DETAILS_COLUMNS,
   MATCH_VIDEO_COLUMNS,
   PUBLIC_PLAYER_COLUMNS,
@@ -33,6 +34,7 @@ import {
   type CompetitionTournamentRow,
   type EntryClubRow,
   type EntryCountRow,
+  type EventFeeRow,
   type MatchVideoRow,
   type PublicPlayerRow,
   type RawCompetitionData,
@@ -120,7 +122,7 @@ export function createCompetitionSupabaseProvider(opts: CompetitionSupabaseOptio
       } catch (err) {
         console.warn(`competitions: clubs not read (${(err as Error).message}); draws show no clubs.`);
       }
-      // D-159: the views of 0037, each on its own and forgiving for the same reason: without a view its part is simply not shown
+      // D-159, D-170: the views of 0037 and 0039, each on its own and forgiving for the same reason: without a view its part is simply not shown
       const optional = async <T>(view: string, columns: readonly string[], orderBy: string, without: string): Promise<T[]> => {
         try {
           return await readAllRows<T>(opts, view, columns, orderBy);
@@ -129,11 +131,12 @@ export function createCompetitionSupabaseProvider(opts: CompetitionSupabaseOptio
           return [];
         }
       };
-      const [matchVideos, tournamentRules, entryCounts, publicPlayers] = await Promise.all([
+      const [matchVideos, tournamentRules, entryCounts, publicPlayers, eventFees] = await Promise.all([
         optional<MatchVideoRow>('public_competition_match_videos', MATCH_VIDEO_COLUMNS, 'match_id.asc', 'matches show no video link'),
         optional<TournamentRulesRow>('public_tournament_rules', TOURNAMENT_RULES_COLUMNS, 'tournament_id.asc', 'pages show no rules text and no last day to register'),
         optional<EntryCountRow>('public_competition_entry_counts', ENTRY_COUNT_COLUMNS, 'event_id.asc', 'entries are counted from the published draws only'),
         optional<PublicPlayerRow>('public_competition_players', PUBLIC_PLAYER_COLUMNS, 'entry_id.asc,player_position.asc', 'players have no district and no page'),
+        optional<EventFeeRow>('public_competition_event_fees', EVENT_FEE_COLUMNS, 'event_id.asc', 'events show no entry fee of their own'),
       ]);
       const used = new Set(events.map((e) => e.tournament_id));
       return {
@@ -145,6 +148,7 @@ export function createCompetitionSupabaseProvider(opts: CompetitionSupabaseOptio
         tournamentRules,
         entryCounts,
         publicPlayers,
+        eventFees,
         events,
         draws,
         slots,

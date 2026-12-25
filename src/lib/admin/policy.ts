@@ -233,6 +233,8 @@ export const RLS_MATRIX = {
   // 0031 (D-141): the organizer's listing details of tournaments the site shows
   'api.public_tournament_listing_details': { private: false, grants: PUBLIC_VIEW },
   'api.public_competition_entry_clubs': { private: false, grants: PUBLIC_VIEW },
+  // 0039 (D-170): event id and entry fee of public events that have one
+  'api.public_competition_event_fees': { private: false, grants: PUBLIC_VIEW },
   // 0037_platform_completion.sql (D-159 to D-161): match videos (both sides nameable), tournament rules, a number of entries per event,
   // and players of named entries (only while the owner's switch is on)
   'api.public_competition_match_videos': { private: false, grants: PUBLIC_VIEW },
