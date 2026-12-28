@@ -39,7 +39,7 @@
     "@fontsource/barlow-condensed": "5.3.1",
     "@fontsource/noto-sans-tamil": "5.3.1",
     "@fontsource/rajdhani": "5.3.1",
-    "@lucide/astro": "1.93.0",
+    "@lucide/astro": "1.94.0",
     "@tailwindcss/vite": "4.3.5",
     "@vercel/functions": "3.10.3",
     "astro": "7.4.2",
