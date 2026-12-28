@@ -1,11 +1,12 @@
 // What a tournament ticket says (D-157), as one pure function so a test can check it: when, where, what is played, what it costs and
 // how to enter, for a visitor who sees the tournament for the first time. Only what the organizer or the owner gave is shown; nothing
-// is guessed. The dates are IST calendar dates; "In 4 days" is counted at build time (the nightly deploy refreshes it, D-030).
+// is guessed. The dates are IST calendar dates; "In 4 days" is counted at build time and again in the browser (ticket-clock.ts, D-174).
 import { publicContact, tournamentPhase, tournamentStatusLabel, type TournamentPhase, type TournamentRecord } from '../content/tournaments';
 import { shortFeeText } from './contracts/category-fees';
 import type { ListingDetails } from './contracts/listing-details';
 import { registrationDeadlinePassed } from './contracts/tournament-rules';
-import { dateBadge, daysBetween, formatDate, formatDateRange, type DateBadge } from './dates';
+import { addDays, dateBadge, formatDate, formatDateRange, type DateBadge } from './dates';
+import { countdownWords } from './ticket-clock';
 
 /** Category chips shown on a ticket; the rest is counted ("+3 more"). */
 export const TICKET_CATEGORIES = 6;
@@ -44,6 +45,8 @@ export interface TournamentTicket {
   entryText: string | null;
   /** "Register by 10 Feb 2027": only while registration can be open and only with a known last day. */
   registerBy: string | null;
+  /** The last IST date on which the Register button and "Register by" are true; null when registration is not open. */
+  registerLast: string | null;
   /** "View draws": a published draw exists. */
   drawsHref: string | null;
   /** "Live scores": only on the days of the tournament. A place to look, never a claim that a match is on. */
@@ -65,13 +68,6 @@ const unique = (values: readonly (string | null)[]): string[] => {
   });
 };
 
-function countdownText(t: TournamentRecord, phase: TournamentPhase, today: string): string | null {
-  if (phase === 'ongoing') return 'Happening now';
-  if (phase === 'past') return null;
-  const days = daysBetween(today, t.startDate);
-  return days === 1 ? 'Tomorrow' : days <= 30 ? `In ${days} days` : null;
-}
-
 export function tournamentTicket(t: TournamentRecord, details: ListingDetails | null, today: string, extras: TicketExtras | null = null): TournamentTicket {
   const phase = tournamentPhase(t, today);
   const status = tournamentStatusLabel(t);
@@ -85,7 +81,7 @@ export function tournamentTicket(t: TournamentRecord, details: ListingDetails | 
     phase,
     when: formatDateRange(t.startDate, t.endDate),
     badge: dateBadge(t.startDate, t.endDate),
-    countdown: status === null ? countdownText(t, phase, today) : null,
+    countdown: status === null ? countdownWords(t.startDate, phase, today) : null,
     status,
     place,
     placeMissing: place === null && phase !== 'past' && status !== 'Cancelled',
@@ -97,6 +93,7 @@ export function tournamentTicket(t: TournamentRecord, details: ListingDetails | 
     registerUrl: open ? (publicContact(t)?.registrationUrl ?? details?.registrationLink ?? null) : null,
     entryText: extras?.entryText ?? null,
     registerBy: open && deadline ? `Register by ${formatDate(deadline)}` : null,
+    registerLast: open ? [addDays(t.startDate, -1), ...(deadline ? [deadline] : [])].sort()[0]! : null,
     drawsHref: extras?.drawsHref ?? null,
     liveHref: phase === 'ongoing' && status === null ? (extras?.liveHref ?? null) : null,
     detailsLabel: open && clean(details?.registrationDetails) ? 'See how to enter' : 'See details',

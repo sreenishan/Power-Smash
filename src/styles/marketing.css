@@ -496,22 +496,34 @@
     color: var(--ps-ink);
   }
   .ps-float-card-a {
-    top: 6%;
+    top: -1.5rem; /* on the upper edge, clear of the racket */
     left: -1.5rem;
   }
   .ps-float-card-b {
     right: -1.25rem;
-    bottom: 7%;
+    bottom: -1.75rem; /* on the lower edge, clear of the words in the picture */
   }
-  @media (max-width: 30rem) {
-    .ps-float-card-a {
-      left: 0.5rem;
+  /* on a phone the picture is small: the two cards stand under it, side by side, instead of covering it (D-174) */
+  @media (max-width: 40rem) {
+    .ps-hero-media {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem 0.625rem;
     }
-    .ps-float-card-b {
-      right: 0.5rem;
+    .ps-hero-media > .ps-frame {
+      grid-column: 1 / -1;
+    }
+    .ps-float-card {
+      position: static;
+      white-space: normal;
+      line-height: 1.35;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    }
+    .ps-float-icon {
+      flex: none;
     }
   }
-  @media (prefers-reduced-motion: no-preference) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 40.01rem) {
     .ps-float-card-a {
       animation: ps-float 7s var(--ps-ease) infinite alternate;
     }
@@ -553,8 +565,25 @@
     overflow: hidden;
     border-block: 1px solid rgb(255 194 26 / 0.18);
     background: linear-gradient(90deg, #0b0a08, #110f0a 50%, #0b0a08);
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  /* the words fade out at both ends; on the right they end before the pause button, which stays clear and full strength (D-174) */
+  .ps-ticker::before,
+  .ps-ticker::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 8%;
+    background: linear-gradient(90deg, #0b0a08, transparent);
+    pointer-events: none;
+  }
+  .ps-ticker::after {
+    right: 0;
+    left: auto;
+    width: 6.5rem;
+    background: linear-gradient(270deg, #0b0a08 3.75rem, transparent);
   }
   .ps-ticker-track {
     display: flex;
@@ -591,7 +620,7 @@
   }
   .ps-ticker-toggle {
     position: absolute;
-    z-index: 1;
+    z-index: 2;
     top: 50%;
     right: 0.5rem;
     display: inline-flex;

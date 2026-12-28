@@ -275,7 +275,7 @@ const tickerItems = ['Tournament coverage', 'Finals', 'Semifinals', 'Quarterfina
   <section aria-labelledby="tournaments-title" class="ps-band">
     <div class="ps-container">
       {teaserTournaments.length > 0 && (
-        <>
+        <div data-upcoming-teaser>
           <SectionHead id="tournaments-title" kicker="On the calendar" title="Upcoming Tournaments." align="split">
             <Fragment slot="aside"><CtaLink href={ROUTES.tournaments} variant="secondary" size="md">All tournaments</CtaLink></Fragment>
           </SectionHead>
@@ -286,21 +286,20 @@ const tickerItems = ['Tournament coverage', 'Finals', 'Semifinals', 'Quarterfina
             <Button href={ROUTES.submitTournament} variant="secondary">List your tournament - free</Button>
             <Button href={ROUTES.book} variant="quiet">Book coverage</Button>
           </div>
-        </>
+        </div>
       )}
 
-      <ul class:list={['ps-more-grid', teaserTournaments.length > 0 ? 'mt-10' : 'ps-more-grid-3']} role="list">
-        {teaserTournaments.length === 0 && (
-          <li class="ps-more-card">
-            <span class="ps-audience-icon"><Video size={22} aria-hidden="true" /></span>
-            <h2 id="tournaments-title" class="ps-more-title">Running a tournament?</h2>
-            <p class="text-fg-muted">List it on Power Smash for free, or book coverage for it.</p>
-            <div class="ps-actions mt-auto">
-              <Button href={ROUTES.submitTournament} variant="secondary">List your tournament - free</Button>
-              <Button href={ROUTES.book} variant="quiet">Book coverage</Button>
-            </div>
-          </li>
-        )}
+      <ul class:list={['ps-more-grid', teaserTournaments.length > 0 ? 'mt-10' : 'ps-more-grid-3']} role="list" data-upcoming-more>
+        {/* shown when no tournament is ahead: at build, or in the browser once the listed ones are over (ticket-clock.ts) */}
+        <li class="ps-more-card" data-upcoming-none hidden={teaserTournaments.length > 0}>
+          <span class="ps-audience-icon"><Video size={22} aria-hidden="true" /></span>
+          <h2 id={teaserTournaments.length > 0 ? undefined : 'tournaments-title'} class="ps-more-title">Running a tournament?</h2>
+          <p class="text-fg-muted">List it on Power Smash for free, or book coverage for it.</p>
+          <div class="ps-actions mt-auto">
+            <Button href={ROUTES.submitTournament} variant="secondary">List your tournament - free</Button>
+            <Button href={ROUTES.book} variant="quiet">Book coverage</Button>
+          </div>
+        </li>
         <li class="ps-more-card">
           <span class="ps-audience-icon"><Handshake size={22} aria-hidden="true" /></span>
           <h3 class="ps-more-title">Sponsors and brands</h3>
@@ -325,3 +324,9 @@ const tickerItems = ['Tournament coverage', 'Finals', 'Semifinals', 'Quarterfina
 
   <CtaBand source="home-closing" />
 </BaseLayout>
+
+<script>
+  // a listed tournament that is over leaves the Home page on its own day, not at the next deploy (D-174)
+  import { refreshUpcomingTeaser } from '../lib/ticket-clock';
+  refreshUpcomingTeaser();
+</script>
