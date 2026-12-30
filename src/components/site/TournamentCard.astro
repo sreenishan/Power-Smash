@@ -38,10 +38,13 @@ const { tournament: t, today, headingLevel = 3, featured = false, href, posterUr
 const link = href === null ? null : (href ?? path(`/tournaments/${t.slug}`));
 const Tag = headingLevel === 2 ? 'h2' : 'h3';
 const k = tournamentTicket(t, details, today, extras);
-const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPowerSmash;
+const lastDay = t.endDate ?? t.startDate;
+// the countdown can start or stop between two deploys (ticket-clock.ts), so its chip is there, hidden, while it has no words
+const canCount = k.status === null && k.phase !== 'past';
+const hasChips = featured || k.status || canCount || t.level || t.coveredByPowerSmash;
 ---
 <div class="ticket-box">
-  <article class:list={['ticket', link && 'has-link', (k.phase === 'past' || k.status === 'Cancelled') && 'is-quiet']}>
+  <article class:list={['ticket', link && 'has-link', (k.phase === 'past' || k.status === 'Cancelled') && 'is-quiet']} data-ticket data-start={t.startDate} data-end={t.endDate} data-state={t.status} data-built={today}>
     <div class="ticket-date">
       <p class="sr-only">{k.when}</p>
       <div class="ticket-date-in" aria-hidden="true">
@@ -56,7 +59,7 @@ const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPo
       {hasChips && (
         <ul class="ticket-chips">
           {k.status && <li class="ps-chip ps-chip-live">{k.status}</li>}
-          {k.countdown && <li class:list={['ps-chip', k.phase === 'ongoing' ? 'ticket-now' : 'ticket-soon']}>{k.countdown}</li>}
+          {canCount && <li class:list={['ps-chip', k.phase === 'ongoing' ? 'ticket-now' : 'ticket-soon']} data-ticket-countdown hidden={k.countdown === null}>{k.countdown}</li>}
           {featured && <li class="ps-chip ticket-soon">Featured</li>}
           {t.level && <li class="ps-chip ps-chip-court">{t.level}</li>}
           {t.coveredByPowerSmash && <li class="ps-chip ps-chip-ink">Covered by Power Smash</li>}
@@ -72,10 +75,10 @@ const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPo
       {(k.place || k.placeMissing || k.entryFee || k.ageGroups || k.entryText || k.registerBy) && (
         <ul class="ticket-facts">
           {(k.place || k.placeMissing) && <li><MapPin size={18} aria-hidden="true" /><span>{k.place ?? 'Place not given yet'}</span></li>}
-          {k.entryFee && <li><IndianRupee size={18} aria-hidden="true" /><span>Entry fee: <b>{k.entryFee}</b></span></li>}
+          {k.entryFee && <li data-ticket-last={lastDay}><IndianRupee size={18} aria-hidden="true" /><span>Entry fee: <b>{k.entryFee}</b></span></li>}
           {k.ageGroups && <li><Users size={18} aria-hidden="true" /><span>Ages: {k.ageGroups}</span></li>}
           {k.entryText && <li data-ticket-entries><ListChecks size={18} aria-hidden="true" /><span class="ps-num">{k.entryText}</span></li>}
-          {k.registerBy && <li data-ticket-deadline><CalendarClock size={18} aria-hidden="true" /><span class="ps-num">{k.registerBy}</span></li>}
+          {k.registerBy && <li data-ticket-deadline data-ticket-last={k.registerLast}><CalendarClock size={18} aria-hidden="true" /><span class="ps-num">{k.registerBy}</span></li>}
         </ul>
       )}
       {k.categories.length > 0 && (
@@ -89,14 +92,14 @@ const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPo
     {(link || k.registerUrl || k.drawsHref || k.liveHref) && (
       <div class="ticket-go">
         {k.registerUrl && (
-          <Button href={k.registerUrl} variant="primary" external rel="noopener nofollow ugc" class="ticket-button" aria-label={`Register for ${t.name} on the organizer's site (opens in a new tab)`}>
+          <Button href={k.registerUrl} variant="primary" external rel="noopener nofollow ugc" class="ticket-button" data-ticket-last={k.registerLast} aria-label={`Register for ${t.name} on the organizer's site (opens in a new tab)`}>
             Register<ExternalLink size={18} aria-hidden="true" />
           </Button>
         )}
-        {k.liveHref && <Button href={k.liveHref} variant="primary" class="ticket-button" aria-label={`Live scores: ${t.name}`} data-ticket-live>Live scores</Button>}
+        {k.liveHref && <Button href={k.liveHref} variant="primary" class="ticket-button" aria-label={`Live scores: ${t.name}`} data-ticket-live data-ticket-last={lastDay}>Live scores</Button>}
         {k.drawsHref && <Button href={k.drawsHref} variant="secondary" class="ticket-button" aria-label={`View draws: ${t.name}`} data-ticket-draws>View draws</Button>}
         {/* the name above is the real link and covers the ticket; this only shows where a tap goes */}
-        {link && <span class="ticket-more" aria-hidden="true">{k.detailsLabel}<ChevronRight size={18} /></span>}
+        {link && <span class="ticket-more" aria-hidden="true"><span data-ticket-details>{k.detailsLabel}</span><ChevronRight size={18} /></span>}
       </div>
     )}
   </article>
@@ -197,6 +200,9 @@ const hasChips = featured || k.status || k.countdown || t.level || t.coveredByPo
   }
   .ticket-chips {
     margin-bottom: 0.75rem;
+  }
+  .ticket-chips:not(:has(> li:not([hidden]))) {
+    display: none;
   }
   .ticket-soon {
     border-color: rgb(255 194 26 / 0.45);

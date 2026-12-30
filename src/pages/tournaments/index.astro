@@ -1,6 +1,6 @@
 ---
 // Tournaments (spec 7.6) from the OWNER-ENTERED list in src/content/tournaments.ts plus the tournaments approved in the admin (listing.ts; their cards link to /competitions/<slug>/), split by the IST calendar date at build time
-// (D-030; the nightly deploy refreshes it): Happening now, Featured (pinned with a ribbon, the owner's free choice), Upcoming by month,
+// (D-030; the browser brings it to today, src/lib/ticket-clock.ts): Happening now, Featured (pinned with a ribbon, the owner's free choice), Upcoming by month,
 // then Past. Filters for status, district or city, level, month and category are built from the listed tournaments only; the form stays hidden until
 // src/lib/tournament-filters-client.ts runs, so without JavaScript every tournament is simply listed and no control is dead.
 // "From our videos" (D-098, spec 7.6 video counts) lists the archive tournaments that have a page (read from YouTube titles), each
@@ -91,17 +91,6 @@ const showLive = liveScoresInBuild();
     <Button href={ROUTES.book} variant="quiet" size="lg">Book coverage</Button>
   </PageHero>
 
-  {(showDraws || showLive) && (
-    <Section labelledBy="draws-title" tone="surface">
-      <SectionHeading id="draws-title" title="Draws, results and live scores" />
-      <p class="mt-3 max-w-prose text-fg-muted">Who is playing, the draws, the order of play and the results of tournaments that publish their draws on Power Smash, and the scores of matches on court right now.</p>
-      <div class="mt-5 flex flex-wrap gap-3">
-        {showDraws && <Button href={drawsLink.href} variant="primary">{drawsLink.label}</Button>}
-        {showLive && <Button href={liveScoresLink.href} variant="secondary">{liveScoresLink.label}</Button>}
-      </div>
-    </Section>
-  )}
-
   {isEmpty && (
     <Section>
       <EmptyState title="No tournaments are listed yet">
@@ -117,7 +106,7 @@ const showLive = liveScoresInBuild();
   {showFilters && (
     <Section labelledBy="filter-title">
       <h2 id="filter-title" class="sr-only">Filter tournaments</h2>
-      <form data-tournament-filters hidden aria-labelledby="filter-title" class="grid grid-cols-2 gap-3 rounded-lg border border-line border-t-4 border-t-ps-court bg-surface p-4 shadow-card sm:p-5 lg:grid-cols-3">
+      <form data-tournament-filters hidden aria-labelledby="filter-title" class="grid grid-cols-2 gap-3 rounded-lg border border-line border-t-4 border-t-ps-volt bg-surface p-4 shadow-card sm:p-5 lg:grid-cols-3">
         <div class="col-span-2 lg:col-span-3">
           <label for="tf-q" class="block text-small font-bold uppercase tracking-wider">Search</label>
           <input id="tf-q" name="q" type="search" autocomplete="off" maxlength="60" placeholder="Tournament name, town or district" class={selectClass} />
@@ -147,11 +136,12 @@ const showLive = liveScoresInBuild();
     </Section>
   )}
 
-  {now.length > 0 && (
-    <div data-tournament-group>
+  {/* "Happening now" and "Past" are always in the page, hidden while empty: a tournament moves into them as its days pass (ticket-clock.ts) */}
+  {all.length > 0 && (
+    <div data-tournament-group hidden={now.length === 0}>
     <Section labelledBy="now-title">
       <SectionHeading id="now-title" title="Happening now" />
-      <ul class="mt-8 grid gap-5">
+      <ul class="mt-8 grid gap-5" data-ticket-list="now">
         {now.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} extras={extrasOf(t)} today={today} headingLevel={3} /></li>)}
       </ul>
     </Section>
@@ -190,11 +180,11 @@ const showLive = liveScoresInBuild();
     </div>
   )}
 
-  {past.length > 0 && (
-    <div data-tournament-group>
+  {all.length > 0 && (
+    <div data-tournament-group hidden={past.length === 0}>
     <Section tone="surface" labelledBy="past-title">
       <SectionHeading id="past-title" title="Past" />
-      <ul class="mt-8 grid gap-5 lg:grid-cols-2">
+      <ul class="mt-8 grid gap-5 lg:grid-cols-2" data-ticket-list="past">
         {past.map((t) => <li data-tournament-card data-keys={keysOf(t)}><TournamentCard tournament={t} href={hrefOf(t)} posterUrl={posterOf(t)} details={detailsOf(t)} extras={extrasOf(t)} today={today} headingLevel={3} /></li>)}
       </ul>
     </Section>
@@ -208,6 +198,17 @@ const showLive = liveScoresInBuild();
       <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {fromVideos.map((t) => <li><ArchiveTournamentCard tournament={t} headingLevel={3} /></li>)}
       </ul>
+    </Section>
+  )}
+
+  {(showDraws || showLive) && (
+    <Section labelledBy="draws-title" tone="surface">
+      <SectionHeading id="draws-title" title="Draws, results and live scores" />
+      <p class="mt-3 max-w-prose text-fg-muted">Who is playing, the draws, the order of play and the results of tournaments that publish their draws on Power Smash, and the scores of matches on court right now.</p>
+      <div class="mt-5 flex flex-wrap gap-3">
+        {showDraws && <Button href={drawsLink.href} variant="primary">{drawsLink.label}</Button>}
+        {showLive && <Button href={liveScoresLink.href} variant="secondary">{liveScoresLink.label}</Button>}
+      </div>
     </Section>
   )}
 
@@ -227,5 +228,7 @@ const showLive = liveScoresInBuild();
 <script>
   // runs on every build of the page; it returns at once when there is no filter form (one tournament or none)
   import { initTournamentFilters } from '../../lib/tournament-filters-client';
+  import { refreshTournamentList } from '../../lib/ticket-clock';
+  refreshTournamentList(); // first: the filters read the refreshed cards
   initTournamentFilters();
 </script>
